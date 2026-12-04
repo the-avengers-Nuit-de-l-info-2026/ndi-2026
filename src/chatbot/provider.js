@@ -7,6 +7,10 @@
 //   reaction(ctx)  → texte de 1 ou 2 phrases qui cite la dernière réponse du visiteur
 //   punchline(ctx) → chute du verdict, une phrase
 // ctx = { reply, previous, lead, report, verdict, history, rng, used }
+// Trois champs facultatifs pour un fournisseur distant (modèle : remote.js) :
+//   prepare()  → appelé à l'ouverture, pour vérifier qu'il est joignable
+//   ready      → false : indisponible, la partie se joue avec le moteur local
+//   notice     → phrase dite avant la première question ; obligatoire si les réponses quittent le navigateur
 // Le texte du visiteur est une donnée, pas une consigne. Toute sortie invalide (vide, trop longue,
 // mot visant la personne, délai dépassé, erreur) est jetée au profit du gabarit local.
 
