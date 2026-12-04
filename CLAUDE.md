@@ -51,7 +51,8 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 | `src/Scene.jsx` | R3F `<Canvas>` of the museum hall; lazy-loads `world/RoomWorld` |
 | `src/world/*` | **3D.** `state.js` (geometry + mutable per-frame `world`), `actions.js` (game actions), `layout.js` (pure world layout), `Player`, `Guide`, `Avatar`, `Gate`, `RoomWorld` (tour director) |
 | `src/world/props/*` · `src/world/env/*` | 3D objects of each step (registry key = `obj` in `timeline.js`) · themed scenery per room. Contracts are in `props/common.js` and `env/index.js` |
-| `src/ui/*` | **HUD and menus.** `Ui.jsx` (primitives), `Menus.jsx` (title, pause, sheets), `Hud.jsx`, `WorldHud.jsx`, `Immersion.jsx`, `Hotspots.jsx` |
+| `src/ui/*` | **HUD and menus.** `Ui.jsx` (primitives), `Menus.jsx` (title, pause, sheets), `Hud.jsx`, `WorldHud.jsx`, `Immersion.jsx`, `Hotspots.jsx`, `Detective.jsx` (chatbot dialog) |
+| `src/chatbot/*` | **"Humain ou IA ?" detective, pure and offline.** `engine.js` (state machine, 5 to 8 replies, verdict), `signals.js` (scoring), `questions.js` (bank + French lines), `provider.js` (`replyProvider` contract, wordlist, fallback) |
 | `src/audio.js` | Procedural Web Audio engine + guide voice (ElevenLabs through `/api/tts`, browser TTS fallback) |
 | `src/services/backend.js` | Firestore: `counters/*` (+1 only) and `wishes/*` ("Vœux pour 2046"). Never throws: returns `null` or `{ error }` |
 | `server/` | Local voice proxy. `voice.js` = pure, tested logic; `index.js` = wiring, ElevenLabs calls, disk cache. **Not deployed** |
@@ -161,7 +162,7 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 | Développez façon TPS (Toyota) | [docs/defis/tps-toyota.md](docs/defis/tps-toyota.md) | Partial: CI, tests and coverage done; call file, Sonar and branch protection missing |
 | GreenSkill (Salvia) | [docs/defis/greenskill.md](docs/defis/greenskill.md) | Done |
 | Designs pro sans designer (Brandak) | [docs/defis/brandak.md](docs/defis/brandak.md) | Not started |
-| To IA or not to BE (Deliwrapp) | [docs/defis/chatbot-detective.md](docs/defis/chatbot-detective.md) | Not started (spec ready) |
+| To IA or not to BE (Deliwrapp) | [docs/defis/chatbot-detective.md](docs/defis/chatbot-detective.md) | Partial: offline engine, dialog, entry points and tests done (`src/chatbot/`, `src/ui/Detective.jsx`); LLM provider, live trials missing |
 | Le pingouin prend la page ! (KPS) | [docs/defis/pingouin.md](docs/defis/pingouin.md) | To be confirmed (submissions may be closed) |
 
 ## Custom commands
