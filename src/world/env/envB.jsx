@@ -334,6 +334,29 @@ function shadeCss(hex, k) {
   return `rgb(${(c.r * 255 * k) | 0},${(c.g * 255 * k) | 0},${(c.b * 255 * k) | 0})`
 }
 
+/** Fenêtres d'une façade en pierre (grille o.cols × o.rows), éclairées au hasard. */
+function stoneWindows(g, e, W, H, R, o) {
+  if (!o.cols) return
+  const cw = W / o.cols
+  const ch = H / o.rows
+  for (let r = 0; r < o.rows; r++)
+    for (let c = 0; c < o.cols; c++) {
+      const x = c * cw + cw * 0.28
+      const y = r * ch + ch * 0.15
+      const w = cw * 0.44
+      const h = ch * 0.68
+      const lit = R() < o.lit
+      if (lit) roomFill(g, e, x, y, w, h, R, true, o.warm ?? '#ffe2b0', 0.8)
+      else glassFill(g, x, y, w, h, '#7d8a92', '#262c30')
+      g.strokeStyle = '#efe6d4'
+      g.lineWidth = 4
+      g.strokeRect(x, y, w, h)
+      g.fillStyle = '#efe6d4'
+      g.fillRect(x - 6, y + h, w + 12, 6)
+      g.fillRect(x + w / 2 - 1.5, y, 3, h)
+    }
+}
+
 const FACADES = {
   /** Brique et pierre, fenêtres à meneaux (hôpital ancien, faculté). */
   brick: (g, e, W, H, R, o) => {
@@ -602,26 +625,7 @@ const FACADES = {
       g.fillStyle = `rgba(${R() < 0.5 ? '120,100,80' : '255,250,235'},0.06)`
       g.fillRect(R() * W, R() * H, 20 + R() * 40, 10 + R() * 30)
     }
-    if (o.cols) {
-      const cw = W / o.cols
-      const ch = H / o.rows
-      for (let r = 0; r < o.rows; r++)
-        for (let c = 0; c < o.cols; c++) {
-          const x = c * cw + cw * 0.28
-          const y = r * ch + ch * 0.15
-          const w = cw * 0.44
-          const h = ch * 0.68
-          const lit = R() < o.lit
-          if (lit) roomFill(g, e, x, y, w, h, R, true, o.warm ?? '#ffe2b0', 0.8)
-          else glassFill(g, x, y, w, h, '#7d8a92', '#262c30')
-          g.strokeStyle = '#efe6d4'
-          g.lineWidth = 4
-          g.strokeRect(x, y, w, h)
-          g.fillStyle = '#efe6d4'
-          g.fillRect(x - 6, y + h, w + 12, 6)
-          g.fillRect(x + w / 2 - 1.5, y, 3, h)
-        }
-    }
+    stoneWindows(g, e, W, H, R, o)
   },
 }
 
@@ -1057,6 +1061,17 @@ function leafCard(kit, cx, cy, cz, nx, ny, nz, size, rot, shade) {
   B.v += 4
 }
 
+/** Ombre interne du houppier : touffes plus sombres en bas et au cœur. */
+function shadeCrown(p, col, RR, S, top) {
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i)
+    const rad = Math.hypot(p.getX(i), p.getZ(i))
+    const h = Math.min(1, Math.max(0, (y - S.th) / (top + 1 - S.th)))
+    const k = (0.42 + 0.5 * h + 0.08 * Math.min(1, rad / 2)) * (0.88 + RR() * 0.24)
+    col.setXYZ(i, k, k, k)
+  }
+}
+
 const TREE_SPECS = {
   // platane / tilleul adulte
   broad: { th: 2.8, tr: 0.24, cy: 5.4, n: 6, spread: 1.9, vy: 1.5, r0: 1.35, r1: 2.05, sq: 0.85, cards: 6 },
@@ -1071,6 +1086,23 @@ const TREE_SPECS = {
 }
 
 /** Géométries (tronc, cœur, cartes) d'un type d'arbre. */
+const _clump = { x: 0, y: 0, z: 0 }
+/** Position d'une touffe du houppier (en colonne ou étalée), écrite dans out ; renvoie le facteur de rayon. */
+function clumpPos(S, i, a, R, out) {
+  if (S.column) {
+    const f = i / (S.n - 1)
+    out.y = S.cy + f * S.column
+    out.x = Math.cos(a) * S.spread * R()
+    out.z = Math.sin(a) * S.spread * R()
+    return 1 - f * 0.45
+  }
+  const d = i === 0 ? 0 : S.spread * (0.55 + R() * 0.45)
+  out.x = Math.cos(a) * d
+  out.z = Math.sin(a) * d
+  out.y = S.cy + (i === 0 ? S.vy * 0.35 : (R() - 0.4) * S.vy)
+  return 1
+}
+
 function treeGeos(kind, seed = 1, far = false) {
   const S = TREE_SPECS[kind]
   const R = rng(seed * 977 + kind.length)
@@ -1080,26 +1112,8 @@ function treeGeos(kind, seed = 1, far = false) {
   const detail = far ? 0 : 1
   trunk.cyl('a', 0, 0, 0, S.tr * 0.55, S.tr, S.th + 0.6, '#ffffff', { seg: far ? 5 : 7 })
   const top = S.column ? S.cy + S.column : S.cy + S.vy
-  for (let i = 0; i < S.n; i++) {
-    const a = R() * Math.PI * 2
-    let x
-    let y
-    let z
-    let r = S.r0 + R() * (S.r1 - S.r0)
-    if (S.column) {
-      const f = i / (S.n - 1)
-      y = S.cy + f * S.column
-      r *= 1 - f * 0.45
-      x = Math.cos(a) * S.spread * R()
-      z = Math.sin(a) * S.spread * R()
-    } else {
-      const d = i === 0 ? 0 : S.spread * (0.55 + R() * 0.45)
-      x = Math.cos(a) * d
-      z = Math.sin(a) * d
-      y = S.cy + (i === 0 ? S.vy * 0.35 : (R() - 0.4) * S.vy)
-    }
-    crown.add('a', clumpGeo(detail, (seed + i) % 5, 0.28), M(x, y, z, 0, R() * 6, 0, r, r * S.sq, r), '#ffffff')
-    if (i > 0 && !far && kind !== 'shrub') trunk.beam('a', [0, S.th * 0.8, 0], [x * 0.75, y - r * 0.45, z * 0.75], S.tr * 0.38, '#ffffff', 5)
+  // cartes de feuillage autour d'une touffe
+  const leafCards = (x, y, z, r) => {
     const nc = far ? S.cards + 2 : S.cards
     for (let k = 0; k < nc; k++) {
       const u = R() * 2 - 1
@@ -1115,18 +1129,20 @@ function treeGeos(kind, seed = 1, far = false) {
       leafCard(cards, cx, cy, cz, cx, cy - (S.column ? cy : S.cy - 0.6), cz, r * (0.95 + R() * 0.5), R() * 6, 0.62 + 0.38 * Math.min(1, Math.max(0, h)) * (0.85 + R() * 0.3))
     }
   }
+  for (let i = 0; i < S.n; i++) {
+    const a = R() * Math.PI * 2
+    const r = (S.r0 + R() * (S.r1 - S.r0)) * clumpPos(S, i, a, R, _clump)
+    const { x, y, z } = _clump
+    crown.add('a', clumpGeo(detail, (seed + i) % 5, 0.28), M(x, y, z, 0, R() * 6, 0, r, r * S.sq, r), '#ffffff')
+    if (i > 0 && !far && kind !== 'shrub') trunk.beam('a', [0, S.th * 0.8, 0], [x * 0.75, y - r * 0.45, z * 0.75], S.tr * 0.38, '#ffffff', 5)
+    leafCards(x, y, z, r)
+  }
   const out = { trunk: trunk.build().a, crown: crown.build().a, cards: cards.build().a }
   // ombre interne : touffes plus sombres en bas et au cœur
   const p = out.crown.attributes.position
   const col = out.crown.attributes.color
   const RR = rng(seed + 5)
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i)
-    const rad = Math.hypot(p.getX(i), p.getZ(i))
-    const h = Math.min(1, Math.max(0, (y - S.th) / (top + 1 - S.th)))
-    const k = (0.42 + 0.5 * h + 0.08 * Math.min(1, rad / 2)) * (0.88 + RR() * 0.24)
-    col.setXYZ(i, k, k, k)
-  }
+  shadeCrown(p, col, RR, S, top)
   return out
 }
 
@@ -3064,11 +3080,8 @@ function printer3d(kit, R, x, y, z, ry) {
 function tramGeo(k, A) {
   const W = 2.65
   const body = '#e9e6df'
-  for (const [zc, Lm] of [
-    [10.8, 11],
-    [0, 10],
-    [-10.8, 11],
-  ]) {
+  // une voiture du tram : caisse, vitrage, montants et éclairage
+  const carriage = (zc, Lm) => {
     k.box('dark', 0, 0, zc, W - 0.3, 0.14, Lm - 1, { color: '#1a1c1e' })
     k.box('paint', 0, 0.12, zc, W, 0.78, Lm, { color: body })
     k.box('lamp', 0, 0.9, zc, W + 0.02, 1.7, Lm - 0.5, { color: '#c9b892' })
@@ -3080,6 +3093,11 @@ function tramGeo(k, A) {
       for (const dz of [-Lm / 4, Lm / 4]) k.box('lamp', s * (W / 2 + 0.024), 0.34, zc + dz, 0.03, 2.1, 1.3, { color: '#ffe6bf' })
     }
   }
+  for (const [zc, Lm] of [
+    [10.8, 11],
+    [0, 10],
+    [-10.8, 11],
+  ]) carriage(zc, Lm)
   for (const z of [5.15, -5.15]) k.box('dark', 0, 0.2, z, W - 0.2, 2.7, 0.36, { color: '#2a2c30' })
   for (const s of [-1, 1]) {
     const ze = s * 16.32
