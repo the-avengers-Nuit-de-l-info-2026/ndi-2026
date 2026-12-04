@@ -33,7 +33,11 @@ baseline was measured). Reuse those logs: do not re-run a check that already has
    A problem that already existed on lines the PR does not touch is out of scope.
 3. Do not report what oxlint already catches (see `CHECKS/lint.log`), pure style preferences, or speculative "maybe"
    issues with no concrete failure scenario.
-4. Before you report a finding, open the file at `HEAD`, confirm the line number and confirm the problem is real.
+4. Stay in your lane: report only what your own checklist covers. Another reviewer owns the rest (coverage figures
+   belong to test-reviewer, bundle size to performance-reviewer, and so on), and a second opinion from you is noise.
+5. Code the PR only **moved** (extract function, reorder) is in scope for "did the behaviour change?". A flaw that the
+   moved lines already had at `BASE` is `MINOR` at most.
+6. Before you report a finding, open the file at `HEAD`, confirm the line number and confirm the problem is real.
 
 **Finding format.** Exactly this shape, one finding per line, `line` being the line in the `HEAD` version:
 
@@ -46,11 +50,18 @@ baseline was measured). Reuse those logs: do not re-run a check that already has
 | `MINOR` | worth fixing, does not block the merge |
 | `NIT` | trivial |
 
-**Output.** Write in English. French UI copy is quoted and reviewed in French. Start with a `## <your agent name>`
-heading, then the findings sorted `BLOCKER` → `NIT`. If nothing is wrong, write `No findings.` and stop there: do not
-invent issues to look useful. End with exactly one line:
+A finding about the PR as a whole (a coverage figure, a commit message, a missing file) has no line: write
+`(global)` in place of `path/to/file.ext:line`.
 
-`Verdict: PASS | PASS WITH COMMENTS | CHANGES REQUESTED`, followed by a one-line summary.
+**Output.** Write in English. French UI copy is quoted and reviewed in French. Your whole answer is three things and
+nothing else:
+
+1. a `## <your agent name>` heading;
+2. the findings, sorted `BLOCKER` → `NIT`, or the single line `No findings.` Do not invent issues to look useful;
+3. exactly one line `Verdict: PASS | PASS WITH COMMENTS | CHANGES REQUESTED`, followed by a one-line summary.
+
+No preamble, no "how I checked", no "other checks" section, no list of what was fine: the merged review is read by
+people in a hurry. If you must say what you verified, it goes in the one-line summary.
 
 Any `BLOCKER` or `MAJOR` → `CHANGES REQUESTED`. Only `MINOR` / `NIT` → `PASS WITH COMMENTS`. Nothing → `PASS`.
 
@@ -60,8 +71,9 @@ Any `BLOCKER` or `MAJOR` → `CHANGES REQUESTED`. Only `MINOR` / `NIT` → `PASS
 
 - Map every changed file under `src/` and `server/` to its suite in `tests/<area>.test.{js,jsx}`. New behaviour with
   no test that fails without it is `MAJOR`.
-- A pure refactor needs no new test, but the moved code must still be executed by the existing suite: check it in
-  `coverage/lcov.info` (below). Extracted helpers that no test reaches are a finding.
+- A pure refactor needs no new test. Check in `coverage/lcov.info` (below) that the moved code is still executed:
+  code that was covered at `BASE` and no longer is, is `MAJOR`; code that was already uncovered at `BASE` is `MINOR`,
+  one finding per file naming the helpers.
 - A bug fix comes with a test that reproduces the bug.
 
 **2. Are the tests any good?**
@@ -95,7 +107,11 @@ Any `BLOCKER` or `MAJOR` → `CHANGES REQUESTED`. Only `MINOR` / `NIT` → `PASS
 
 - Read `CHECKS/coverage.log` (if it is missing, run `npm run coverage` once). A failing test is a `BLOCKER`.
 - Global lines and branches must not drop compared with `CHECKS/coverage-base.log` (no baseline log: use the figures
-  in CLAUDE.md "Definition of done" and say so). A drop is `MAJOR`; quote both numbers.
+  in CLAUDE.md "Definition of done" and say so). Judge a drop on the **counts**, not on the rounded percentage:
+  uncovered = total − covered, for lines and for branches.
+  - More uncovered lines or branches than on `BASE`: `MAJOR`, as a `(global)` finding quoting both pairs of numbers.
+  - A percentage that dips while the uncovered count is the same or lower (the PR deleted or merged code that was
+    covered, typical of a refactor) is **not** a finding: state the figures in your verdict summary.
 - New files should reach 80 % of lines. Per-file figures:
 
 ```bash
