@@ -3,7 +3,7 @@ import { audio } from '../audio'
 import { useGame, useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
 import { GUIDE_NAME, duration, narration } from '../data/script'
-import { closeRoom, enterPortal, openRoom, pause } from '../world/actions'
+import { closeRoom, enterPortal, openDetective, openRoom, pause } from '../world/actions'
 import { Icon, RoundButton } from './Ui'
 import { Immersion } from './Immersion'
 
@@ -46,6 +46,7 @@ export function Hud() {
   const nearExhibit = useGame((s) => s.nearExhibit)
   const nearGuide = useGame((s) => s.nearGuide)
   const nearGate = useGame((s) => s.nearGate)
+  const nearDetective = useGame((s) => s.nearDetective)
   const voice = useSettings((s) => s.voice)
   const setSetting = useSettings((s) => s.setSetting)
   const setOverlay = useGame((s) => s.setOverlay)
@@ -63,6 +64,7 @@ export function Hud() {
     if (g.screen !== 'playing' || g.reading !== null) return
     if (e.code === 'KeyM') toggleSound()
     if (e.code === 'KeyC') openCollection()
+    if (e.code === 'KeyI') openDetective()
   })
   useEffect(() => {
     const h = (e) => onKey(e)
@@ -88,7 +90,9 @@ export function Hud() {
     return () => clearTimeout(t)
   }, [zone])
 
-  const exhibitPrompt = nearExhibit >= 0 ? `Voyager dans le temps · ${ROOMS[nearExhibit].title}` : null
+  // l'inspectrice a la priorité sur l'œuvre et le guide quand on se tient près d'elle (même règle que la touche E)
+  const talk = nearDetective && nearGate < 0
+  const exhibitPrompt = nearExhibit >= 0 && !talk ? `Voyager dans le temps · ${ROOMS[nearExhibit].title}` : null
 
   return (
     <div className="hud">
@@ -96,6 +100,7 @@ export function Hud() {
         <div className="hud__left">
           <RoundButton icon="stack" label="Collection (C)" onClick={openCollection} />
           <RoundButton icon={muted ? 'waveOff' : 'wave'} label="Couper la voix (M)" active={!muted} onClick={toggleSound} />
+          <RoundButton icon="search" label="Humain ou IA ? L’interrogatoire (I)" onClick={openDetective} />
         </div>
         {objective && <p className="hud__objective">{objective}</p>}
         <button className="pill" onClick={pause} aria-label="Menu (Échap)">
@@ -128,7 +133,12 @@ export function Hud() {
             <kbd>E</kbd> {exhibitPrompt}
           </button>
         )}
-        {nearGuide && !exhibitPrompt && nearGate < 0 && (
+        {talk && (
+          <button className="prompt prompt--talk" onClick={openDetective}>
+            <kbd>E</kbd> Parler à l’inspectrice Kessler · Humain ou IA ?
+          </button>
+        )}
+        {nearGuide && !exhibitPrompt && !talk && nearGate < 0 && (
           <span className="prompt">
             <kbd>E</kbd> Parler à {GUIDE_NAME}
           </span>
