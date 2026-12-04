@@ -1459,81 +1459,78 @@ function drawCaption(ctx, W, text) {
   lines.forEach((l, k) => T(ctx, l, W / 2, 848 - h + 32 + k * 36, 28, '#fff', 600, 'center'))
 }
 
-function drawVoiceOver(ctx, W, H, s) {
-  const beat = s.beat || 0
-  const bt = s.bt || 0
-  const time = s.time || 0
-  if (!s.active) return drawHome(ctx, W, H, 0.15)
-  if (beat === 0) {
-    drawHome(ctx, W, H, 0.5)
-    const fx = W / 2 + Math.sin(time * 0.9) * 160 + Math.sin(time * 2.3) * 40
-    const fy = 560 + Math.cos(time * 0.7) * 300
-    dot(ctx, fx, fy, 46, 'rgba(255,255,255,0.18)')
-    dot(ctx, fx, fy, 30, 'rgba(255,255,255,0.35)')
-    T(ctx, '?', fx + 52, fy - 46, 56, 'rgba(255,255,255,0.9)', 700, 'center')
-    const q = clamp((bt - 1.2) / 0.5)
-    if (q > 0) {
-      ctx.globalAlpha = q
-      drawCaption(ctx, W, 'Écran lisse : aucun repère sous le doigt')
-      ctx.globalAlpha = 1
-    }
+/** Temps 0 : le doigt cherche sur un écran lisse, sans repère. */
+function voExplore(ctx, W, H, bt, time) {
+  drawHome(ctx, W, H, 0.5)
+  const fx = W / 2 + Math.sin(time * 0.9) * 160 + Math.sin(time * 2.3) * 40
+  const fy = 560 + Math.cos(time * 0.7) * 300
+  dot(ctx, fx, fy, 46, 'rgba(255,255,255,0.18)')
+  dot(ctx, fx, fy, 30, 'rgba(255,255,255,0.35)')
+  T(ctx, '?', fx + 52, fy - 46, 56, 'rgba(255,255,255,0.9)', 700, 'center')
+  const q = clamp((bt - 1.2) / 0.5)
+  if (q > 0) {
+    ctx.globalAlpha = q
+    drawCaption(ctx, W, 'Écran lisse : aucun repère sous le doigt')
+    ctx.globalAlpha = 1
+  }
+}
+
+/** Temps 1 : VoiceOver s'active, le curseur passe d'appli en appli. */
+function voSweep(ctx, W, H, bt) {
+  drawHome(ctx, W, H, 0)
+  if (bt < 1.6) {
+    const q = clamp(Math.min(bt / 0.3, (1.6 - bt) / 0.3))
+    ctx.globalAlpha = q
+    RR(ctx, W / 2 - 180, 300, 360, 90, 24, 'rgba(0,0,0,0.85)')
+    T(ctx, 'VoiceOver activé', W / 2, 345, 30, '#fff', 700, 'center')
+    ctx.globalAlpha = 1
     return
   }
-  if (beat === 1) {
-    drawHome(ctx, W, H, 0)
-    if (bt < 1.6) {
-      const q = clamp(Math.min(bt / 0.3, (1.6 - bt) / 0.3))
-      ctx.globalAlpha = q
-      RR(ctx, W / 2 - 180, 300, 360, 90, 24, 'rgba(0,0,0,0.85)')
-      T(ctx, 'VoiceOver activé', W / 2, 345, 30, '#fff', 700, 'center')
-      ctx.globalAlpha = 1
-      return
+  const k = Math.floor((bt - 1.6) / 1.25)
+  const f = bt - 1.6 - k * 1.25
+  const cur = k % 8
+  const prev = (k + 7) % 8
+  const a = voFocusRect(k === 0 ? cur : prev)
+  const b = voFocusRect(cur)
+  const e = easeInOut(f / 0.22)
+  drawFocus(ctx, lerp(a[0], b[0], e), lerp(a[1], b[1], e), lerp(a[2], b[2], e), lerp(a[3], b[3], e))
+  drawCaption(ctx, W, `${VO_APPS[cur][0]}, bouton`)
+}
+
+/** Temps 2 : double tap sur Messages, l'appli s'ouvre (open de 0 à 1). */
+function voOpen(ctx, W, H, t2, open) {
+  drawHome(ctx, W, H, 0)
+  const fr = voFocusRect(13)
+  if (t2 < 2.0) drawFocus(ctx, ...fr)
+  drawCaption(ctx, W, t2 < 1.0 ? 'Messages, bouton' : 'Messages, bouton. Touchez deux fois pour ouvrir.')
+  for (const t0 of [1.6, 1.85]) {
+    const r = clamp((t2 - t0) / 0.5)
+    if (r > 0 && r < 1) {
+      ctx.beginPath()
+      ctx.arc(fr[0] + fr[2] / 2, fr[1] + fr[3] / 2, 20 + r * 90, 0, TAU)
+      ctx.strokeStyle = `rgba(255,255,255,${1 - r})`
+      ctx.lineWidth = 6
+      ctx.stroke()
     }
-    const k = Math.floor((bt - 1.6) / 1.25)
-    const f = bt - 1.6 - k * 1.25
-    const cur = k % 8
-    const prev = (k + 7) % 8
-    const a = voFocusRect(k === 0 ? cur : prev)
-    const b = voFocusRect(cur)
-    const e = easeInOut(f / 0.22)
-    drawFocus(ctx, lerp(a[0], b[0], e), lerp(a[1], b[1], e), lerp(a[2], b[2], e), lerp(a[3], b[3], e))
-    drawCaption(ctx, W, `${VO_APPS[cur][0]}, bouton`)
-    return
   }
-  // temps 2 et 3 : double tap sur Messages, l'appli s'ouvre et se lit
-  const t2 = beat === 2 ? bt : 99
-  const open = easeInOut((t2 - 2.0) / 0.45)
-  if (open < 1) {
-    drawHome(ctx, W, H, 0)
-    const fr = voFocusRect(13)
-    if (t2 < 2.0) drawFocus(ctx, ...fr)
-    drawCaption(ctx, W, t2 < 1.0 ? 'Messages, bouton' : 'Messages, bouton. Touchez deux fois pour ouvrir.')
-    for (const t0 of [1.6, 1.85]) {
-      const r = clamp((t2 - t0) / 0.5)
-      if (r > 0 && r < 1) {
-        ctx.beginPath()
-        ctx.arc(fr[0] + fr[2] / 2, fr[1] + fr[3] / 2, 20 + r * 90, 0, TAU)
-        ctx.strokeStyle = `rgba(255,255,255,${1 - r})`
-        ctx.lineWidth = 6
-        ctx.stroke()
-      }
-    }
-    if (open > 0) {
-      const [ix, iy] = voIconPos(13)
-      const x = lerp(ix, 0, open)
-      const y = lerp(iy, 0, open)
-      const w = lerp(VO_ICON, W, open)
-      const h = lerp(VO_ICON, H, open)
-      ctx.save()
-      roundRect(ctx, x, y, w, h, lerp(22, 40, open))
-      ctx.clip()
-      ctx.translate(x, y)
-      ctx.scale(w / W, h / H)
-      drawMessagesApp(ctx, W, H)
-      ctx.restore()
-    }
-    return
+  if (open > 0) {
+    const [ix, iy] = voIconPos(13)
+    const x = lerp(ix, 0, open)
+    const y = lerp(iy, 0, open)
+    const w = lerp(VO_ICON, W, open)
+    const h = lerp(VO_ICON, H, open)
+    ctx.save()
+    roundRect(ctx, x, y, w, h, lerp(22, 40, open))
+    ctx.clip()
+    ctx.translate(x, y)
+    ctx.scale(w / W, h / H)
+    drawMessagesApp(ctx, W, H)
+    ctx.restore()
   }
+}
+
+/** Temps 2 et 3 : l'appli ouverte, lue ligne à ligne. */
+function voRead(ctx, W, H, beat, bt, t2) {
   drawMessagesApp(ctx, W, H)
   let row = -1
   let text = 'Messages'
@@ -1546,6 +1543,20 @@ function drawVoiceOver(ctx, W, H, s) {
     text = `${VO_ROWS[row][0]}. ${VO_ROWS[row][1]}`
   }
   drawCaption(ctx, W, text)
+}
+
+function drawVoiceOver(ctx, W, H, s) {
+  const beat = s.beat || 0
+  const bt = s.bt || 0
+  const time = s.time || 0
+  if (!s.active) return drawHome(ctx, W, H, 0.15)
+  if (beat === 0) return voExplore(ctx, W, H, bt, time)
+  if (beat === 1) return voSweep(ctx, W, H, bt)
+  // temps 2 et 3 : double tap sur Messages, l'appli s'ouvre et se lit
+  const t2 = beat === 2 ? bt : 99
+  const open = easeInOut((t2 - 2.0) / 0.45)
+  if (open < 1) return voOpen(ctx, W, H, t2, open)
+  voRead(ctx, W, H, beat, bt, t2)
 }
 
 function PhoneVoiceOver({ clock, accent }) {
@@ -2186,6 +2197,37 @@ function drawCells(ctx, W, H) {
 }
 const KIOSK_ICONS = 14
 
+/** Barres de la batterie : allumées selon la charge, la première rouge tant qu'elle est faible. */
+function chargeBars(bars, charge) {
+  for (let i = 0; i < 5; i++) {
+    const on = charge >= (i + 1) / 5 - 0.01
+    let col = '#2a2d31'
+    if (on) col = i === 0 && charge < 0.3 ? '#ef4444' : '#4ade80'
+    bars.setColorAt(i, _c.set(col))
+  }
+  bars.instanceColor.needsUpdate = true
+}
+
+/** Icônes qui partent de l'écran vers le visiteur (à partir du temps 2). */
+function flyIcons(refs, seeds, c, flow) {
+  for (let i = 0; i < KIOSK_ICONS; i++) {
+    const m = refs[i]
+    if (!m) continue
+    const sd = seeds[i]
+    const tt = c.beat === 2 ? c.bt : c.bt + 6
+    if (!flow || tt < sd.ph * 2.2) {
+      m.visible = false
+      continue
+    }
+    const u = (tt * 0.3 + sd.ph) % 1
+    const sy = sd.niche ? 0.45 : sd.y
+    const sx = sd.niche ? sd.x * 1.2 : sd.x
+    m.visible = true
+    m.position.set(lerp(sx, sx + sd.dx * 0.5, u) + Math.sin(u * TAU + sd.sway) * 0.04, sy + Math.sin(u * Math.PI) * 0.18 + u * 0.12, lerp(0.29, 0.95, u))
+    m.scale.setScalar(0.4 + 0.8 * Math.sin(Math.PI * u))
+  }
+}
+
 function Kiosk({ clock, accent }) {
   const screen = useScreen(800, 576, drawKiosk)
   const R = useRes(() => {
@@ -2289,10 +2331,11 @@ function Kiosk({ clock, accent }) {
     const c = clock
     const time = state.clock.elapsedTime
     dt = Math.min(dt, 0.1)
-    const night = atBeat(c.active ? c.beat : -1, 0, smooth(c.bt, 0, 1.2), 1 - smooth(c.bt, 0, 1.6), 0)
-    const sunUp = atBeat(c.active ? c.beat : -1, 0.55, 0, smooth(c.bt, 0.2, 2.2), 1)
-    const cellsOn = atBeat(c.active ? c.beat : -1, 0.25, 0, ph(c, 1, 1.8, 1.4))
-    const scr = atBeat(c.active ? c.beat : -1, 0.45, 0, smooth(c.bt, 3.4, 4.0) * 0.95, 0.95)
+    const beat = c.active ? c.beat : -1
+    const night = atBeat(beat, 0, smooth(c.bt, 0, 1.2), 1 - smooth(c.bt, 0, 1.6), 0)
+    const sunUp = atBeat(beat, 0.55, 0, smooth(c.bt, 0.2, 2.2), 1)
+    const cellsOn = atBeat(beat, 0.25, 0, ph(c, 1, 1.8, 1.4))
+    const scr = atBeat(beat, 0.45, 0, smooth(c.bt, 3.4, 4.0) * 0.95, 0.95)
     s.night = damp(s.night, night, 3, dt)
     s.sun = damp(s.sun, sunUp, 3, dt)
     s.cells = damp(s.cells, cellsOn, 3, dt)
@@ -2314,32 +2357,11 @@ function Kiosk({ clock, accent }) {
       R.glint.opacity = Math.sin(Math.PI * g) * 0.9
     }
     // batterie qui se charge
-    const charge = atBeat(c.active ? c.beat : -1, 0.8, 0.2, 0.2 + 0.8 * ph(c, 1, 1.8, 1.8), 1)
-    for (let i = 0; i < 5; i++) {
-      const on = charge >= (i + 1) / 5 - 0.01
-      let col = '#2a2d31'
-      if (on) col = i === 0 && charge < 0.3 ? '#ef4444' : '#4ade80'
-      R.bars.setColorAt(i, _c.set(col))
-    }
-    R.bars.instanceColor.needsUpdate = true
+    const charge = atBeat(beat, 0.8, 0.2, 0.2 + 0.8 * ph(c, 1, 1.8, 1.8), 1)
+    chargeBars(R.bars, charge)
     // icônes qui partent vers le visiteur
     const flow = c.active && c.beat >= 2
-    for (let i = 0; i < KIOSK_ICONS; i++) {
-      const m = iconRefs.current[i]
-      if (!m) continue
-      const sd = seeds[i]
-      const tt = c.beat === 2 ? c.bt : c.bt + 6
-      if (!flow || tt < sd.ph * 2.2) {
-        m.visible = false
-        continue
-      }
-      const u = (tt * 0.3 + sd.ph) % 1
-      const sy = sd.niche ? 0.45 : sd.y
-      const sx = sd.niche ? sd.x * 1.2 : sd.x
-      m.visible = true
-      m.position.set(lerp(sx, sx + sd.dx * 0.5, u) + Math.sin(u * TAU + sd.sway) * 0.04, sy + Math.sin(u * Math.PI) * 0.18 + u * 0.12, lerp(0.29, 0.95, u))
-      m.scale.setScalar(0.4 + 0.8 * Math.sin(Math.PI * u))
-    }
+    flyIcons(iconRefs.current, seeds, c, flow)
   })
   return (
     <group>
@@ -4948,6 +4970,26 @@ function drawAgoraVote(ctx, W, H, s) {
   T(ctx, `${fmt(1000 * P)} votes · 1${NB}000 citoyens tirés au sort`, 36, H - 40, 28, '#9fdcff', 600)
 }
 
+/** Liaisons globe → places : comètes lancées au temps 1 (depuis tA), puis lueur continue d'intensité net. */
+function netGlow(R, idle, b, tA, time, net) {
+  const B = R.net
+  const col = B.color
+  for (let i = 0; i < col.count; i++) {
+    const a = B.arc[i]
+    const u = B.u[i]
+    let v
+    if (idle || b === 0) v = 0.06 + 0.04 * Math.sin(time * 1.3 + a * 2.1 - u * 6)
+    else {
+      const head = (tA - R.launch[a]) / 0.9
+      v = head >= 0 && u <= head ? Math.exp(-(head - u) * 7) : 0
+      v = Math.max(v, 0.13 * smooth(head, 1, 1.6) * (0.85 + 0.15 * Math.sin(time * 2 + a)))
+    }
+    v *= net
+    col.setXYZ(i, AG_HOLO.r * v, AG_HOLO.g * v, AG_HOLO.b * v)
+  }
+  col.needsUpdate = true
+}
+
 function Agora({ clock, accent }) {
   const vote = useScreen(1024, 476, drawAgoraVote)
   const R = useRes(() => {
@@ -5131,9 +5173,10 @@ function Agora({ clock, accent }) {
     const idle = !c.active
     const b = c.beat
     const t2 = tb(c, 2)
+    const ab = idle ? -1 : b
     // globe : terne au temps 0 (décisions lointaines), il s'illumine au déclic
     if (spin.current) spin.current.rotation.y += dt * 0.22
-    const gl = atBeat(idle ? -1 : b, 0.75, 0.25, lerp(0.25, 1, smooth(c.bt, 0.4, 3)), 1)
+    const gl = atBeat(ab, 0.75, 0.25, lerp(0.25, 1, smooth(c.bt, 0.4, 3)), 1)
     s.globe = damp(s.globe, gl, 2.5, dt)
     R.landM.color.copy(AG_GREY).lerp(AG_HOLO, s.globe).multiplyScalar(0.35 + 0.65 * s.globe)
     R.gridM.opacity = 0.08 + 0.16 * s.globe
@@ -5142,33 +5185,17 @@ function Agora({ clock, accent }) {
     R.coneM.opacity = 0.2 * s.globe
     // liaisons : comètes du globe vers chaque groupe de places, puis lueur continue
     s.net = damp(s.net, c.active && b === 0 ? 0 : 1, 3, dt)
-    const B = R.net
-    const col = B.color
-    const tA = b === 1 ? c.bt : 1e3
-    for (let i = 0; i < col.count; i++) {
-      const a = B.arc[i]
-      const u = B.u[i]
-      let v
-      if (idle || b === 0) v = 0.06 + 0.04 * Math.sin(time * 1.3 + a * 2.1 - u * 6)
-      else {
-        const head = (tA - R.launch[a]) / 0.9
-        v = head >= 0 && u <= head ? Math.exp(-(head - u) * 7) : 0
-        v = Math.max(v, 0.13 * smooth(head, 1, 1.6) * (0.85 + 0.15 * Math.sin(time * 2 + a)))
-      }
-      v *= s.net
-      col.setXYZ(i, AG_HOLO.r * v, AG_HOLO.g * v, AG_HOLO.b * v)
-    }
-    col.needsUpdate = true
+    netGlow(R, idle, b, b === 1 ? c.bt : 1e3, time, s.net)
     // citoyens tirés au sort, voyants des pupitres, votes
     const pulse3 = c.active && b === 3
     for (let j = 0; j < R.N; j++) {
       const sd = R.seats[j]
-      const pt = atBeat(idle ? -1 : b, 1, 0, clamp((c.bt - R.pawnAt[j]) / 0.35), 1)
+      const pt = atBeat(ab, 1, 0, clamp((c.bt - R.pawnAt[j]) / 0.35), 1)
       s.pawn[j] = approach(s.pawn[j], pt, 3, 5, dt)
       const sc = Math.max(0.0001, easeOutBack(s.pawn[j]))
       agAt(sd.rm + 0.012, sd.a, sd.h, _p)
       R.pawnIM.setMatrixAt(j, _m.compose(_p, _q.identity(), _s.set(sc, sc, sc)))
-      const lt = atBeat(idle ? -1 : b, 0.3 + 0.45 * pulse(time + j * 0.37, 3.1), 0, smooth(c.bt, R.seatAt[j], R.seatAt[j] + 0.3), 1)
+      const lt = atBeat(ab, 0.3 + 0.45 * pulse(time + j * 0.37, 3.1), 0, smooth(c.bt, R.seatAt[j], R.seatAt[j] + 0.3), 1)
       s.led[j] = approach(s.led[j], lt, 3, 4, dt)
       const vt = t2 < 0 ? 0 : smooth(t2, R.voteAt[j], R.voteAt[j] + 0.25)
       s.vote[j] = approach(s.vote[j], vt, 4, 3, dt)
@@ -5187,7 +5214,7 @@ function Agora({ clock, accent }) {
       if (panel.current.visible) runScreen(vote, st, c, time)
     }
     // médiatrice : cercle de lumière au temps 3
-    s.med = damp(s.med, atBeat(idle ? -1 : b, 0.25, 0, 0, 0, 1), 3, dt)
+    s.med = damp(s.med, atBeat(ab, 0.25, 0, 0, 0, 1), 3, dt)
     R.medRing.opacity = s.med * (0.7 + 0.3 * pulse(time, 2.2))
   })
   return (
