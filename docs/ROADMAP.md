@@ -16,7 +16,7 @@ Avant chaque PR : `/preflight`. Après chaque palier mesuré : `/kaizen`.
 | [ ] | Importer le dépôt dans SonarCloud, désactiver l'analyse automatique, créer le secret `SONAR_TOKEN` | TPS | `____` | Le jeton ne s'écrit nulle part ailleurs |
 | [ ] | Vérifier le premier scan : Quality Gate, et couverture différente de 0 % | TPS | `____` | Voir « Couverture » dans [tps-toyota.md](defis/tps-toyota.md) |
 | [ ] | Protéger `main` : PR obligatoire, checks CI et Quality Gate requis | TPS | `____` | Aujourd'hui `main` n'est pas protégée |
-| [ ] | Décider : fournisseur du modèle de langage, clé, hébergement ou non du serveur | Chatbot | `____` | Le site en ligne n'a pas de serveur |
+| [ ] | Décider : hébergement ou non du serveur, et modèle de la démonstration (gratuit : Ollama, Groq, Gemini, OpenRouter ; payant : Claude) | Chatbot | `____` | Le site en ligne n'a pas de serveur ; réglage dans `.env` |
 | [x] | Moteur du détective hors ligne : 5 à 8 réponses, bouton Quitter, verdict argumenté | Chatbot | `____` | C'est la version que le jury verra en ligne |
 | [x] | Fenêtre de dialogue branchée au menu principal et au menu pause | Chatbot | `____` | |
 | [ ] | Fournir le lien du pack Brandak | Brandak | `____` | Bloque tout le défi |
@@ -37,7 +37,8 @@ Avant chaque PR : `/preflight`. Après chaque palier mesuré : `/kaizen`.
 | [ ] | Monter la couverture des branches (82 %) | TPS | `____` | Lignes : 93,7 % |
 | [x] | Tests du détective : bornes, quitter, format du verdict, signaux | Chatbot, TPS | `____` | La couverture ne doit pas baisser |
 | [ ] | Essai humain (3 personnes) et essai IA, puis réglage des poids | Chatbot | `____` | Plan dans [chatbot-detective.md](defis/chatbot-detective.md) |
-| [ ] | Route `/api/detective` avec repli automatique | Chatbot | `____` | Clé côté serveur uniquement |
+| [x] | Route `/api/detective` avec repli automatique | Chatbot | `____` | Clé côté serveur uniquement |
+| [ ] | Essai de `/api/detective` avec un vrai modèle : délai de 6 secondes, ton des répliques, quotas gratuits | Chatbot | `____` | Jamais essayé contre un vrai modèle |
 | [ ] | Troisième et quatrième designs Brandak, là où ils servent | Brandak | `____` | Peu, mais justes |
 | [ ] | Contrôle de cohérence : clavier, mobile, animations réduites, contraste | Brandak, Sujet | `____` | |
 | [ ] | Passe `/greenskill-analyser` sur tout le nouveau code, rapport mis à jour | GreenSkill | `____` | |

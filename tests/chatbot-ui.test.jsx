@@ -28,6 +28,7 @@ const { closeDetective, openDetective } = await import('../src/world/actions')
 const { DETECTIVE_ROOM, world } = await import('../src/world/state')
 const { EXIT_LINE, UNRELIABLE_NOTE } = await import('../src/chatbot/questions')
 const { MAX_CHARS, MAX_REPLIES, MIN_REPLIES } = await import('../src/chatbot/engine')
+const { REMOTE_NOTICE } = await import('../src/chatbot/remote')
 const { audio } = await import('../src/audio')
 
 const field = () => screen.queryByLabelText(/Votre réponse/)
@@ -243,6 +244,30 @@ describe('fenêtre de l’interrogatoire', () => {
     await reply('quatrième réponse')
     fireEvent.click(screen.getByRole('button', { name: 'Quitter l’interrogatoire' }))
     expect(audio.stopVoice).toHaveBeenCalled()
+  })
+
+  it('hors ligne par défaut : rien n’est envoyé, et la fenêtre le dit', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('pas de serveur'))
+    render(<DetectiveSheet onClose={() => {}} />)
+    begin()
+    expect(screen.getByText(/Rien n’est enregistré ni envoyé/)).toBeTruthy()
+    await reply('une réponse tapée')
+    expect(log().textContent).not.toContain(REMOTE_NOTICE)
+    expect(fetchSpy.mock.calls.every(([url]) => url === '/api/status')).toBe(true)
+  })
+
+  it('avec un modèle de langage : l’inspectrice prévient avant la première question, et la fenêtre aussi', async () => {
+    const replyProvider = { name: 'llm', ready: true, notice: REMOTE_NOTICE, reaction: async ({ reply: r }) => `« ${r.text} ». Réplique du modèle.` }
+    render(<DetectiveSheet onClose={() => {}} replyProvider={replyProvider} />)
+    expect(log().textContent).not.toContain(REMOTE_NOTICE)
+    begin()
+    const said = [...log().querySelectorAll('.chat__msg')].map((el) => el.className)
+    expect(said[1]).toContain('chat__msg--note')
+    expect(log().textContent).toContain(REMOTE_NOTICE)
+    expect(screen.getByText(/Vos réponses sont envoyées à un modèle de langage/)).toBeTruthy()
+    expect(screen.queryByText(/Rien n’est enregistré ni envoyé/)).toBeNull()
+    await reply('bonjour')
+    expect(log().textContent).toContain('« bonjour ». Réplique du modèle.')
   })
 
   it('fermée pendant qu’une réplique est attendue : aucune mise à jour après coup', async () => {

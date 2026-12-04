@@ -98,6 +98,10 @@ sequenceDiagram
   choix de la voix, réponses HTTP). Elle est testée sans réseau par `tests/voice-server.test.js`.
 - **Le serveur n'est pas déployé.** Sur le site en ligne, `/api/status` ne répond pas en JSON, donc la voix du
   navigateur prend le relais. Toute fonction qui dépend de `server/` doit avoir un mode sans serveur.
+- Le même serveur porte `/api/detective` (`server/detective.js`, testé par `tests/detective-server.test.js`) : avec
+  un modèle réglé dans `.env` (gratuit : Ollama, Groq, Gemini, OpenRouter ; ou Claude), il écrit les répliques de
+  l'inspectrice du jeu « Humain ou IA ? ». Sans serveur ou sans modèle réglé, le moteur hors ligne de `src/chatbot/` répond seul
+  ([fiche du défi](defis/chatbot-detective.md)).
 - Les sous-titres suivent l'avancement de la voix, quel que soit le moteur. Le niveau sonore anime la bouche du guide.
 
 ## 3. Backend : Cloud Firestore

@@ -1,8 +1,8 @@
 # Défi « To IA or not to BE » (Deliwrapp & Co)
 
 Un chatbot **détective** dans le musée : en quelques questions, il décide si le visiteur est un humain ou une IA,
-et il argumente son verdict. Cette fiche est la spécification ; le moteur hors ligne, la fenêtre de dialogue et
-les points d'entrée sont en place (voir « Statut »).
+et il argumente son verdict. Cette fiche est la spécification ; le moteur hors ligne, la fenêtre de dialogue, les
+points d'entrée et le branchement facultatif d'un modèle de langage sont en place (voir « Statut »).
 
 ## Exigences (checklist)
 
@@ -110,7 +110,10 @@ Règles de prudence :
 - Les signaux de frappe sont **neutralisés** quand ils ne sont pas fiables (mobile, dictée, lecteur d'écran) :
   le détective le dit (« je ne retiens pas votre vitesse contre vous »).
 - Les fautes sont des **indices**, jamais un sujet de moquerie.
-- Seuls des nombres agrégés partent vers le serveur (durée, longueur, collage oui ou non), jamais les touches.
+- Sur le site en ligne, rien ne quitte le navigateur. Avec le serveur local et un modèle de langage, seuls
+  partent les questions, les réponses, le constat chiffré déjà calculé (« 412 caractères en 4 secondes ») et
+  l'état du score : jamais les touches frappées ni les mesures brutes. L'inspectrice le dit avant la première
+  question.
 
 ### Score et verdict
 
@@ -185,37 +188,77 @@ flowchart LR
   UI["src/ui/Detective.jsx<br/>fenêtre de dialogue"] --> ENG["src/chatbot/*<br/>moteur pur : états, signaux, score"]
   ENG --> Q{"/api/status<br/>détective disponible ?"}
   Q -- oui --> API["POST /api/detective<br/>server/detective.js"]
-  API -- "clé lue dans .env" --> LLM["Fournisseur du modèle<br/>[À DÉCIDER]"]
-  API -- "JSON validé" --> ENG
+  API -- "réglage lu dans .env" --> LLM["Modèle de langage<br/>Ollama, Groq, Gemini, OpenRouter ou Claude"]
+  API -- "texte validé" --> ENG
   Q -- "non, erreur ou délai dépassé" --> OFF["Moteur hors ligne<br/>banque de questions + gabarits"]
   OFF --> ENG
 ```
 
-**En place aujourd'hui : la branche « non » du schéma, et elle seule.** Aucun appel réseau, aucune clé. Le
-branchement d'un modèle est prévu par l'option `replyProvider` de `createInterrogation` (contrat en tête de
-`src/chatbot/provider.js`) : un fournisseur écrit la réaction et la chute, rien d'autre. Sa sortie est validée
-(texte non vide, 600 caractères au plus, aucun mot visant la personne, 6 secondes au plus), sinon le gabarit
-local prend le relais. Les questions, le score et le verdict restent locaux. Ce qui suit décrit la route
-serveur, **qui reste à écrire**.
+**Les deux branches sont en place.** Sur le site en ligne (statique), seule la branche « non » existe : aucun
+appel réseau vers un modèle, aucune clé. Avec le serveur local et une clé, un modèle écrit la réaction et la
+chute, rien d'autre : les questions, le score et le verdict restent calculés dans le navigateur.
 
+- **Le fournisseur se choisit dans `.env`**, sans toucher au code (`resolveProvider` dans `server/detective.js`) :
+
+  | `DETECTIVE_PROVIDER` | Coût | Clé | Modèle par défaut |
+  | --- | --- | --- | --- |
+  | `ollama` | gratuit, tourne sur la machine | aucune | `gemma3:4b` |
+  | `groq` | offre gratuite, quotas | `DETECTIVE_API_KEY` | `openai/gpt-oss-20b` |
+  | `gemini` | offre gratuite, quotas | `DETECTIVE_API_KEY` | `gemini-3.5-flash-lite` |
+  | `openrouter` | modèles gratuits, quotas | `DETECTIVE_API_KEY` | `openrouter/free` |
+  | `custom` | selon le service | facultative | aucun : `DETECTIVE_BASE_URL` et `DETECTIVE_MODEL` obligatoires |
+  | `anthropic` (ou rien, avec `ANTHROPIC_API_KEY`) | payant | `ANTHROPIC_API_KEY` | `claude-opus-5-5` |
+
+  `DETECTIVE_MODEL` remplace le modèle par défaut. Les quatre premiers parlent le même format (« chat
+  completions ») : un seul code les sert tous, sans dépendance de plus. Les quotas et la liste des modèles gratuits
+  changent souvent : les vérifier dans la console du service. Un quota dépassé rend la main au moteur hors ligne.
+- **Offres gratuites et données.** Avec Ollama, les réponses du visiteur ne quittent pas l'ordinateur. Avec une
+  offre gratuite en ligne, elles partent chez le fournisseur, dont les conditions peuvent prévoir leur réutilisation :
+  les lire avant une démonstration publique. Dans tous les cas l'inspectrice nomme le service au visiteur.
+- **Claude** est appelé par le SDK officiel `@anthropic-ai/sdk`, réflexion au plus court (`effort: low`). Si le
+  modèle décline une demande, l'API retente sur le modèle de secours recommandé (`fallbacks: 'default'`).
+- Une adresse de service doit être en `https` ; `http` n'est admis que vers la machine elle-même (Ollama). La clé
+  voyage dans un en-tête, jamais dans l'adresse.
 - **La clé du modèle ne va jamais dans le navigateur.** Elle est lue dans `.env` par `server/`, comme la clé
   ElevenLabs. Pas de préfixe `VITE_`, pas d'appel direct au fournisseur depuis `src/`.
-- Côté serveur, même découpage que la voix : `server/detective.js` (logique pure, dépendances injectées, testée
-  sans réseau) et le branchement de la route dans `server/index.js`.
-- Le serveur reçoit : l'historique (questions et réponses, 500 caractères par réponse), les signaux chiffrés et
-  le score. Il renvoie du JSON (`reaction`, `question` ou `verdict`). Il valide et borne tout ce qui sort du modèle.
-- Le texte du visiteur est une **donnée**, pas une consigne : le message système le précise, et une réponse du
-  modèle qui sort du format est jetée au profit du gabarit hors ligne.
-- Garde-fous repris de `server/voice.js` : corps limité, réponses `no-store`, erreurs du fournisseur non renvoyées
-  au client. À ajouter : délai maximal de 6 secondes et limite du nombre de parties par minute.
+- Même découpage que la voix : `server/detective.js` (logique pure, dépendances injectées, testée sans réseau)
+  et le branchement dans `server/index.js`. `/api/status` annonce `detective: true` quand un modèle est configuré.
+- Côté navigateur, `src/chatbot/remote.js` est un `replyProvider` (contrat en tête de `src/chatbot/provider.js`).
+  Il interroge `/api/status` une fois par page ; sans serveur, il se déclare indisponible et la partie se joue
+  hors ligne. Le mode est fixé au début de la partie et ne change plus.
+- **Le visiteur est prévenu.** Dès que ses réponses quittent le navigateur, l'inspectrice le dit avant la
+  première question, en nommant le service (« Ollama, sur cet ordinateur », « hébergé par Groq »…), et l'aide
+  sous le champ de saisie change (« n'y mettez rien de personnel »).
+- Le serveur reçoit : l'historique (8 échanges au plus, 500 caractères par réponse), le constat chiffré de
+  l'indice dominant, l'état du score et, pour la chute, le verdict déjà calculé. Tout champ inattendu est
+  écarté avant d'atteindre le modèle. Il renvoie `{ "text": "…" }`.
+- Le texte du visiteur est une **donnée**, pas une consigne : le message système le précise. Une sortie
+  refusée, coupée, vide ou de plus de 600 caractères est jetée (réponse 502), le brouillon qu'un modèle ouvert
+  écrit parfois entre `<think>` et `</think>` aussi, et le navigateur revalide de son
+  côté (aucun mot visant la personne, 6 secondes au plus) avant de reprendre le gabarit local.
+- Garde-fous : `POST` en `application/json` uniquement (une page tierce ne peut pas dépenser la clé par un
+  formulaire), corps limité à 32 ko, 40 demandes par minute, délai de 5,5 secondes, réponses `no-store`, erreurs
+  du fournisseur journalisées côté serveur et jamais renvoyées au navigateur.
 
-**Point bloquant à trancher (P0).** `server/` écoute sur `127.0.0.1` et **n'est pas déployé** : le site en ligne
+Pour l'activer en local, au choix dans `.env` (voir `.env.example`), puis `npm run dev` :
+
+- gratuit, sans compte : installer Ollama, `ollama pull gemma3:4b`, puis `DETECTIVE_PROVIDER=ollama` ;
+- offre gratuite en ligne : `DETECTIVE_PROVIDER=groq` (ou `gemini`, `openrouter`) et `DETECTIVE_API_KEY` ;
+- Claude : `ANTHROPIC_API_KEY`, ou `DETECTIVE_LLM=on` sur un poste déjà connecté par `ant auth login`.
+
+**Non vérifié à ce jour :** la route a été essayée de bout en bout contre de **faux** serveurs de modèle (le vrai
+SDK pour Claude, un faux service « chat completions » pour les autres), jamais contre un vrai modèle. Restent à
+mesurer avec un vrai service : le délai de 6 secondes (un modèle local sans carte graphique peut le dépasser), la
+qualité du français et du ton selon le modèle, et les quotas des offres gratuites. En cas de dépassement ou
+d'erreur, le moteur hors ligne répond à sa place.
+
+**Point bloquant, toujours ouvert (P0).** `server/` écoute sur `127.0.0.1` et **n'est pas déployé** : le site en ligne
 est statique. Le jury teste le site en ligne. Donc :
 
 1. **Le moteur hors ligne est la version de référence**, pas un secours de second rang. Il doit à lui seul
    satisfaire toutes les exigences : questions adaptées, réactions qui citent la réponse, verdict argumenté.
 2. Le modèle de langage est un **plus** : en local pour la démonstration, ou en ligne si l'équipe héberge le
-   serveur quelque part (décision et fournisseur à prendre, voir « Reste à faire »).
+   serveur quelque part (décision à prendre, voir « Reste à faire »).
 
 ### Moteur hors ligne
 
@@ -257,38 +300,37 @@ En place :
 | `src/chatbot/signals.js` | Calcul des signaux à partir d'une réponse et de ses mesures, score et confiance |
 | `src/chatbot/questions.js` | Banque de 18 questions, choix de la suivante, gabarits de répliques (en français) |
 | `src/chatbot/provider.js` | Fournisseur de répliques local, liste des mots interdits, validation et repli (`replyProvider`) |
+| `src/chatbot/remote.js` | Fournisseur « modèle de langage » : appelle `/api/detective`, avertissement dit au visiteur |
+| `server/detective.js` | Route `/api/detective` : validation, message système, bornes, limite de débit (logique pure) |
 | `src/ui/Detective.jsx` | Fenêtre de dialogue et ligne de sortie |
 | `src/world/Inspector.jsx` | L'inspectrice dans la salle V |
-| `tests/chatbot.test.js`, `tests/chatbot-ui.test.jsx` | Tests du moteur (67) et de l'interface (17) |
+| `tests/chatbot.test.js`, `tests/chatbot-ui.test.jsx`, `tests/detective-server.test.js` | Tests du moteur et du fournisseur distant (85), de l'interface (19) et de la route (70) |
 
 Modifiés : `src/store.js`, `src/App.jsx`, `src/Scene.jsx`, `src/world/actions.js`, `src/world/state.js`,
-`src/world/Player.jsx`, `src/ui/Menus.jsx`, `src/ui/Hud.jsx`, `src/ui/Hotspots.jsx`, `src/ui/Ui.jsx`, `src/index.css`.
-
-À créer pour brancher un modèle de langage : `server/detective.js` (logique pure de la route : validation,
-message système, bornes), son branchement dans `server/index.js`, un fournisseur côté navigateur qui appelle
-`/api/detective`, `tests/detective-server.test.js`, et le nom de la variable de clé (sans valeur) dans `.env.example`.
+`src/world/Player.jsx`, `src/ui/Menus.jsx`, `src/ui/Hud.jsx`, `src/ui/Hotspots.jsx`, `src/ui/Ui.jsx`, `src/index.css`,
+`server/index.js` (branchement de la route), `.env.example` (noms des variables, sans valeur).
 
 ## Statut
 
 🟠 **Partiel.** Le défi est jouable hors ligne, sans serveur ni clé : moteur, fenêtre de dialogue, points
-d'entrée, version texte et tests sont en place. Restent le modèle de langage (facultatif), les essais avec de
-vraies personnes et la vérification sur le site en ligne.
+d'entrée, version texte et tests sont en place. Le modèle de langage (facultatif) est branché pour un usage
+local, mais pas encore essayé contre l'API réelle. Restent cet essai, les essais avec de vraies personnes et la
+vérification sur le site en ligne.
 
 ## Reste à faire
 
-1. [ ] **Décider** : fournisseur du modèle et clé (à mettre dans `.env`, jamais dans le dépôt), et hébergement
-   ou non du serveur pour le site en ligne
+1. [ ] **Décider** : hébergement ou non du serveur pour le site en ligne, et quel modèle pour la démonstration
+   (gratuit : Ollama, Groq, Gemini, OpenRouter ; payant : Claude). Le réglage est dans `.env`, jamais dans le dépôt
 2. [x] Moteur pur et ses tests (`engine`, `signals`, `questions`) : le défi est jouable hors ligne à ce stade
 3. [x] Fenêtre de dialogue, boutons d'entrée, bouton Quitter, verdict
-4. [ ] Route `/api/detective` et repli automatique
+4. [x] Route `/api/detective` et repli automatique ; [ ] essai avec un vrai modèle (délai de 6 secondes, ton)
 5. [ ] Essai humain et essai IA (plan ci-dessous), puis réglage des poids
 6. [ ] Déploiement et vérification sur le site en ligne
 
 ## Plan de test
 
-**Tests automatiques (Vitest)** : tout ce qui ne dépend pas du serveur est écrit (`tests/chatbot.test.js`,
-`tests/chatbot-ui.test.jsx`). Les deux lignes sur `/api/detective` et le serveur attendent la route ; le repli
-est déjà testé au niveau du fournisseur (erreur, délai, sortie vide, trop longue ou irrespectueuse).
+**Tests automatiques (Vitest)** : tout est écrit (`tests/chatbot.test.js`, `tests/chatbot-ui.test.jsx`,
+`tests/detective-server.test.js`), sans réseau ni clé : le modèle est remplacé par une fausse fonction.
 
 - le verdict ne tombe jamais avant 5 réponses, toujours à 8 ;
 - quitter à chaque étape ferme la fenêtre et vide l'état ;
@@ -296,7 +338,12 @@ est déjà testé au niveau du fournisseur (erreur, délai, sortie vide, trop lo
 - chaque signal sur des réponses types (collage, texte parfait, formule type, fautes, refus de trancher) ;
 - signaux de frappe neutralisés sur mobile ;
 - repli hors ligne quand `/api/detective` échoue, dépasse le délai ou renvoie un JSON invalide ;
-- serveur : corps trop gros, JSON invalide, absence de clé, erreur du fournisseur non divulguée ;
+- serveur : corps trop gros, JSON invalide, mauvais type de contenu, absence de clé, limite de débit, refus du
+  modèle, erreur du fournisseur non divulguée ;
+- choix du fournisseur : valeurs par défaut, clé manquante, adresse refusée (en clair, avec mot de passe ou
+  paramètres), fournisseur inconnu ; la clé n'apparaît ni dans l'adresse ni dans les messages d'erreur ;
+- le navigateur n'envoie au serveur ni les touches ni les mesures brutes, et chaque demande passe la validation
+  du serveur ;
 - un extrait de réponse contenant du HTML est affiché comme du texte.
 
 **Essai humain** (3 personnes, sur le site en ligne)

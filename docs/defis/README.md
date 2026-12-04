@@ -8,7 +8,7 @@ les priorités de la nuit dans [../ROADMAP.md](../ROADMAP.md).
 | Développez façon TPS | Toyota (TMMF) | [tps-toyota.md](tps-toyota.md) | 🟠 Partiel : CI, tests et couverture en place ; fichier d'appel, SonarCloud et protection de `main` manquants |
 | GreenSkill | Salvia Développement | [greenskill.md](greenskill.md) | 🟢 Fait |
 | Des designs pro dans votre appli, sans designer | Brandak | [brandak.md](brandak.md) | 🔴 À faire (plan et brouillon de note prêts) |
-| To IA or not to BE | Deliwrapp & Co | [chatbot-detective.md](chatbot-detective.md) | 🟠 Partiel : jouable hors ligne (moteur, dialogue, tests) ; modèle de langage, essais réels et vérification en ligne manquants |
+| To IA or not to BE | Deliwrapp & Co | [chatbot-detective.md](chatbot-detective.md) | 🟠 Partiel : jouable hors ligne (moteur, dialogue, tests) ; modèle de langage branché en local (`/api/detective`, gratuit avec Ollama, Groq, Gemini ou OpenRouter, ou Claude), pas encore essayé avec un vrai modèle ; essais réels et vérification en ligne manquants |
 | Le pingouin prend la page ! | KPS / ESIEA | [pingouin.md](pingouin.md) | ⚪ À confirmer (soumissions fermées ?) |
 
 ## Format commun des fiches
