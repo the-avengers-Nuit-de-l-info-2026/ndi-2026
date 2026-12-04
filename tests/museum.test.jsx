@@ -20,7 +20,8 @@ const { default: Player } = await import('../src/world/Player')
 const { default: Guide } = await import('../src/world/Guide')
 const { useGame, useSettings } = await import('../src/store')
 const { ROOMS } = await import('../src/data/rooms')
-const { world, START_POS, gateFront, exhibitPos, N } = await import('../src/world/state')
+const { world, START_POS, gateFront, exhibitPos, N, DETECTIVE_POS, DETECTIVE_ROOM } = await import('../src/world/state')
+const { default: Inspector } = await import('../src/world/Inspector')
 const { audio } = await import('../src/audio')
 
 /** Fait avancer la scène de n images de dt secondes, par paquets, en laissant les promesses se résoudre. */
@@ -142,6 +143,33 @@ describe('joueur', () => {
     key('keydown', 'KeyE')
     await run(r, 2)
     expect(useGame.getState().reading).toBe(1)
+    await r.unmount()
+  })
+
+  it('inspectrice Kessler : à portée, la touche E ouvre l’interrogatoire et fige la visite', async () => {
+    const r = await ReactThreeTestRenderer.create(
+      <>
+        <Player />
+        <Inspector />
+      </>,
+    )
+    expect(DETECTIVE_ROOM).toBe(ROOMS.findIndex((room) => room.id === 'ia'))
+    Object.assign(world.guide, { x: 50, z: 50 })
+    await run(r, 2)
+    expect(useGame.getState().nearDetective).toBe(false)
+    // à un mètre d'elle, hors de portée de l'œuvre et du portail
+    Object.assign(world.player, { x: DETECTIVE_POS.x - 1, z: DETECTIVE_POS.z + 0.6 })
+    await run(r, 2)
+    expect(useGame.getState()).toMatchObject({ nearDetective: true, nearGate: -1 })
+    // on ne la traverse pas
+    Object.assign(world.player, { x: DETECTIVE_POS.x + 0.05, z: DETECTIVE_POS.z })
+    await run(r, 1)
+    expect(Math.hypot(world.player.x - DETECTIVE_POS.x, world.player.z - DETECTIVE_POS.z)).toBeGreaterThan(0.6)
+    expect(Math.abs(world.player.x)).toBeLessThan(4) // et elle ne pousse personne dans le mur
+    key('keydown', 'KeyE')
+    await run(r, 2)
+    expect(useGame.getState()).toMatchObject({ overlay: 'detective', screen: 'paused', detectiveResume: true })
+    expect(useGame.getState().reading).toBeNull()
     await r.unmount()
   })
 

@@ -4,12 +4,13 @@ import Humanoid from './Humanoid'
 import { audio } from '../audio'
 import { useGame, useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
-import { enterPortal, openRoom, pause } from './actions'
+import { enterPortal, openDetective, openRoom, pause } from './actions'
 import {
   ATRIUM,
   TITLE_SHIFT,
   clampWalkable,
   N,
+  DETECTIVE_POS,
   PEDESTALS,
   ROOM_LEN,
   START_POS,
@@ -234,6 +235,7 @@ export default function Player() {
       GUIDE_CIRCLE.x = world.guide.x
       GUIDE_CIRCLE.z = world.guide.z
       pushOut(p, GUIDE_CIRCLE)
+      pushOut(p, DETECTIVE_POS)
 
       moving = Math.hypot(vel.current.x, vel.current.z)
       p.speed = moving
@@ -284,6 +286,10 @@ export default function Player() {
         }
       })
       if (gi !== g.nearGate) g.patch({ nearGate: gi })
+
+      // l'inspectrice Kessler, salle V : à portée, la touche E ouvre l'interrogatoire
+      const nd = Math.hypot(p.x - DETECTIVE_POS.x, p.z - DETECTIVE_POS.z) < 2.6
+      if (nd !== g.nearDetective) g.patch({ nearDetective: nd })
       if (gi >= 0 && gd < 0.45 && Math.abs(vel.current.x) > 0.6 && Math.sign(vel.current.x) === Math.sign(gateFront(gi).x)) {
         enterPortal(gi)
       }
@@ -291,6 +297,7 @@ export default function Player() {
       if (world.interact) {
         world.interact = false
         if (gi >= 0 && gd < 1.6) enterPortal(gi)
+        else if (nd) openDetective()
         else if (ng && (ne < 0 || dGuide < best)) world.talkGuide = true
         else if (ne >= 0) openRoom(ne)
       }

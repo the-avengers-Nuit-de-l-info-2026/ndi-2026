@@ -45,6 +45,9 @@ describe('scène du musée', () => {
     }
     expect(world.hotspots).toHaveLength(10)
     expect(world.hotspots.every((h) => Number.isFinite(h.x) && Number.isFinite(h.y))).toBe(true)
+    // marqueur de l'inspectrice (salle V), projeté lui aussi
+    expect(Number.isFinite(world.detective.x) && Number.isFinite(world.detective.y)).toBe(true)
+    expect(typeof world.detective.visible).toBe('boolean')
     await r.unmount()
   })
 
