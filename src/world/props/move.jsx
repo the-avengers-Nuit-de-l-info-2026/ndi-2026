@@ -242,6 +242,7 @@ function usePuffs(n, color, tex) {
       c: new THREE.Color(color),
       tmpC: new THREE.Color(),
       o: new THREE.Object3D(),
+      q: new THREE.Quaternion(),
       mesh: null,
       spawn(x, y, z, vx, vy, vz, life, size) {
         const i = this.next
@@ -262,6 +263,9 @@ function usePuffs(n, color, tex) {
         const m = this.mesh
         if (!m) return
         const d = this.d
+        // orientation face caméra, exprimée dans le repère du parent
+        if (m.parent) m.parent.getWorldQuaternion(this.q).invert().multiply(cam.quaternion)
+        else this.q.copy(cam.quaternion)
         for (let i = 0; i < n; i++) {
           const k = i * 8
           const life = d[k + 7]
@@ -279,7 +283,7 @@ function usePuffs(n, color, tex) {
             a = Math.sin(Math.PI * Math.min(1, f * 1.6 + 0.05)) * (1 - f)
           }
           this.o.position.set(d[k], d[k + 1], d[k + 2])
-          this.o.quaternion.copy(cam.quaternion)
+          this.o.quaternion.copy(this.q)
           const s = a > 0 ? this.sz[i] * (0.5 + d[k + 6] / life) : 0.0001
           this.o.scale.set(s, s, s)
           this.o.updateMatrix()
@@ -536,7 +540,7 @@ function Car({ clock, accent }) {
 
   const wheelPos = [[0.42, 1], [0.42, -1], [-0.42, 1], [-0.42, -1]]
   return (
-    <group>
+    <group scale={0.86}>
       <mesh geometry={R.table} material={R.dark} position-y={0.015} />
       <mesh geometry={R.ring} material={R.ringM} position-y={0.026} />
       <group ref={turn} position-y={0.03}>
@@ -810,7 +814,7 @@ function Maglev({ o, clock, accent }) {
       g.fillText(`${Math.floor(h)} h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`, W / 2, 180)
     }
   })
-  const st = useMemo(() => ({ lev: 0, v: 0, dist: 0, prog: 0, o: new THREE.Object3D(), c: new THREE.Color(), seeds: Array.from({ length: 28 }, (_, i) => { const r = rng(90 + i); return [r() * P, r(), r(), r()] }) }), [])
+  const st = useMemo(() => ({ lev: 0, v: 0, dist: 0, prog: 0, cs: { v: 0, p: 0 }, o: new THREE.Object3D(), c: new THREE.Color(), seeds: Array.from({ length: 28 }, (_, i) => { const r = rng(90 + i); return [r() * P, r(), r(), r()] }) }), [])
 
   const setInst = (key, list, colored) => (m) => {
     meshes.current[key] = m
@@ -893,7 +897,9 @@ function Maglev({ o, clock, accent }) {
       L.instanceMatrix.needsUpdate = true
       L.instanceColor.needsUpdate = true
     }
-    counter.tick(t, { v: st.v, p: st.prog }, 15)
+    st.cs.v = st.v
+    st.cs.p = st.prog
+    counter.tick(t, st.cs, 15)
   })
 
   const initLines = (m) => {
@@ -1303,7 +1309,7 @@ const FUS_TOP = [[-0.27, 0.062], [-0.18, 0.068], [-0.07, 0.088], [-0.02, 0.108],
 const FUS_BOT = [[-0.27, 0.05], [-0.18, 0.036], [-0.07, 0.01], [0.0, 0.0], [0.1, 0.002], [0.18, 0.014], [0.22, 0.026]]
 const FUS_HW = [[-0.27, 0.007], [-0.18, 0.017], [-0.07, 0.04], [0.0, 0.054], [0.1, 0.051], [0.18, 0.038], [0.22, 0.03]]
 
-const H0 = 0.04 + 0.05 // piste + train
+const H0 = 0.04 + 0.043 // piste + train (maquette à 0,85)
 
 function Plane({ clock }) {
   const R = useRes(() => {
@@ -1411,7 +1417,7 @@ function Plane({ clock }) {
   const curve = useMemo(
     () =>
       new THREE.CatmullRomCurve3(
-        [[0, 0, 0], [0.3, 0, 0], [0.55, 0.04, 0], [0.72, 0.24, -0.08], [0.66, 0.48, -0.36], [0.3, 0.6, -0.5], [-0.3, 0.6, -0.5], [-0.64, 0.5, -0.34], [-0.72, 0.36, -0.02], [-0.6, 0.24, 0.14], [-0.38, 0.06, 0.02], [-0.2, 0.0, 0], [0, 0, 0]].map(
+        [[0, 0, 0], [0.25, 0, 0], [0.45, 0.035, 0], [0.57, 0.2, -0.07], [0.52, 0.42, -0.3], [0.22, 0.52, -0.4], [-0.22, 0.52, -0.4], [-0.5, 0.44, -0.3], [-0.57, 0.32, -0.03], [-0.48, 0.2, 0.1], [-0.32, 0.055, 0.03], [-0.16, 0.0, 0], [0, 0, 0]].map(
           ([x, y, z]) => new THREE.Vector3(x, y + H0, z),
         ),
         false,
@@ -1478,7 +1484,7 @@ function Plane({ clock }) {
     g.font = `500 22px ${UI_FONT}`
     g.fillText('1er avion électrique', c, c + 140)
   })
-  const st = useMemo(() => ({ u: 0, spin: 0, xr: 0, m: 0, bd: 0, p: new THREE.Vector3(), t1: new THREE.Vector3(), t2: new THREE.Vector3(), yaw: 0 }), [])
+  const st = useMemo(() => ({ u: 0, spin: 0, xr: 0, m: 0, bd: 0, ms: { db: 0 }, p: new THREE.Vector3(), t1: new THREE.Vector3(), t2: new THREE.Vector3(), yaw: 0 }), [])
 
   useFrame((_, d) => {
     const dt = Math.min(d, 0.05)
@@ -1517,7 +1523,8 @@ function Plane({ clock }) {
     st.m = b === 1 ? Math.min(1, st.m + dt * 2) : Math.max(0, st.m - dt * 2.5)
     meterP.current.scale.setScalar(Math.max(0.0001, backOut(st.m)))
     meterP.current.visible = st.m > 0.001
-    meter.tick(t, { db: 22 + 38 * smooth(st.spin, 2, 40) + Math.sin(t * 13) * 0.8 * smooth(st.spin, 10, 40) }, 10)
+    st.ms.db = 22 + 38 * smooth(st.spin, 2, 40) + Math.sin(t * 13) * 0.8 * smooth(st.spin, 10, 40)
+    meter.tick(t, st.ms, 10)
     st.bd = b >= 2 ? st.bd + dt : Math.max(0, st.bd - dt * 3)
     const bk = backOut(smooth(st.bd, 0.5, 1.1))
     badgeP.current.scale.setScalar(Math.max(0.0001, bk))
@@ -1540,7 +1547,7 @@ function Plane({ clock }) {
       </group>
       {/* avion (construit nez vers +z, puis tourné nez vers +x) */}
       <group ref={root} position={[0, H0, 0]}>
-        <group rotation-y={Math.PI / 2}>
+        <group rotation-y={Math.PI / 2} scale={0.85}>
           <mesh geometry={R.fus} material={R.paint} renderOrder={2} />
           <mesh geometry={R.ball} material={R.canopy} position={[0, 0.08, 0.075]} scale={[0.05, 0.036, 0.085]} renderOrder={3} />
           <mesh geometry={R.wing} material={R.paint} position={[0, 0.114, 0.025]} renderOrder={2} />
@@ -1562,12 +1569,12 @@ function Plane({ clock }) {
             </group>
           ))}
           {/* nez : moteur électrique et hélice bipale */}
-          <mesh geometry={R.spinner} material={R.dark} position-z={0.215} />
-          <group ref={prop} position-z={0.228}>
+          <mesh geometry={R.spinner} material={R.dark} position={[0, 0.043, 0.215]} />
+          <group ref={prop} position={[0, 0.043, 0.228]}>
             {[0, 1].map((i) => (
-              <mesh key={i} geometry={R.blade} material={R.bladeM} rotation-z={i * Math.PI} scale={[0.008, 0.062, 0.003]} />
+              <mesh key={i} geometry={R.blade} material={R.bladeM} rotation-z={i * Math.PI} scale={[0.008, 0.031, 0.003]} />
             ))}
-            <mesh geometry={R.disc} material={R.blurM} scale={[0.125, 0.125, 1]} />
+            <mesh geometry={R.disc} material={R.blurM} scale={[0.062, 0.062, 1]} />
           </group>
           {/* intérieur révélé : deux blocs de batteries */}
           <group ref={xr} visible={false}>
@@ -1590,7 +1597,7 @@ function Plane({ clock }) {
 const EV_TOP = [[-0.17, 0.076], [-0.1, 0.07], [-0.02, 0.08], [0.06, 0.078], [0.12, 0.062], [0.16, 0.036]]
 const EV_BOT = [[-0.17, 0.062], [-0.1, 0.022], [-0.02, 0.0], [0.08, 0.0], [0.14, 0.012], [0.16, 0.026]]
 const EV_HW = [[-0.17, 0.006], [-0.1, 0.024], [-0.02, 0.04], [0.08, 0.04], [0.13, 0.03], [0.16, 0.012]]
-const PAD = { x: 0, z: -0.12, top: 0.107 }
+const PAD = { x: 0, z: -0.05, top: 0.107 }
 
 function Rotor({ refp, R, d = 0.11, blades = 5 }) {
   return (
@@ -1628,7 +1635,7 @@ function Evtol({ clock, accent }) {
       const rr = Math.hypot(x, z)
       const f = rr > 0.31 ? 1 + 0.1 * Math.sin(3 * a + 1) + 0.06 * Math.sin(5 * a + 2) + 0.03 * Math.sin(11 * a) : 1
       pos.setX(i, x * f)
-      pos.setZ(i, z * f)
+      pos.setZ(i, z * f * (rr > 0.31 ? 0.85 : 1))
       c.copy(sand).lerp(y > 0.08 ? grass : rock, smooth(y, 0.03, 0.08) * (y > 0.08 ? 1 : 0.4))
       if (y > 0.085) c.copy(grass)
       col.set([c.r, c.g, c.b], i * 3)
@@ -1665,7 +1672,7 @@ function Evtol({ clock, accent }) {
     const r = rng(12)
     for (let i = 0; i < 11; i++) {
       const a = r() * TAU, rr = 0.33 + r() * 0.1
-      if (Math.abs(a - 0.93) < 0.35) continue // pas sur le ponton
+      if (Math.abs(a - 0.6) < 0.35) continue // pas sur le ponton
       shrubs.push([Math.cos(a) * rr, 0.095 + 0.012, Math.sin(a) * rr, 0.022 + r() * 0.02])
     }
     return {
@@ -1703,7 +1710,7 @@ function Evtol({ clock, accent }) {
   const lab = useLabel('0 g de CO₂ en vol', 'électrique, silencieux, décollage vertical', 0.84, 0.13, accent)
   const st = useMemo(() => ({ ft: 0, spin: 0, acc: 0, lab: 0, r: rng(77) }), [])
   const H = PAD.top + 0.024
-  const RAD = 0.33
+  const RAD = 0.28
 
   useFrame((state, d) => {
     const dt = Math.min(d, 0.05)
@@ -1756,7 +1763,7 @@ function Evtol({ clock, accent }) {
   const rotRef = (i) => (el) => { rotors.current[i] = el }
   return (
     <group>
-      <mesh geometry={R.cyl} material={R.sea} position-y={0.01} scale={[0.78, 0.02, 0.78]} />
+      <mesh geometry={R.cyl} material={R.sea} position-y={0.01} scale={[0.78, 0.02, 0.6]} />
       <group position={[PAD.x, 0, PAD.z]}>
         <mesh geometry={R.isl} material={R.islM} />
         <mesh geometry={R.cyl} material={R.padM} position-y={0.101} scale={[0.27, 0.012, 0.27]} />
@@ -1770,13 +1777,13 @@ function Evtol({ clock, accent }) {
         <mesh geometry={R.box} material={R.dark} position={[-0.31, 0.13, 0.1]} scale={[0.03, 0.07, 0.02]} />
         <mesh geometry={R.box} material={R.acc} position={[-0.31, 0.15, 0.111]} scale={[0.018, 0.006, 0.002]} />
         {/* ponton et bateau */}
-        <group rotation-y={-0.93}>
-          <mesh geometry={R.box} material={R.wood} position={[0.6, 0.04, 0]} scale={[0.34, 0.008, 0.07]} />
-          {[0.47, 0.6, 0.73].flatMap((x) => [-1, 1].map((s) => (
+        <group rotation-y={-0.6}>
+          <mesh geometry={R.box} material={R.wood} position={[0.52, 0.04, 0]} scale={[0.26, 0.008, 0.07]} />
+          {[0.43, 0.53, 0.63].flatMap((x) => [-1, 1].map((s) => (
             <mesh key={x + '' + s} geometry={R.cyl} material={R.wood} position={[x, 0.025, s * 0.03]} scale={[0.006, 0.04, 0.006]} />
           )))}
-          <mesh geometry={R.ball} material={R.white} position={[0.66, 0.026, 0.085]} scale={[0.07, 0.016, 0.026]} />
-          <mesh geometry={R.box} material={R.dark} position={[0.65, 0.042, 0.085]} scale={[0.04, 0.016, 0.03]} />
+          <mesh geometry={R.ball} material={R.white} position={[0.56, 0.026, -0.085]} scale={[0.07, 0.016, 0.026]} />
+          <mesh geometry={R.box} material={R.dark} position={[0.55, 0.042, -0.085]} scale={[0.04, 0.016, 0.03]} />
         </group>
       </group>
       {/* appareil (nez vers +z dans son repère) */}
@@ -1971,7 +1978,7 @@ function Rocket({ clock, accent }) {
     g.fillText('pour le même premier étage', 62, 204)
   })
   const st = useMemo(
-    () => ({ y: RK.rest, leg: 1, fin: 1, fl: 0, big: 0, cnt: 0, acc: 0, wasUp: false, r: rng(5), a: new THREE.Vector3(), b: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3(), vent: 0 }),
+    () => ({ y: RK.rest, leg: 1, fin: 1, fl: 0, big: 0, cnt: 0, cs: { n: 1 }, acc: 0, r: rng(5), a: new THREE.Vector3(), b: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3(), vent: 0 }),
     [],
   )
 
@@ -1982,7 +1989,6 @@ function Rocket({ clock, accent }) {
     const t = tick(st, dt)
     let yT = RK.rest, legT = 1, finT = 1, fl = 0, big = 0, n = 0
     if (b === 1) {
-      const up = smooth(bt, 0.6, 2.8)
       const asc = RK.rest + 2.5 * Math.pow(clamp((bt - 0.6) / 2.2), 2.2)
       const s = clamp((bt - 3.6) / 4.6)
       const desc = RK.rest + 2.6 * Math.pow(1 - s, 2.4)
@@ -1994,7 +2000,6 @@ function Rocket({ clock, accent }) {
         big = 1
       } else if (bt > 5.0 && bt < 8.2) fl = smooth(bt, 5.0, 5.4)
       n = bt > 8.3 ? 1 : 0
-      if (up > 0 && up < 1) st.wasUp = true
     } else if (b >= 2) {
       const hop = b === 2 ? Math.floor((bt - 0.3) / 1.25) : -1
       const f = (bt - 0.3 - hop * 1.25) / 1.1
@@ -2068,7 +2073,8 @@ function Rocket({ clock, accent }) {
     st.cnt = n > 0 ? Math.min(1, st.cnt + dt * 3) : Math.max(0, st.cnt - dt * 3)
     counterP.current.scale.setScalar(Math.max(0.0001, backOut(st.cnt)))
     counterP.current.visible = st.cnt > 0.001
-    if (n > 0) counter.tick(n, { n }, 1)
+    st.cs.n = n
+    if (n > 0) counter.tick(n, st.cs, 1)
   })
 
   return (
@@ -2249,6 +2255,7 @@ function Probe({ clock, accent }) {
       g.font = `600 17px ${UI_FONT}`
       g.fillText('Pluton vue de la Terre', 12, W - 14)
     })
+    const hazeTex = glowTex(0.5)
     const dish = lathe(Array.from({ length: 10 }, (_, i) => {
       const rr = 0.002 + (i / 9) * 0.128
       return [rr, (rr * rr) / (4 * 0.12)]
@@ -2272,7 +2279,8 @@ function Probe({ clock, accent }) {
       base: mat.metal('#1f2226', 0.4),
       acrylic: mat.glass('#dfefff', 0.18),
       frameM: new THREE.MeshBasicMaterial({ map: hubble, transparent: true, toneMapped: false }),
-      haze: new THREE.SpriteMaterial({ map: glowTex(0.5), color: '#7fb2ff', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }),
+      hazeTex,
+      haze: new THREE.SpriteMaterial({ map: hazeTex, color: '#7fb2ff', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }),
     }
   })
   const S = useStars(240, 44, [-0.85, 0.85, 0.15, 1.7, -0.75, -0.55])
@@ -2474,7 +2482,7 @@ function Blackhole({ clock, accent }) {
     const r = rng(3)
     return {
       k: 1, ln: 0, er: 0, lab: 0, sw: 0,
-      w: new THREE.Vector3(), o: new THREE.Object3D(), c: new THREE.Color(),
+      w: new THREE.Vector3(), o: new THREE.Object3D(), c: new THREE.Color(), q: new THREE.Quaternion(),
       part: Array.from({ length: NP }, () => [0.2 + r() * 0.27, r() * TAU, r()]),
     }
   }, [])
@@ -2501,7 +2509,8 @@ function Blackhole({ clock, accent }) {
     R.swirlM.opacity = 0.55 * k
     R.diskM.opacity = 0.3 * k
     shadow.current.scale.setScalar(0.135 * Math.max(0.001, smooth(k, 0.2, 0.9)))
-    bill.current.quaternion.copy(state.camera.quaternion)
+    bill.current.parent.getWorldQuaternion(st.q).invert().multiply(state.camera.quaternion)
+    bill.current.quaternion.copy(st.q)
     st.sw += dt * (b >= 2 ? 0.12 : 0.07)
     swirlP.current.rotation.z = -st.sw
     disk.current.rotation.z = -st.sw * 1.3
@@ -2698,7 +2707,7 @@ const SHIELD = {
   back: [[-0.53, 0], [0.53, 0], [0.42, -0.14], [-0.42, -0.14]],
 }
 
-function Jwst({ clock, accent }) {
+function Jwst({ clock }) {
   const Y_S = 0.34
   const R = useRes(() => {
     const flat = (pts) => {
@@ -2725,7 +2734,8 @@ function Jwst({ clock, accent }) {
     return {
       hex, back, kapton, deep, cells, shieldM,
       sc: flat(SHIELD.center), sf: flat(SHIELD.front), sb: flat(SHIELD.back),
-      gold: new THREE.MeshPhysicalMaterial({ color: '#e0b24f', metalness: 1, roughness: 0.14, clearcoat: 0.3 }),
+      // or lisible même sans carte d'environnement : métal partiel + légère émission chaude
+      gold: new THREE.MeshStandardMaterial({ color: '#d6a93a', metalness: 0.6, roughness: 0.28, emissive: '#7a5312', emissiveIntensity: 0.35 }),
       carbon: mat.plastic('#16171a', 0.5),
       dark: mat.metal('#2d2f33', 0.5),
       foil: new THREE.MeshStandardMaterial({ color: '#c79f45', metalness: 1, roughness: 0.45, bumpMap: kapton, bumpScale: 1 }),
@@ -2760,7 +2770,7 @@ function Jwst({ clock, accent }) {
   const wings = useRef([])
   const sec = useRef()
   const deepP = useRef()
-  const st = useMemo(() => ({ f: 0, boom: 1, ten: 1, sec: 1, wing: 1, deep: 0 }), [])
+  const st = useMemo(() => ({ f: 0, boom: 1, ten: 1, sec: 1, wing: 1, deep: 0, glow: 0.35 }), [])
 
   useFrame((_, d) => {
     const dt = Math.min(d, 0.05)
@@ -2768,8 +2778,10 @@ function Jwst({ clock, accent }) {
     const bt = clock.bt
     tick(st, dt)
     let fT = 0, boomT = 1, tenT = 1, secT = 1, wingT = 1
-    if (b === 0) [fT, boomT, tenT, secT, wingT] = [1, 0, 0, 0, 0]
-    else if (b === 1) {
+    if (b === 0) {
+      fT = 1
+      boomT = tenT = secT = wingT = 0
+    } else if (b === 1) {
       fT = 1 - smooth(bt, 0.3, 2.2)
       boomT = smooth(bt, 2.2, 4.0)
       tenT = smooth(bt, 4.0, 5.4)
@@ -2797,10 +2809,13 @@ function Jwst({ clock, accent }) {
     const wa = Math.PI * 0.56 * (1 - st.wing)
     if (wings.current[0]) wings.current[0].rotation.y = -wa
     if (wings.current[1]) wings.current[1].rotation.y = wa
-    sec.current.rotation.x = -1.05 * (1 - st.sec)
+    sec.current.rotation.x = -0.86 * (1 - st.sec)
+    // les segments s'illuminent un peu pendant le déploiement
+    st.glow = damp(st.glow, b === 1 ? 0.35 + 0.25 * smooth(bt, 5.5, 8.6) : 0.35, 2, dt)
+    R.gold.emissiveIntensity = st.glow
     st.deep = b >= 2 ? st.deep + dt : Math.max(0, st.deep - dt * 3)
     const dk = backOut(smooth(st.deep, 0.3, 1.0))
-    deepP.current.scale.set(Math.max(0.0001, dk * 0.56), Math.max(0.0001, dk * 0.42), 1)
+    deepP.current.scale.set(Math.max(0.0001, dk * 0.48), Math.max(0.0001, dk * 0.36), 1)
     deepP.current.visible = dk > 0.001
   })
 
@@ -2852,12 +2867,12 @@ function Jwst({ clock, accent }) {
           </group>
         ))}
         <group ref={sec} position={[0, -0.34, 0.01]}>
-          {[[-0.17, 0], [0.17, 0], [0, 0.68]].map(([x, y], i) => {
-            const v = new THREE.Vector3(-x, 0.34 - y, 0.44)
+          {[[-0.2, 0, 0], [0.2, 0, 0], [0, -0.03, -0.02]].map(([x, y, z], i) => {
+            const v = new THREE.Vector3(-x, 0.34 - y, 0.44 - z)
             const len = v.length()
             const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())
             return (
-              <group key={i} position={[x, y, 0]} quaternion={q}>
+              <group key={i} position={[x, y, z]} quaternion={q}>
                 <mesh geometry={R.cyl} material={R.carbon} position-y={len / 2} scale={[0.004, len, 0.004]} />
               </group>
             )
@@ -2868,9 +2883,567 @@ function Jwst({ clock, accent }) {
           </group>
         </group>
       </group>
-      <mesh ref={deepP} geometry={R.plane} material={R.deepM} position={[-0.56, 1.12, 0.22]} rotation-y={0.4} visible={false} />
+      <mesh ref={deepP} geometry={R.plane} material={R.deepM} position={[0.5, 1.36, 0.05]} rotation-y={-0.15} visible={false} />
     </group>
   )
 }
 
-export const MOVE = { car: Car, maglev: Maglev, solarplane: Solarplane, plane: Plane, evtol: Evtol, rocket: Rocket, probe: Probe, blackhole: Blackhole, jwst: Jwst }
+// ---------------------------------------------------------------------------
+// 10. station — station spatiale commune qui observe la Terre (2035, fiction)
+// ---------------------------------------------------------------------------
+/** Halo atmosphérique : lumineux en bordure (limbe), transparent de face. */
+const atmoMat = (color, power = 3, gain = 1.6) =>
+  new THREE.ShaderMaterial({
+    uniforms: { c: { value: new THREE.Color(color) }, p: { value: power }, k: { value: gain } },
+    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 c; uniform float p; uniform float k; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), p); gl_FragColor = vec4(c * f * k, f); }',
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+
+/** Terre vue d'en haut, motif raccordable (océans, forêts, déserts, nuages). */
+function drawTopEarth(g, W) {
+  const r = rng(35)
+  g.fillStyle = '#163955'
+  g.fillRect(0, 0, W, W)
+  const wrap = (fn) => {
+    for (const ox of [-W, 0, W]) for (const oy of [-W, 0, W]) fn(ox, oy)
+  }
+  for (let i = 0; i < 14; i++) {
+    const cx = r() * W, cy = r() * W, R0 = 30 + r() * 90
+    const pts = Array.from({ length: 14 }, (_, k) => {
+      const a = (k / 14) * TAU, rr = R0 * (0.6 + r() * 0.6)
+      return [Math.cos(a) * rr, Math.sin(a) * rr]
+    })
+    const desert = r() < 0.3
+    wrap((ox, oy) => {
+      g.fillStyle = desert ? '#a98f61' : '#4f6b3c'
+      g.beginPath()
+      pts.forEach(([x, y], k) => (k ? g.lineTo(cx + ox + x, cy + oy + y) : g.moveTo(cx + ox + x, cy + oy + y)))
+      g.closePath()
+      g.fill()
+      g.fillStyle = desert ? 'rgba(200,170,120,0.5)' : 'rgba(34,70,36,0.8)'
+      g.beginPath()
+      g.arc(cx + ox, cy + oy, R0 * 0.45, 0, TAU)
+      g.fill()
+    })
+  }
+  for (let i = 0; i < 160; i++) {
+    const x = r() * W, y = r() * W, a = r() * Math.PI, s = 8 + r() * 40
+    const al = 0.06 + r() * 0.22
+    wrap((ox, oy) => {
+      g.fillStyle = `rgba(255,255,255,${al})`
+      g.beginPath()
+      g.ellipse(x + ox, y + oy, s, s * 0.3, a, 0, TAU)
+      g.fill()
+    })
+  }
+}
+
+function drawData(g, W, H, kind, accent) {
+  g.clearRect(0, 0, W, H)
+  g.fillStyle = 'rgba(10,13,18,0.88)'
+  roundRect(g, 3, 3, W - 6, H - 6, 18)
+  g.fill()
+  const col = kind === 0 ? '#6fdc8c' : kind === 1 ? '#5fb8ff' : '#ffb36b'
+  g.fillStyle = col
+  g.font = `700 40px ${UI_FONT}`
+  g.fillText(['Forêts', 'Océans', 'CO₂'][kind], 24, 54)
+  g.fillStyle = '#9aa6b4'
+  g.font = `500 22px ${UI_FONT}`
+  g.fillText(['couverture végétale', 'température de surface', 'dans l’atmosphère'][kind], 24, 86)
+  // mini-graphique
+  g.strokeStyle = 'rgba(255,255,255,0.15)'
+  g.lineWidth = 2
+  g.beginPath()
+  g.moveTo(24, H - 26)
+  g.lineTo(W - 24, H - 26)
+  g.stroke()
+  const r = rng(40 + kind)
+  g.strokeStyle = col
+  g.lineWidth = 4
+  g.beginPath()
+  for (let i = 0; i <= 24; i++) {
+    const x = 24 + ((W - 48) * i) / 24
+    const trend = kind === 0 ? -0.25 * (i / 24) : 0.45 * Math.pow(i / 24, 1.4)
+    const y = H - 40 - (0.45 + trend + (r() - 0.5) * 0.12) * (H - 140)
+    if (i) g.lineTo(x, y)
+    else g.moveTo(x, y)
+  }
+  g.stroke()
+  g.fillStyle = accent
+  g.beginPath()
+  g.arc(W - 28, 40, 7, 0, TAU)
+  g.fill()
+}
+
+function DataPanel({ kind, accent, refp, ...p }) {
+  const s = useCanvas(360, 230, (g, W, H) => drawData(g, W, H, kind, accent))
+  return <Panel refp={refp} s={s} w={0.3} h={0.19} {...p} />
+}
+
+function Station({ clock, accent }) {
+  const ER = 3, EC = new THREE.Vector3(0, 0.36 - ER, -0.05), CAP = 0.235
+  const R = useRes(() => {
+    const top = canvasTex(512, 512, drawTopEarth, { repeat: [1, 1] })
+    const cap = new THREE.SphereGeometry(ER, 96, 24, 0, TAU, 0, CAP)
+    const uv = cap.attributes.uv, pos = cap.attributes.position
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 1.6 + 0.5, pos.getZ(i) / 1.6 + 0.5)
+    const shell = new THREE.SphereGeometry(ER + 0.035, 96, 24, 0, TAU, 0, CAP + 0.01)
+    const cells = cellTex(6, 16, [1, 1])
+    const mod = lathe([[0, -0.17], [0.03, -0.17], [0.045, -0.16], [0.05, -0.14], [0.05, 0.14], [0.045, 0.16], [0.03, 0.17], [0, 0.17]], 28)
+    mod.rotateZ(Math.PI / 2)
+    const lattice = canvasTex(64, 64, (g, W) => {
+      g.clearRect(0, 0, W, W)
+      g.strokeStyle = '#fff'
+      g.lineWidth = 6
+      g.strokeRect(0, 0, W, W)
+      g.lineWidth = 4
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.lineTo(W, W)
+      g.stroke()
+    }, { repeat: [24, 1] })
+    const mliBump = noiseTex(51, 300, [4, 1])
+    const fan = new THREE.ConeGeometry(0.3, 1, 32, 1, true)
+    fan.translate(0, -0.5, 0)
+    return {
+      top, cap, shell, cells, mod, lattice, fan,
+      earthM: new THREE.MeshStandardMaterial({ map: top, roughness: 0.7, metalness: 0 }),
+      atmo: atmoMat('#6fb6ff', 2.5, 1.8),
+      drum: mat.plastic('#121418', 0.6),
+      white: new THREE.MeshStandardMaterial({ color: '#e9e6de', roughness: 0.75 }),
+      mliBump,
+      mli: new THREE.MeshStandardMaterial({ color: '#d8d2c2', roughness: 0.9, bumpMap: mliBump, bumpScale: 0.6 }),
+      truss: new THREE.MeshStandardMaterial({ map: lattice, alphaTest: 0.4, color: '#b8bcc2', metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide }),
+      cellM: new THREE.MeshStandardMaterial({ map: cells, roughness: 0.25, metalness: 0.4, side: THREE.DoubleSide }),
+      steel: mat.metal('#9aa0a7', 0.3),
+      dark: mat.plastic('#2a2c30', 0.5),
+      glass: mat.glass('#9fd3ff', 0.5),
+      beamM: mat.beam(accent, 0.18),
+      foot: mat.beam(accent, 0.5),
+      red: mat.glow('#ff3b3b', 2),
+      green: mat.glow('#3bff7a', 2),
+      ring: mat.glow(accent, 2),
+      box: new THREE.BoxGeometry(1, 1, 1),
+      cyl: new THREE.CylinderGeometry(1, 1, 1, 24),
+      ball: new THREE.SphereGeometry(1, 20, 14),
+      plane: new THREE.PlaneGeometry(1, 1),
+      puffTex: glowTex(0.2),
+    }
+  })
+  const [puffs, puffEl] = usePuffs(30, '#cfd8e0', R.puffTex)
+  const station = useRef()
+  const visitor = useRef()
+  const arrays = useRef([])
+  const masts = useRef([])
+  const beams = useRef([])
+  const foots = useRef([])
+  const panels = useRef([])
+  const flash = useRef()
+  const st = useMemo(() => ({ dock: 1, arr: 1, beam: 0, pan: 0, acc: 0, r: rng(8), fl: 0 }), [])
+
+  useFrame((state, d) => {
+    const dt = Math.min(d, 0.05)
+    const b = clock.active ? clock.beat : -1
+    const bt = clock.bt
+    const t = tick(st, dt)
+    // amarrage du nouveau module, puis déploiement des panneaux solaires
+    const dockT = b === 0 ? 0 : b === 1 ? easeInOut(clamp((bt - 0.3) / 4.2)) : 1
+    const prevDock = st.dock
+    st.dock = b === 1 ? Math.max(dockT, damp(st.dock, dockT, 3, dt)) : damp(st.dock, dockT, 2, dt)
+    if (prevDock < 0.995 && st.dock >= 0.995 && b === 1) st.fl = 1
+    st.fl = Math.max(0, st.fl - dt * 1.5)
+    const arrT = b === 0 ? 0 : b === 1 ? smooth(bt, 4.8, 8.6) : 1
+    st.arr = damp(st.arr, arrT, b === 1 ? 8 : 2, dt)
+    const k = st.dock
+    const v = visitor.current
+    v.position.set(lerp(0.62, 0.27, k), lerp(1.36, 1.0, k) + (1 - k) * 0.01 * Math.sin(t * 1.3), lerp(0.36, 0, k))
+    v.rotation.set((1 - k) * 0.25, (1 - k) * -0.5, (1 - k) * 0.2)
+    if (b === 1 && k > 0.02 && k < 0.98) {
+      st.acc += dt * 10
+      while (st.acc > 1) {
+        st.acc -= 1
+        puffs.spawn(v.position.x + 0.17, v.position.y + (st.r() - 0.5) * 0.06, v.position.z + (st.r() - 0.5) * 0.06, 0.15 + st.r() * 0.1, (st.r() - 0.5) * 0.05, (st.r() - 0.5) * 0.05, 0.6, 0.06)
+      }
+    }
+    puffs.update(dt, state.camera)
+    flash.current.scale.setScalar(0.02 + 0.08 * st.fl)
+    R.ring.emissiveIntensity = 1 + 6 * st.fl
+    for (let i = 0; i < 4; i++) {
+      const a = arrays.current[i], m = masts.current[i]
+      const e = smooth(st.arr, i * 0.12, 0.64 + i * 0.12)
+      if (a) a.scale.y = Math.max(0.03, e)
+      if (m) m.scale.y = (i % 2 ? -1 : 1) * (0.06 + 0.94 * e)
+    }
+    station.current.position.y = 0.012 * Math.sin(t * 0.4)
+    station.current.rotation.y = 0.03 * Math.sin(t * 0.23)
+    // balayage des capteurs sur la Terre
+    st.beam = damp(st.beam, b >= 2 ? 1 : 0, 3, dt)
+    R.top.offset.x += dt * 0.006
+    for (let i = 0; i < 2; i++) {
+      const B = beams.current[i], F = foots.current[i]
+      if (!B || !F) continue
+      const a = (i ? -1 : 1) * 0.55 * Math.sin(t * (b === 3 ? 0.35 : 0.6) + i * 1.7)
+      B.rotation.set(0, i ? 0.6 : -0.6, a)
+      B.scale.set(1, 0.57 / Math.cos(a), 0.12)
+      B.visible = st.beam > 0.01
+      const x = 0.57 * Math.tan(a) * Math.cos(i ? 0.6 : -0.6), z = -0.57 * Math.tan(a) * Math.sin(i ? 0.6 : -0.6)
+      F.position.set(x, Math.sqrt(ER * ER - (x - EC.x) ** 2 - ((z - EC.z) / 0.85) ** 2) + EC.y + 0.004, z)
+      F.visible = B.visible
+    }
+    R.beamM.opacity = 0.16 * st.beam
+    R.foot.opacity = 0.6 * st.beam
+    st.pan = b >= 2 ? st.pan + dt : Math.max(0, st.pan - dt * 3)
+    for (let i = 0; i < 3; i++) {
+      const p = panels.current[i]
+      if (!p) continue
+      const pk = backOut(smooth(st.pan, 0.8 + i * 0.4, 1.3 + i * 0.4))
+      p.scale.setScalar(Math.max(0.0001, pk))
+      p.visible = pk > 0.001
+      p.position.y = 0.62 + 0.01 * Math.sin(t * 0.8 + i)
+    }
+    R.red.emissiveIntensity = R.green.emissiveIntensity = t % 1.5 < 0.15 ? 4 : 0.3
+  })
+
+  const mod = (x, mat2 = R.mli) => <mesh geometry={R.mod} material={mat2} position-x={x} />
+  return (
+    <group>
+      {/* segment de Terre sur son socle */}
+      <mesh geometry={R.cyl} material={R.drum} position-y={0.14} scale={[0.69, 0.28, 0.69 * 0.85]} />
+      <group position={EC} scale-z={0.85}>
+        <mesh geometry={R.cap} material={R.earthM} />
+        <mesh geometry={R.shell} material={R.atmo} />
+      </group>
+      {[0, 1].map((i) => (
+        <group key={i}>
+          <group ref={(el) => { beams.current[i] = el }} position={[0, 0.93, 0]} visible={false}>
+            <mesh geometry={R.fan} material={R.beamM} />
+          </group>
+          <mesh ref={(el) => { foots.current[i] = el }} geometry={R.ball} material={R.foot} scale={[0.04, 0.004, 0.04]} visible={false} />
+        </group>
+      ))}
+      <group ref={station}>
+        {/* poutre principale */}
+        <mesh geometry={R.box} material={R.truss} position-y={1.16} scale={[1.3, 0.045, 0.045]} />
+        <mesh geometry={R.box} material={R.steel} position-y={1.16} scale={[1.28, 0.012, 0.012]} />
+        <mesh geometry={R.ball} material={R.red} position={[-0.66, 1.16, 0]} scale={0.008} />
+        <mesh geometry={R.ball} material={R.green} position={[0.66, 1.16, 0]} scale={0.008} />
+        {/* radiateurs */}
+        {[-0.3, 0.3].map((x) => (
+          <mesh key={x} geometry={R.box} material={R.white} position={[x, 1.16, -0.19]} scale={[0.15, 0.006, 0.28]} />
+        ))}
+        {/* modules habitables, nœud, coupole d'observation */}
+        <mesh geometry={R.cyl} material={R.steel} position-y={1.08} scale={[0.012, 0.14, 0.012]} />
+        <mesh geometry={R.ball} material={R.white} position-y={1.0} scale={0.06} />
+        <group position={[-0.25, 1.0, 0]}>{mod(0)}</group>
+        <mesh geometry={R.cyl} material={R.white} position={[0, 0.93, 0]} scale={[0.035, 0.03, 0.035]} />
+        <mesh geometry={R.ball} material={R.glass} position={[0, 0.915, 0]} scale={[0.03, 0.02, 0.03]} />
+        <mesh geometry={R.cyl} material={R.dark} position={[0, 1.0, 0.07]} rotation-x={Math.PI / 2} scale={[0.02, 0.03, 0.02]} />
+        <mesh ref={flash} geometry={R.ball} material={R.ring} position={[0.065, 1.0, 0]} scale={0.02} />
+        {/* panneaux solaires : mâts et voilures dépliables */}
+        {[[-0.6, 1], [-0.6, -1], [0.6, 1], [0.6, -1]].map(([x, s], i) => (
+          <group key={i} position={[x, 1.16, 0]} rotation-y={0.2 * Math.sign(x)}>
+            <mesh geometry={R.box} material={R.dark} position-y={s * 0.02} scale={[0.04, 0.04, 0.03]} />
+            <group ref={(el) => { masts.current[i] = el }} scale-y={s}>
+              <mesh geometry={R.cyl} material={R.steel} position-y={0.19} scale={[0.004, 0.38, 0.004]} />
+            </group>
+            <group ref={(el) => { arrays.current[i] = el }} scale-y={1}>
+              {[-1, 1].map((sx) => (
+                <mesh key={sx} geometry={R.plane} material={R.cellM} position={[sx * 0.045, s * 0.2, 0]} scale={[0.075, 0.36 * s, 1]} />
+              ))}
+            </group>
+          </group>
+        ))}
+      </group>
+      {/* module qui vient s'amarrer */}
+      <group ref={visitor} position={[0.27, 1.0, 0]}>
+        {mod(0, R.white)}
+        <mesh geometry={R.cyl} material={R.dark} position-x={-0.18} rotation-z={Math.PI / 2} scale={[0.025, 0.02, 0.025]} />
+        {[-1, 1].map((s) => (
+          <mesh key={s} geometry={R.plane} material={R.cellM} position={[0.05, 0, s * 0.11]} rotation-x={-Math.PI / 2} scale={[0.12, 0.12, 1]} />
+        ))}
+      </group>
+      {puffEl}
+      {[0, 1, 2].map((i) => (
+        <DataPanel key={i} kind={i} accent={accent} refp={(el) => { panels.current[i] = el }} position={[(i - 1) * 0.42, 0.62, 0.48]} rotation={[-0.2, -(i - 1) * 0.25, 0]} visible={false} />
+      ))}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 11. telescope — télescope géant bâti par 40 pays (2044, fiction)
+// ---------------------------------------------------------------------------
+function drawExoplanet(g, W, H, accent) {
+  g.clearRect(0, 0, W, H)
+  g.fillStyle = 'rgba(8,10,16,0.92)'
+  roundRect(g, 3, 3, W - 6, H - 6, 22)
+  g.fill()
+  // à gauche : l'étoile et la planète qui passe devant, avec son atmosphère
+  const cx = W * 0.22, cy = H * 0.5
+  const sg = g.createRadialGradient(cx - 40, cy - 30, 0, cx - 40, cy - 30, 120)
+  sg.addColorStop(0, 'rgba(255,236,200,1)')
+  sg.addColorStop(0.35, 'rgba(255,190,120,0.6)')
+  sg.addColorStop(1, 'rgba(255,150,80,0)')
+  g.fillStyle = sg
+  g.fillRect(0, 0, W * 0.45, H)
+  const pr = 46
+  const ag = g.createRadialGradient(cx + 20, cy + 30, pr * 0.9, cx + 20, cy + 30, pr * 1.35)
+  ag.addColorStop(0, 'rgba(120,190,255,0.8)')
+  ag.addColorStop(1, 'rgba(120,190,255,0)')
+  g.fillStyle = ag
+  g.beginPath()
+  g.arc(cx + 20, cy + 30, pr * 1.35, 0, TAU)
+  g.fill()
+  const pg = g.createLinearGradient(cx - 20, cy, cx + 60, cy + 60)
+  pg.addColorStop(0, '#3f6f8f')
+  pg.addColorStop(1, '#0b1520')
+  g.fillStyle = pg
+  g.beginPath()
+  g.arc(cx + 20, cy + 30, pr, 0, TAU)
+  g.fill()
+  // à droite : spectre de l'atmosphère
+  const x0 = W * 0.47, x1 = W - 30, y0 = 70, y1 = H - 60
+  g.fillStyle = '#e8edf3'
+  g.font = `700 34px ${UI_FONT}`
+  g.fillText('Vapeur d’eau ?', x0, 48)
+  g.strokeStyle = 'rgba(255,255,255,0.3)'
+  g.lineWidth = 2
+  g.beginPath()
+  g.moveTo(x0, y0)
+  g.lineTo(x0, y1)
+  g.lineTo(x1, y1)
+  g.stroke()
+  const dips = [0.28, 0.52, 0.8]
+  const f = (u) => 0.25 + 0.06 * Math.sin(u * 23) + dips.reduce((s, d) => s + 0.5 * Math.exp(-(((u - d) / 0.035) ** 2)), 0)
+  g.strokeStyle = '#8fd3ff'
+  g.lineWidth = 3
+  g.beginPath()
+  for (let i = 0; i <= 120; i++) {
+    const u = i / 120
+    const x = lerp(x0, x1, u), y = lerp(y1, y0, f(u))
+    if (i) g.lineTo(x, y)
+    else g.moveTo(x, y)
+  }
+  g.stroke()
+  g.fillStyle = accent
+  g.font = `700 22px ${UI_FONT}`
+  g.textAlign = 'center'
+  for (const dd of dips) {
+    const x = lerp(x0, x1, dd), y = lerp(y1, y0, f(dd))
+    g.beginPath()
+    g.arc(x, y, 6, 0, TAU)
+    g.fill()
+    g.fillText('H₂O', x, y - 14)
+  }
+  g.fillStyle = '#9aa6b4'
+  g.font = `500 20px ${UI_FONT}`
+  g.fillText('longueur d’onde →', (x0 + x1) / 2, H - 26)
+  g.textAlign = 'left'
+}
+
+function Telescope({ clock, accent }) {
+  const PT = 0.32 // plateau sommital
+  const R = useRes(() => {
+    const mtn = lathe([[0.78, 0], [0.74, 0.04], [0.64, 0.12], [0.52, 0.21], [0.43, 0.28], [0.395, 0.31], [0.38, PT], [0.2, PT], [0.001, PT]], 96)
+    const pos = mtn.attributes.position
+    const col = new Float32Array(pos.count * 3)
+    const lo = new THREE.Color('#4e3f35'), hi = new THREE.Color('#8a7360'), top = new THREE.Color('#8f8c86'), c = new THREE.Color()
+    const r = rng(14)
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+      const rr = Math.hypot(x, z), a = Math.atan2(z, x)
+      if (rr > 0.385) {
+        const n = 1 + 0.07 * Math.sin(5 * a + 1.3) + 0.045 * Math.sin(11 * a + y * 30) + 0.025 * Math.sin(23 * a + 2) + (r() - 0.5) * 0.02
+        pos.setX(i, x * n)
+        pos.setZ(i, z * n * lerp(1, 0.74, smooth(rr, 0.4, 0.78)))
+        if (y < PT - 0.01) pos.setY(i, y * (1 + 0.12 * Math.sin(7 * a + 0.5)))
+        c.copy(lo).lerp(hi, clamp(y / PT + (r() - 0.5) * 0.25))
+      } else c.copy(top)
+      col.set([c.r, c.g, c.b], i * 3)
+    }
+    mtn.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    mtn.computeVertexNormals()
+    const half = (start) => new THREE.SphereGeometry(0.3, 48, 20, start, Math.PI, 0, Math.PI / 2)
+    const door = (start) => new THREE.SphereGeometry(0.304, 24, 20, start, Math.PI / 2, 0, Math.PI / 2)
+    const starTex = glowTex(0.2)
+    const beam = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true)
+    beam.translate(0, 0.5, 0)
+    // miroir segmenté : hexagones dans un rayon de 4
+    const hexes = []
+    const HR = 0.0215
+    for (let q = -4; q <= 4; q++)
+      for (let s = -4; s <= 4; s++) {
+        if (Math.max(Math.abs(q), Math.abs(s), Math.abs(q + s)) > 4 || (q === 0 && s === 0)) continue
+        hexes.push([Math.sqrt(3) * HR * 1.04 * (q + s / 2), 1.5 * HR * 1.04 * s])
+      }
+    const hex = new THREE.CylinderGeometry(HR, HR, 0.006, 6)
+    // treillis du tube
+    const struts = Array.from({ length: 6 }, (_, i) => {
+      const a = (i / 6) * TAU, a2 = a + Math.PI / 6
+      const p0 = new THREE.Vector3(Math.cos(a) * 0.18, 0, Math.sin(a) * 0.18)
+      const p1 = new THREE.Vector3(Math.cos(a2) * 0.15, 0.3, Math.sin(a2) * 0.15)
+      const dir = p1.clone().sub(p0)
+      return { p: p0.clone().add(p1).multiplyScalar(0.5), len: dir.length(), q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()) }
+    })
+    return {
+      mtn, beam, hexes, hex, struts,
+      back: half(Math.PI), doorL: door(0), doorR: door(Math.PI / 2),
+      rockM: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }),
+      domeM: new THREE.MeshStandardMaterial({ color: '#d5d9de', metalness: 0.55, roughness: 0.35, side: THREE.DoubleSide }),
+      drumM: new THREE.MeshStandardMaterial({ color: '#c9cdd2', metalness: 0.5, roughness: 0.4 }),
+      mirrorM: new THREE.MeshPhysicalMaterial({ color: '#cfd8e2', metalness: 1, roughness: 0.06, clearcoat: 1 }),
+      dark: mat.plastic('#22252a', 0.5),
+      steel: mat.metal('#8c9299', 0.32),
+      blue: mat.paint('#2c4a6e', 0.4),
+      laserM: mat.beam('#ffb347', 0.75),
+      laserG: mat.beam('#ff8a2a', 0.18),
+      cyl: new THREE.CylinderGeometry(1, 1, 1, 32),
+      box: new THREE.BoxGeometry(1, 1, 1),
+      torus: new THREE.TorusGeometry(0.15, 0.007, 8, 48).rotateX(Math.PI / 2),
+      ball: new THREE.SphereGeometry(1, 12, 10),
+      dotM: new THREE.MeshBasicMaterial({ color: '#fff', toneMapped: false }),
+      starTex,
+      starM: new THREE.SpriteMaterial({ map: starTex, color: '#ffc070', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    }
+  })
+  const S = useStars(220, 91, [-0.85, 0.85, 0.95, 1.8, -0.75, -0.5])
+  const panel = useCanvas(640, 400, (g, W, H) => drawExoplanet(g, W, H, accent))
+  const doorL = useRef()
+  const doorR = useRef()
+  const az = useRef()
+  const alt = useRef()
+  const lasers = useRef([])
+  const star = useRef()
+  const panelP = useRef()
+  const lights = useRef()
+  const st = useMemo(() => ({ open: 1, az: 0, el: 0.9, las: 0, pan: 0, c: new THREE.Color(), off: new THREE.Color('#1a1c20'), on: new THREE.Color(accent) }), [accent])
+
+  const placeLights = (m) => {
+    lights.current = m
+    if (!m) return
+    const o = new THREE.Object3D()
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * TAU
+      o.position.set(Math.cos(a) * 0.36, PT + 0.004, Math.sin(a) * 0.36)
+      o.scale.setScalar(0.0045)
+      o.updateMatrix()
+      m.setMatrixAt(i, o.matrix)
+      m.setColorAt(i, st.off)
+    }
+  }
+
+  useFrame((_, d) => {
+    const dt = Math.min(d, 0.05)
+    const b = clock.active ? clock.beat : -1
+    const bt = clock.bt
+    const t = tick(st, dt)
+    const openT = b === 0 ? 0 : b === 1 ? smooth(bt, 0.3, 3.0) : 1
+    st.open = damp(st.open, openT, b === 1 ? 8 : 2, dt)
+    doorL.current.rotation.y = (-Math.PI / 2) * st.open * 0.98
+    doorR.current.rotation.y = (Math.PI / 2) * st.open * 0.98
+    // pointage : balayage lent au repos, visée fixe pendant l'observation
+    const azT = b === -1 ? 0.5 * Math.sin(t * 0.15) : 0
+    const elT = b === 0 ? 1.5 : b === -1 ? 1.2 + 0.1 * Math.sin(t * 0.2) : 1.15
+    st.az = damp(st.az, azT, 1.5, dt)
+    st.el = damp(st.el, b === 1 && bt < 2.5 ? 1.5 : elT, 1.4, dt)
+    az.current.rotation.y = st.az
+    alt.current.rotation.x = Math.PI / 2 - st.el
+    // étoiles laser
+    const lasT = b === 1 ? smooth(bt, 4.4, 6.0) : b >= 2 ? 1 : 0
+    st.las = damp(st.las, lasT, 6, dt)
+    for (let i = 0; i < 4; i++) {
+      const L = lasers.current[i]
+      if (!L) continue
+      L.visible = st.las > 0.01
+      L.scale.y = 1.25 * st.las
+    }
+    R.laserM.opacity = 0.75 * (0.9 + 0.1 * Math.sin(t * 17))
+    star.current.visible = st.las > 0.98
+    star.current.scale.setScalar(0.12 * (0.85 + 0.15 * Math.sin(t * 5)))
+    // panneau : exoplanète et spectre
+    st.pan = b >= 2 ? st.pan + dt : Math.max(0, st.pan - dt * 3)
+    const pk = backOut(smooth(st.pan, 0.4, 1.0))
+    panelP.current.scale.setScalar(Math.max(0.0001, pk))
+    panelP.current.visible = pk > 0.001
+    // 40 lumières, une par pays partenaire
+    const m = lights.current
+    if (m) {
+      const n = b >= 2 ? Math.min(40, Math.floor(st.pan * 22)) : b === 1 ? 0 : b === -1 ? 40 : 0
+      for (let i = 0; i < 40; i++) m.setColorAt(i, i < n ? st.on : st.off)
+      m.instanceColor.needsUpdate = true
+    }
+  })
+
+  return (
+    <group>
+      <points geometry={S.geo} material={S.m} />
+      <mesh geometry={R.mtn} material={R.rockM} />
+      <instancedMesh ref={placeLights} args={[R.ball, R.dotM, 40]} />
+      {/* enceinte : tambour et coupole à portes coulissantes */}
+      <mesh geometry={R.cyl} material={R.drumM} position-y={PT + 0.1} scale={[0.3, 0.2, 0.3]} />
+      <mesh geometry={R.cyl} material={R.dark} position-y={PT + 0.2} scale={[0.305, 0.012, 0.305]} />
+      <group position-y={PT + 0.2}>
+        <mesh geometry={R.back} material={R.domeM} />
+        <mesh ref={doorL} geometry={R.doorL} material={R.domeM} />
+        <mesh ref={doorR} geometry={R.doorR} material={R.domeM} />
+      </group>
+      {/* télescope : monture altazimutale, miroir segmenté, tube en treillis */}
+      <group ref={az} position-y={PT + 0.02}>
+        <mesh geometry={R.cyl} material={R.dark} position-y={0.015} scale={[0.22, 0.03, 0.22]} />
+        {[-1, 1].map((s) => (
+          <mesh key={s} geometry={R.box} material={R.blue} position={[s * 0.205, 0.09, 0]} scale={[0.03, 0.15, 0.08]} />
+        ))}
+        <group ref={alt} position-y={0.14}>
+          <mesh geometry={R.cyl} material={R.steel} rotation-z={Math.PI / 2} scale={[0.02, 0.44, 0.02]} />
+          <group position-y={-0.06}>
+            <mesh geometry={R.cyl} material={R.dark} position-y={-0.02} scale={[0.19, 0.03, 0.19]} />
+            {R.hexes.map(([x, z], i) => (
+              <mesh key={i} geometry={R.hex} material={R.mirrorM} position={[x, 0, z]} />
+            ))}
+            {R.struts.map((s, i) => (
+              <group key={i} position={s.p} quaternion={s.q}>
+                <mesh geometry={R.cyl} material={R.steel} scale={[0.004, s.len, 0.004]} />
+              </group>
+            ))}
+            <mesh geometry={R.torus} material={R.blue} position-y={0.3} />
+            <mesh geometry={R.cyl} material={R.dark} position-y={0.3} scale={[0.05, 0.02, 0.05]} />
+            {[0, 1].map((i) => (
+              <mesh key={i} geometry={R.box} material={R.steel} position-y={0.3} rotation-y={(i * Math.PI) / 2} scale={[0.3, 0.004, 0.004]} />
+            ))}
+            {[0, 1, 2, 3].map((i) => {
+              const a = (i / 4) * TAU + Math.PI / 4
+              return (
+                <group key={i} position={[Math.cos(a) * 0.16, 0.31, Math.sin(a) * 0.16]} rotation={[Math.sin(a) * -0.05, 0, Math.cos(a) * 0.05]}>
+                  <mesh geometry={R.box} material={R.dark} scale={[0.02, 0.02, 0.02]} />
+                  <group ref={(el) => { lasers.current[i] = el }} visible={false}>
+                    <mesh geometry={R.beam} material={R.laserM} scale={[0.0035, 1, 0.0035]} renderOrder={6} />
+                    <mesh geometry={R.beam} material={R.laserG} scale={[0.012, 1, 0.012]} renderOrder={6} />
+                  </group>
+                </group>
+              )
+            })}
+            <sprite ref={star} material={R.starM} position-y={0.3 + 1.25} visible={false} />
+          </group>
+        </group>
+      </group>
+      <Panel refp={panelP} s={panel} w={0.62} h={0.3875} position={[-0.52, 1.2, 0.2]} rotation-y={0.35} visible={false} />
+    </group>
+  )
+}
+
+export const MOVE = {
+  car: Car,
+  maglev: Maglev,
+  solarplane: Solarplane,
+  plane: Plane,
+  evtol: Evtol,
+  rocket: Rocket,
+  probe: Probe,
+  blackhole: Blackhole,
+  jwst: Jwst,
+  station: Station,
+  telescope: Telescope,
+}

@@ -34,6 +34,12 @@ const ICONS = {
   next: <path d="M9 5l7 7-7 7" />,
   check: <path d="M5 12l5 5 9-10" />,
   star: <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />,
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 018 0v3" />
+    </>
+  ),
 }
 
 export function Icon({ name, size = 20 }) {

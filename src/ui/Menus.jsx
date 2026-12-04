@@ -29,13 +29,17 @@ export function TitleMenu() {
   }, [])
 
   useEffect(() => {
+    // fromTo et non from : from() lit sa position d'arrivée dans le style calculé, qui peut être
+    // en pleine transition CSS (boutons) quand l'effet est rejoué ; le menu restait alors décalé.
+    // clearProps rend ensuite la main aux transitions de survol.
     const ctx = gsap.context(() => {
+      const shown = { opacity: 1, x: 0, y: 0, clearProps: 'opacity,transform' }
       gsap
         .timeline({ defaults: { ease: 'power3.out' } })
-        .from('.title__eyebrow', { opacity: 0, y: 12, duration: 0.9 }, 0.2)
-        .from('.title__word', { opacity: 0, y: 50, stagger: 0.12, duration: 1.1 }, 0.4)
-        .from('.title__lead', { opacity: 0, y: 12, duration: 0.9 }, 1.0)
-        .from('.title__menu > *', { opacity: 0, x: -24, stagger: 0.08, duration: 0.7 }, 1.2)
+        .fromTo('.title__eyebrow', { opacity: 0, y: 12 }, { ...shown, duration: 0.9 }, 0.2)
+        .fromTo('.title__word', { opacity: 0, y: 50 }, { ...shown, stagger: 0.12, duration: 1.1 }, 0.4)
+        .fromTo('.title__lead', { opacity: 0, y: 12 }, { ...shown, duration: 0.9 }, 1.0)
+        .fromTo('.title__menu > *', { opacity: 0, x: -24 }, { ...shown, stagger: 0.08, duration: 0.7 }, 1.2)
     }, root)
     return () => ctx.revert()
   }, [])
@@ -379,9 +383,12 @@ export function CollectionSheet({ onClose }) {
                   }}
                   style={{ '--accent': r.accent }}
                 >
+                  <span className="card-item__art" aria-hidden="true">
+                    <b>{ROMAN[i]}</b>
+                    {!ok && <Icon name="lock" size={18} />}
+                  </span>
                   <span className="card-item__name">{ok ? r.title : `Salle ${ROMAN[i]}`}</span>
-                  <span className="card-item__sub">{ok ? `${r.year} · ${r.subtitle}` : r.year}</span>
-                  <span className="card-item__art">{ok ? <i /> : '?'}</span>
+                  <span className="card-item__sub">{ok ? r.subtitle : 'À découvrir dans le musée'}</span>
                 </button>
               </li>
             )

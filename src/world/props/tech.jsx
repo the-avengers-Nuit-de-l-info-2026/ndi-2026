@@ -46,6 +46,8 @@ const easeOutBack = (t) => {
   return 1 + (k + 1) * Math.pow(t - 1, 3) + k * Math.pow(t - 1, 2)
 }
 const easeIn = (t) => clamp(t) * clamp(t)
+/** Avance vers target à au plus `rate` par seconde (rattrape un temps écourté sans saut), recule en douceur. */
+const approach = (v, target, rate, k, dt) => (target > v ? Math.min(target, v + rate * dt) : damp(v, target, k, dt))
 /** Nombre à la française : 1 000 000. */
 const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, NB)
 
@@ -54,6 +56,14 @@ function useRes(make) {
   const r = useMemo(() => make(), []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => disposeAll(r), [r])
   return r
+}
+/** InstancedMesh dont toutes les instances partent invisibles (échelle nulle) ; animée dans useFrame. */
+function hideInstances(im) {
+  _m.makeScale(0, 0, 0)
+  for (let i = 0; i < im.count; i++) im.setMatrixAt(i, _m)
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  im.frustumCulled = false
+  return im
 }
 function disposeAll(r) {
   for (const k in r) {
@@ -128,6 +138,34 @@ function pawnGeo(h = 0.075, seg = 10) {
   ].map(([x, y]) => new THREE.Vector2(x * k, y * k))
   return new THREE.LatheGeometry(pts, seg)
 }
+/** Pion simplifié pour les foules (profil de 8 points). */
+function lowPawnGeo(h = 0.05, seg = 7) {
+  const k = h / 0.075
+  const pts = [[0, 0], [0.017, 0], [0.0145, 0.02], [0.012, 0.045], [0.006, 0.054], [0.0095, 0.062], [0.007, 0.072], [0, 0.075]]
+  return new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x * k, y * k)), seg)
+}
+/** Tour à arêtes vives : chaque point intérieur du profil [r, y] est doublé (normales non lissées aux angles). */
+function latheSharp(pts, seg) {
+  const out = []
+  pts.forEach(([x, y], i) => {
+    out.push(new THREE.Vector2(x, y))
+    if (i > 0 && i < pts.length - 1) out.push(new THREE.Vector2(x, y))
+  })
+  return new THREE.LatheGeometry(out, seg)
+}
+/** Dégradé vertical blanc → transparent pour les faisceaux (up : lumineux en haut). */
+function fadeTex(up = false) {
+  return canvasTex(8, 128, (g) => {
+    const gr = g.createLinearGradient(0, up ? 0 : 128, 0, up ? 128 : 0)
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)')
+    gr.addColorStop(0.5, 'rgba(255,255,255,0.25)')
+    gr.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = gr
+    g.fillRect(0, 0, 8, 128)
+  })
+}
+const beamMat = (tex, color, opacity = 0) =>
+  new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
 
 /**
  * Faisceau de tubes fusionnés (arcs d'attention, réseau, liaisons) avec couleurs par sommet.
@@ -4044,6 +4082,8 @@ const MINI = [
 ]
 const STRIPES = [['#efe6d2', '#b5523b'], ['#efe6d2', '#3b4f7a'], ['#efe6d2', '#c9902f'], ['#efe6d2', '#3f7a5c']]
 const COIN_N = 8
+// poteaux de l'échoppe [x, z, hauteur] : ceux de devant sont plus courts (auvent incliné)
+const STALL_POSTS = [[-0.26, -0.17, 0.46], [0.26, -0.17, 0.46], [-0.26, 0.17, 0.4], [0.26, 0.17, 0.4]]
 
 function stripeTex(c1, c2, scallop = false) {
   return canvasTex(256, scallop ? 48 : 64, (g, w, h) => {
@@ -4071,27 +4111,26 @@ function drawLoanCard(g, w, h, ok) {
   g.strokeStyle = 'rgba(0,0,0,0.12)'
   g.lineWidth = 3
   g.strokeRect(10, 10, w - 20, h - 20)
-  T(g, ok ? 'MICROCRÉDIT' : 'BANQUE', 36, 50, 26, '#57534e', 700)
-  T(g, ok ? 'Prêt pour un atelier' : 'Demande de prêt', 36, 104, 38, '#1c1917', 700)
-  T(g, ok ? 'Sans garantie' : 'Garantie : aucune', 36, 152, 30, '#44403c', 500)
+  T(g, ok ? 'MICROCRÉDIT' : 'BANQUE', 34, 54, 40, '#57534e', 800)
+  T(g, ok ? 'Atelier de couture' : 'Demande de prêt', 34, 114, 40, '#1c1917', 600)
   g.save()
-  g.translate(w / 2 + 40, h - 78)
-  g.rotate(-0.12)
+  g.translate(w / 2, h - 90)
+  g.rotate(-0.08)
   const col = ok ? '#15803d' : '#b91c1c'
-  RR(g, -150, -44, 300, 88, 14, null, col, 7)
-  T(g, ok ? 'ACCORDÉ' : 'REFUSÉ', 0, 2, 58, col, 800, 'center')
+  RR(g, -176, -52, 352, 104, 16, null, col, 8)
+  T(g, ok ? 'ACCORDÉ' : 'REFUSÉ', 0, 4, 64, col, 800, 'center')
   g.restore()
 }
 
 /** Petite échoppe de marché (temps 2), version simplifiée de l'atelier. */
-function MiniStall({ R, i, groupRef, bulbRef }) {
+function MiniStall({ R, i, groupRef }) {
   const M = MINI[i]
   return (
     <group ref={groupRef} position={[M.x, TT, M.z]} rotation-y={M.ry} visible={false}>
       <RBox size={[0.56, 0.025, 0.38]} r={0.006} seg={2} position-y={0.0125} material={R.plank} />
-      {[[-0.26, -0.17], [0.26, -0.17], [-0.26, 0.17], [0.26, 0.17]].map(([x, z]) => (
-        <mesh key={x + ':' + z} position={[x, 0.25, z]} material={R.post}>
-          <cylinderGeometry args={[0.011, 0.011, 0.46, 10]} />
+      {STALL_POSTS.map(([x, z, h]) => (
+        <mesh key={x + ':' + z} position={[x, 0.025 + h / 2, z]} material={R.post}>
+          <cylinderGeometry args={[0.011, 0.011, h, 10]} />
         </mesh>
       ))}
       <group position={[0, 0.485, -0.19]} rotation-x={0.16}>
@@ -4125,15 +4164,20 @@ function MiniStall({ R, i, groupRef, bulbRef }) {
           </mesh>
         ))}
       {M.v === 0 &&
-        [-0.13, 0, 0.13].map((x) => (
-          <mesh key={x} position={[x, 0.165, 0.1]} material={R.basket}>
-            <cylinderGeometry args={[0.055, 0.04, 0.04, 16, 1, true]} />
-          </mesh>
+        [-0.13, 0, 0.13].map((x, k) => (
+          <group key={x} position={[x, 0.165, 0.1]}>
+            <mesh material={R.basket}>
+              <cylinderGeometry args={[0.055, 0.04, 0.04, 16, 1, true]} />
+            </mesh>
+            <mesh position-y={0.012} material={R.grain[k]}>
+              <cylinderGeometry args={[0.05, 0.05, 0.006, 16]} />
+            </mesh>
+          </group>
         ))}
-      <mesh position={[0, 0.43, 0.12]} material={R.post}>
-        <cylinderGeometry args={[0.0015, 0.0015, 0.07, 4]} />
+      <mesh position={[0, 0.4, 0.12]} material={R.wire}>
+        <cylinderGeometry args={[0.0015, 0.0015, 0.06, 4]} />
       </mesh>
-      <group ref={bulbRef} position={[0, 0.39, 0.12]}>
+      <group position={[0, 0.37, 0.12]}>
         <mesh material={R.bulbs[i + 1]}>
           <sphereGeometry args={[0.015, 12, 8]} />
         </mesh>
@@ -4169,8 +4213,8 @@ function Coins({ clock }) {
     )
     const awnT = STRIPES.map(([a, b]) => stripeTex(a, b))
     const valT = STRIPES.map(([a, b]) => stripeTex(a, b, true))
-    const refused = canvasTex(512, 336, (g, w, h) => drawLoanCard(g, w, h, false))
-    const granted = canvasTex(512, 336, (g, w, h) => drawLoanCard(g, w, h, true))
+    const refused = canvasTex(512, 342, (g, w, h) => drawLoanCard(g, w, h, false))
+    const granted = canvasTex(512, 342, (g, w, h) => drawLoanCard(g, w, h, true))
     return {
       coinG,
       coinM,
@@ -4197,7 +4241,8 @@ function Coins({ clock }) {
       rolls: ['#3b4a7a', '#c98a2b', '#9b3b32', '#3f7a64'].map((c) => mat.organic(c, 0.8)),
       cloth: ['#7b4b8f', '#2f6f7a', '#c46b3c'].map((c) => mat.organic(c, 0.8)),
       fruit: ['#e0822c', '#c0392b', '#7a9a2c'].map((c) => mat.plastic(c, 0.45)),
-      clay: new THREE.MeshStandardMaterial({ color: '#b8643c', roughness: 0.8 }),
+      clay: new THREE.MeshStandardMaterial({ color: '#b8643c', roughness: 0.8, side: THREE.DoubleSide }),
+      grain: ['#d9b36a', '#8a5a3a', '#c7c0a8'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 })),
       basket: new THREE.MeshStandardMaterial({ color: '#c49a5a', roughness: 0.9, side: THREE.DoubleSide }),
       wire: mat.metal('#3a3d42', 0.4),
       bulbs: [0, 1, 2, 3, 4].map(() => mat.glow('#ffcf8a', 0)),
@@ -4207,7 +4252,6 @@ function Coins({ clock }) {
   })
   const parts = useRef([])
   const minis = useRef([])
-  const bulbs = useRef([])
   const card = useRef()
   const spark = useRef()
   const s = useMemo(() => ({ main: new Float32Array(STALL_AT.length), mini: new Float32Array(4), coin: new Float32Array(COIN_N), flip: 0 }), [])
@@ -4215,11 +4259,12 @@ function Coins({ clock }) {
     const c = clock
     const time = state.clock.elapsedTime
     dt = Math.min(dt, 0.1)
-    const t1 = tb(c, 1)
+    // au repos : l'atelier est monté, la lampe allumée (pose finale du déclic)
+    const t1 = c.active ? tb(c, 1) : 1e3
     // les pièces s'envolent et se fondent dans l'atelier qui grandit
     for (let k = 0; k < COIN_N; k++) {
       const target = t1 < 0 ? 0 : clamp((t1 - 0.15 - (COIN_N - 1 - k) * 0.09) / 0.8)
-      s.coin[k] = target > s.coin[k] ? target : damp(s.coin[k], target, 4, dt)
+      s.coin[k] = approach(s.coin[k], target, 2, 4, dt)
       const e = easeInOut(s.coin[k])
       const b = R.base[k]
       const sw = Math.sin(e * Math.PI) * 0.09
@@ -4233,12 +4278,12 @@ function Coins({ clock }) {
     if (spark.current) spark.current.scale.setScalar(0.3 + R.spark.opacity * 0.6)
     // fiche de prêt : « refusé », puis retournée sur « accordé »
     const flip = t1 < 0 ? 0 : clamp((t1 - 0.1) / 0.9)
-    s.flip = flip > s.flip ? flip : damp(s.flip, flip, 4, dt)
+    s.flip = approach(s.flip, flip, 1.5, 4, dt)
     if (card.current) card.current.rotation.y = -0.25 + Math.PI * easeInOut(s.flip)
     // atelier de couture qui pousse
     for (let i = 0; i < STALL_AT.length; i++) {
       const target = t1 < 0 ? 0 : clamp((t1 - STALL_AT[i]) / 0.55)
-      s.main[i] = target > s.main[i] ? target : damp(s.main[i], target, 6, dt)
+      s.main[i] = approach(s.main[i], target, 2.5, 6, dt)
       const g = parts.current[i]
       if (!g) continue
       g.visible = s.main[i] > 0.003
@@ -4251,15 +4296,15 @@ function Coins({ clock }) {
     const t2 = c.active && c.beat >= 2 ? (c.beat === 2 ? c.bt : 1e3) : -1
     for (let i = 0; i < 4; i++) {
       const target = t2 < 0 ? 0 : clamp((t2 - MINI[i].at) / 0.6)
-      s.mini[i] = target > s.mini[i] ? target : damp(s.mini[i], target, 6, dt)
+      s.mini[i] = approach(s.mini[i], target, 2, 6, dt)
       const g = minis.current[i]
       if (!g) continue
       g.visible = s.mini[i] > 0.003
       g.scale.setScalar(Math.max(0.001, 0.55 * easeOutBack(s.mini[i])))
     }
-    // lampes : chaque échoppe s'allume
+    // lampes : chaque échoppe s'allume (allumage suivi de la présence de l'échoppe)
     for (let i = 0; i < 5; i++) {
-      const on = i === 0 ? (t1 < 0 ? 0 : smooth(t1, 6.3, 6.9)) : t2 < 0 ? 0 : smooth(t2, MINI[i - 1].at + 0.6, MINI[i - 1].at + 1.1)
+      const on = i === 0 ? (t1 < 0 ? 0 : smooth(t1, 6.3, 6.9)) * s.main[11] : (t2 < 0 ? 0 : smooth(t2, MINI[i - 1].at + 0.6, MINI[i - 1].at + 1.1)) * s.mini[i - 1]
       const fl = 0.9 + 0.1 * Math.sin(time * 7.3 + i * 2.1) * Math.sin(time * 3.1 + i)
       R.bulbs[i].emissiveIntensity = 2.2 * on * fl
       R.halos[i].opacity = 0.75 * on * fl
@@ -4280,17 +4325,17 @@ function Coins({ clock }) {
         <planeGeometry args={[0.6, 0.6]} />
       </mesh>
       {/* fiche de prêt sur chevalet */}
-      <group ref={card} position={[0.22, TT, 0.32]} rotation-y={-0.25}>
+      <group ref={card} position={[0.24, TT, 0.33]} rotation-y={-0.25}>
         <group rotation-x={-0.16}>
-          <mesh position={[0, 0.09, 0.002]} material={R.cardF}>
-            <planeGeometry args={[0.26, 0.17]} />
+          <mesh position={[0, 0.1, 0.002]} material={R.cardF}>
+            <planeGeometry args={[0.3, 0.2]} />
           </mesh>
-          <mesh position={[0, 0.09, -0.002]} rotation-y={Math.PI} material={R.cardB}>
-            <planeGeometry args={[0.26, 0.17]} />
+          <mesh position={[0, 0.1, -0.002]} rotation-y={Math.PI} material={R.cardB}>
+            <planeGeometry args={[0.3, 0.2]} />
           </mesh>
         </group>
-        <mesh position={[0, 0.06, -0.03]} rotation-x={0.4} material={R.wire}>
-          <boxGeometry args={[0.012, 0.13, 0.004]} />
+        <mesh position={[0, 0.07, -0.035]} rotation-x={0.4} material={R.wire}>
+          <boxGeometry args={[0.012, 0.15, 0.004]} />
         </mesh>
       </group>
       {/* atelier de couture */}
@@ -4298,10 +4343,10 @@ function Coins({ clock }) {
         <group ref={part(0)} visible={false}>
           <RBox size={[0.56, 0.025, 0.38]} r={0.006} seg={2} position-y={0.0125} material={R.plank} />
         </group>
-        {[[-0.26, -0.17], [0.26, -0.17], [-0.26, 0.17], [0.26, 0.17]].map(([x, z], k) => (
+        {STALL_POSTS.map(([x, z, h], k) => (
           <group key={k} ref={part(1 + k)} position={[x, 0.025, z]} visible={false}>
-            <mesh position-y={0.23} material={R.post}>
-              <cylinderGeometry args={[0.011, 0.011, 0.46, 10]} />
+            <mesh position-y={h / 2} material={R.post}>
+              <cylinderGeometry args={[0.011, 0.011, h, 10]} />
             </mesh>
           </group>
         ))}
@@ -4341,20 +4386,22 @@ function Coins({ clock }) {
             <planeGeometry args={[0.1, 0.006]} />
           </mesh>
         </group>
-        <group ref={part(9)} position={[-0.11, 0.158, 0.1]} visible={false}>
-          <RBox size={[0.13, 0.004, 0.07]} r={0.0015} seg={1} rotation-y={0.2} material={R.cloth[0]} />
+        <group ref={part(9)} position={[0.15, 0.155, 0.1]} rotation-y={-0.12} visible={false}>
+          {[0, 1, 2].map((k) => (
+            <RBox key={k} size={[0.12 - k * 0.006, 0.012, 0.08 - k * 0.004]} r={0.004} seg={2} position={[k * 0.003, 0.006 + k * 0.0125, 0]} material={R.cloth[k]} />
+          ))}
         </group>
         <group ref={part(10)} position={[0, 0.41, -0.17]} visible={false}>
           <mesh rotation-z={Math.PI / 2} material={R.wire}>
             <cylinderGeometry args={[0.004, 0.004, 0.52, 6]} />
           </mesh>
           {[-0.15, 0, 0.15].map((x, k) => (
-            <RBox key={x} size={[0.1, 0.14, 0.008]} r={0.003} seg={1} position={[x, -0.08, 0]} rotation-y={0.15 * (k - 1)} material={R.cloth[k]} />
+            <RBox key={x} size={[0.1, 0.13, 0.008]} r={0.003} seg={1} position={[x, -0.075, -0.004]} rotation-y={0.12 * (k - 1)} material={R.cloth[k]} />
           ))}
         </group>
-        <group ref={part(11)} position={[0, 0.39, 0.12]} visible={false}>
-          <mesh position-y={0.04} material={R.wire}>
-            <cylinderGeometry args={[0.0015, 0.0015, 0.07, 4]} />
+        <group ref={part(11)} position={[0, 0.37, 0.12]} visible={false}>
+          <mesh position-y={0.03} material={R.wire}>
+            <cylinderGeometry args={[0.0015, 0.0015, 0.06, 4]} />
           </mesh>
           <mesh material={R.bulbs[0]}>
             <sphereGeometry args={[0.015, 12, 8]} />
@@ -4372,9 +4419,6 @@ function Coins({ clock }) {
           groupRef={(m) => {
             minis.current[i] = m
           }}
-          bulbRef={(m) => {
-            bulbs.current[i] = m
-          }}
         />
       ))}
     </group>
@@ -4385,6 +4429,7 @@ function Coins({ clock }) {
 
 const PT = 0.028 // épaisseur d'un bloc de pages
 const BOOK_HP = 0.006 + PT
+const BOOK_PIV = BOOK_HP + 0.012 // charnière : au-dessus du bombé des pages, pour que les deux moitiés se referment sans se croiser
 const FLIP_N = 3
 const FLIP_SEG = 20
 const pageRise = (d) => 0.012 * (1 - Math.exp(-d / 0.03)) - 0.004 * (d / 0.42)
@@ -4459,19 +4504,35 @@ function pageTopGeo(side) {
   return g
 }
 
-function Book({ clock, accent }) {
+function Book({ clock }) {
   const R = useRes(() => {
     const pageL = canvasTex(512, 680, (g, w, h) => drawPage(g, w, h, true))
     const pageR = canvasTex(512, 680, (g, w, h) => drawPage(g, w, h, false))
+    // verso des pages tournées : page de gauche dessinée en miroir (l'UV y est inversé)
+    const pageLB = canvasTex(512, 680, (g, w, h) => {
+      g.translate(w, 0)
+      g.scale(-1, 1)
+      drawPage(g, w, h, true)
+    })
     const cover = canvasTex(512, 680, drawCover)
     const edges = canvasTex(64, 64, (g) => {
       g.fillStyle = '#efe6d0'
       g.fillRect(0, 0, 64, 64)
-      for (let y = 0; y < 64; y += 3) line(g, 0, y, 64, y, 'rgba(120,100,70,0.18)', 1)
+      for (let y = 0; y < 64; y += 3) line(g, 0, y, 64, y, 'rgba(120,100,70,0.13)', 1)
     })
     edges.wrapS = edges.wrapT = THREE.RepeatWrapping
-    edges.repeat.set(4, 4)
+    edges.repeat.set(4, 16)
+    // atlas des lettres + position finale de chacune (chasse mesurée, mot centré)
+    const letterX = []
     const letters = canvasTex(128 * 9, 128, (g) => {
+      g.font = `700 104px ${SERIF}`
+      const wd = BOOK_LETTERS.map((ch) => g.measureText(ch).width + 4)
+      const tot = wd.reduce((a, b) => a + b, 0)
+      let x = -tot / 2
+      for (const w of wd) {
+        letterX.push(((x + w / 2) / 128) * 0.1)
+        x += w
+      }
       BOOK_LETTERS.forEach((ch, i) => T(g, ch, i * 128 + 64, 70, 104, '#ffe2a8', 700, 'center', SERIF))
     })
     const beam = canvasTex(8, 128, (g) => {
@@ -4503,10 +4564,12 @@ function Book({ clock, accent }) {
     const woodIM = new THREE.InstancedMesh(boxG, deskWood, DESK_N * 3)
     const metalIM = new THREE.InstancedMesh(boxG, deskMetal, DESK_N * 4)
     const figIM = new THREE.InstancedMesh(pawn, figM, DESK_N)
-    for (const im of [woodIM, metalIM, figIM]) im.frustumCulled = false
+    for (const im of [woodIM, metalIM, figIM]) hideInstances(im)
     return {
+      letterX,
       pageL,
       pageR,
+      pageLB,
       cover,
       edges,
       letters,
@@ -4529,7 +4592,8 @@ function Book({ clock, accent }) {
       letterG: BOOK_LETTERS.map((_, i) => cellPlaneGeo(0.1, 0.1, i, 0, 9, 1)),
       pageLM: new THREE.MeshStandardMaterial({ map: pageL, roughness: 0.9 }),
       pageRM: new THREE.MeshStandardMaterial({ map: pageR, roughness: 0.9 }),
-      flipM: new THREE.MeshStandardMaterial({ map: pageR, roughness: 0.9, side: THREE.DoubleSide }),
+      flipM: new THREE.MeshStandardMaterial({ map: pageR, roughness: 0.9 }),
+      flipBM: new THREE.MeshStandardMaterial({ map: pageLB, roughness: 0.9, side: THREE.BackSide }),
       edgeM: new THREE.MeshStandardMaterial({ map: edges, roughness: 0.95 }),
       coverM: new THREE.MeshStandardMaterial({ map: cover, roughness: 0.75 }),
       cloth: new THREE.MeshStandardMaterial({ color: '#6e2a2a', roughness: 0.85 }),
@@ -4537,17 +4601,6 @@ function Book({ clock, accent }) {
       letterM: new THREE.MeshBasicMaterial({ map: letters, color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
       beamM: new THREE.MeshBasicMaterial({ map: beam, color: '#ffcf8a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
       haloM: haloMat(glow, '#ffc070', 0),
-      nbCover: mat.organic('#4f6d8a', 0.8),
-      nbPaper: new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.9 }),
-      nbLabel: new THREE.MeshStandardMaterial({
-        map: canvasTex(256, 128, (g) => {
-          RR(g, 4, 4, 248, 120, 14, '#f8f6f0', '#2b3a4a', 3)
-          T(g, 'Cahier', 128, 44, 34, '#2b3a4a', 700, 'center', HAND)
-          line(g, 40, 84, 216, 84, '#9aa7b4', 2)
-          line(g, 40, 104, 216, 104, '#9aa7b4', 2)
-        }),
-        roughness: 0.85,
-      }),
       pencil: mat.paint('#c98d2b', 0.4),
       pencilWood: new THREE.MeshStandardMaterial({ color: '#e2c49a', roughness: 0.8 }),
       graphite: mat.plastic('#2a2a2c', 0.4),
@@ -4555,7 +4608,9 @@ function Book({ clock, accent }) {
       eraser: mat.plastic('#c98a86', 0.7),
     }
   })
+  const book = useRef()
   const right = useRef()
+  const spine = useRef()
   const flips = useRef([])
   const letters = useRef([])
   const beam = useRef()
@@ -4582,11 +4637,15 @@ function Book({ clock, accent }) {
     else if (c.active && c.beat === 1) psi = Math.PI * (1 - easeInOut((c.bt - 0.1) / 1.3))
     s.psi = damp(s.psi, psi, 9, dt)
     if (right.current) right.current.rotation.z = s.psi
+    if (spine.current) spine.current.rotation.z = s.psi / 2
+    // fermé, le livre glisse au centre de la cale
+    if (book.current) book.current.position.x = (0.21 * s.psi) / Math.PI
     const open = s.psi < 0.15
-    // pages qui tournent
+    // pages qui tournent ; au temps 3, la page du dessus se soulève doucement, comme dans un courant d'air
     for (let k = 0; k < FLIP_N; k++) {
-      const target = t1 < 0 ? 0 : clamp((t1 - 1.4 - k * 0.6) / 1.1)
-      s.flip[k] = target > s.flip[k] ? target : damp(s.flip[k], target, 5, dt)
+      let target = t1 < 0 ? 0 : clamp((t1 - 1.4 - k * 0.6) / 1.1)
+      if (k === 0 && c.active && c.beat === 3) target = 1 - 0.07 * (0.5 - 0.5 * Math.cos(c.bt * 1.3))
+      s.flip[k] = approach(s.flip[k], target, 1.2, 5, dt)
       const m = flips.current[k]
       if (!m) continue
       m.visible = open && c.active && c.beat >= 1
@@ -4617,12 +4676,12 @@ function Book({ clock, accent }) {
     // lumière chaude et lettres qui forment « Éducation »
     const light = c.active ? (c.beat === 1 ? smooth(c.bt, 2.8, 4.6) : c.beat >= 2 ? 1 : 0) : 0
     s.light = damp(s.light, light, 3, dt)
-    R.beamM.opacity = 0.35 * s.light * (0.85 + 0.15 * pulse(time, 2.4))
-    R.haloM.opacity = 0.7 * s.light
+    R.beamM.opacity = 0.3 * s.light * (0.85 + 0.15 * pulse(time, 2.4))
+    R.haloM.opacity = 0.45 * s.light
     if (beam.current) beam.current.scale.set(1, Math.max(0.001, s.light), 1)
     for (let i = 0; i < BOOK_LETTERS.length; i++) {
       const target = t1 < 0 ? 0 : clamp((t1 - 3.6 - i * 0.22) / 2.0)
-      s.let[i] = target > s.let[i] ? target : damp(s.let[i], target, 5, dt)
+      s.let[i] = approach(s.let[i], target, 1.2, 5, dt)
       const m = letters.current[i]
       if (!m) continue
       const p = s.let[i]
@@ -4632,7 +4691,7 @@ function Book({ clock, accent }) {
       const sd = seeds[i]
       const arc = Math.sin(Math.PI * p)
       m.position.set(
-        lerp(sd.x, (i - 4) * 0.088, e) + sd.side * arc * 0.14,
+        lerp(sd.x, R.letterX[i], e) + sd.side * arc * 0.14,
         lerp(0.58, 1.24, e) + (p >= 1 ? Math.sin(time * 1.5 + i * 0.6) * 0.008 : 0),
         lerp(sd.z, -0.02, e) + arc * 0.1,
       )
@@ -4643,7 +4702,7 @@ function Book({ clock, accent }) {
     const t2 = c.active && c.beat >= 2 ? (c.beat === 2 ? c.bt : 1e3) : -1
     for (let k = 0; k < DESK_N; k++) {
       const target = t2 < 0 ? 0 : clamp((t2 - 0.3 - k * 0.33) / 0.5)
-      s.desk[k] = target > s.desk[k] ? target : damp(s.desk[k], target, 6, dt)
+      s.desk[k] = approach(s.desk[k], target, 2, 6, dt)
       const th = -1.35 + (k * 2.7) / (DESK_N - 1)
       const sc = Math.max(0.0001, easeOutBack(s.desk[k]))
       const fig = Math.max(0.0001, easeOutBack(clamp(s.desk[k] * 2 - 1)))
@@ -4666,68 +4725,11 @@ function Book({ clock, accent }) {
   })
   return (
     <group>
-      <mesh geometry={R.wedgeG} material={R.wood} position-z={0} />
+      <mesh geometry={R.wedgeG} material={R.wood} />
       <group position={[0, 0.5, -0.14]} rotation-x={0.6}>
-        <RBox size={[0.9, 0.035, 0.018]} r={0.006} seg={2} position={[0, 0.012, 0.31]} material={R.wood} />
-        {/* moitié gauche */}
-        <RBox size={[0.44, 0.006, 0.585]} r={0.002} seg={1} position={[-0.22, 0.003, 0]} material={R.cloth} />
-        <mesh geometry={R.blockL} material={R.edgeM} position-y={0.006} />
-        <mesh geometry={R.topL} material={R.pageLM} position-y={0.006} />
-        {/* moitié droite (pivote sur le dos pour fermer le livre) */}
-        <group ref={right} position={[0, BOOK_HP, 0]}>
-          <group position-y={-BOOK_HP}>
-            <RBox size={[0.44, 0.006, 0.585]} r={0.002} seg={1} position={[0.22, 0.003, 0]} material={R.cloth} />
-            <mesh position={[0.22, -0.0006, 0]} rotation-x={Math.PI / 2} material={R.coverM}>
-              <planeGeometry args={[0.43, 0.575]} />
-            </mesh>
-            <mesh geometry={R.blockR} material={R.edgeM} position-y={0.006} />
-            <mesh geometry={R.topR} material={R.pageRM} position-y={0.006} />
-          </group>
-        </group>
-        <mesh position={[0, 0.004, 0]} rotation-x={Math.PI / 2} material={R.cloth}>
-          <cylinderGeometry args={[0.012, 0.012, 0.585, 12, 1, true, Math.PI / 2, Math.PI]} />
-        </mesh>
-        {R.flipG.map((g, k) => (
-          <mesh
-            key={k}
-            ref={(m) => {
-              flips.current[k] = m
-            }}
-            geometry={g}
-            material={R.flipM}
-            position={[0, BOOK_HP + 0.012, 0]}
-            visible={false}
-          />
-        ))}
-      </group>
-      {/* lumière qui monte du livre */}
-      <group ref={beam} position={[0, 0.52, -0.12]}>
-        <mesh position-y={0.45} material={R.beamM} renderOrder={3}>
-          <cylinderGeometry args={[0.26, 0.34, 0.9, 32, 1, true]} />
-        </mesh>
-      </group>
-      <mesh position={[0, 0.7, -0.08]} material={R.haloM} renderOrder={3}>
-        <planeGeometry args={[1.0, 1.0]} />
-      </mesh>
-      {BOOK_LETTERS.map((_, i) => (
-        <mesh
-          key={i}
-          ref={(m) => {
-            letters.current[i] = m
-          }}
-          geometry={R.letterG[i]}
-          material={R.letterM}
-          visible={false}
-          renderOrder={5}
-        />
-      ))}
-      {/* cahier et crayon */}
-      <group position={[-0.25, 0, 0.27]} rotation-y={0.35}>
-        <RBox size={[0.22, 0.012, 0.29]} r={0.004} seg={2} position-y={0.006} material={R.nbCover} />
-        <mesh position={[0, 0.0122, -0.02]} rotation-x={-Math.PI / 2} material={R.nbLabel}>
-          <planeGeometry args={[0.13, 0.065]} />
-        </mesh>
-        <group position={[0.02, 0.025, 0.07]} rotation-y={0.75}>
+        {/* rebord de la cale et crayon posé dessus */}
+        <RBox size={[0.9, 0.035, 0.018]} r={0.006} seg={2} position={[0, 0.012, 0.325]} material={R.wood} />
+        <group position={[0.24, 0.0085, 0.305]}>
           <mesh rotation-z={Math.PI / 2} material={R.pencil}>
             <cylinderGeometry args={[0.0085, 0.0085, 0.22, 6]} />
           </mesh>
@@ -4744,7 +4746,64 @@ function Book({ clock, accent }) {
             <cylinderGeometry args={[0.0085, 0.0085, 0.014, 12]} />
           </mesh>
         </group>
+        <group ref={book}>
+          {/* moitié gauche */}
+          <RBox size={[0.44, 0.006, 0.585]} r={0.002} seg={1} position={[-0.22, 0.003, 0]} material={R.cloth} />
+          <mesh geometry={R.blockL} material={R.edgeM} position-y={0.006} />
+          <mesh geometry={R.topL} material={R.pageLM} position-y={0.006} />
+          {/* moitié droite : pivote sur le dos pour fermer le livre */}
+          <group ref={right} position={[0, BOOK_PIV, 0]}>
+            <group position-y={-BOOK_PIV}>
+              <RBox size={[0.44, 0.006, 0.585]} r={0.002} seg={1} position={[0.22, 0.003, 0]} material={R.cloth} />
+              <mesh position={[0.22, -0.0006, 0]} rotation-x={Math.PI / 2} material={R.coverM}>
+                <planeGeometry args={[0.43, 0.575]} />
+              </mesh>
+              <mesh geometry={R.blockR} material={R.edgeM} position-y={0.006} />
+              <mesh geometry={R.topR} material={R.pageRM} position-y={0.006} />
+            </group>
+          </group>
+          {/* dos toilé : sous le pli quand le livre est ouvert, sur la tranche quand il est fermé */}
+          <group ref={spine} position={[0, BOOK_PIV, 0]}>
+            <mesh rotation-x={Math.PI / 2} material={R.cloth}>
+              <cylinderGeometry args={[BOOK_PIV, BOOK_PIV, 0.585, 16, 1, true, -Math.PI / 2 + 0.25, Math.PI - 0.5]} />
+            </mesh>
+          </group>
+          {R.flipG.map((g, k) => (
+            <group
+              key={k}
+              ref={(m) => {
+                flips.current[k] = m
+              }}
+              position={[0, BOOK_HP + 0.012, 0]}
+              visible={false}
+            >
+              <mesh geometry={g} material={R.flipM} />
+              <mesh geometry={g} material={R.flipBM} />
+            </group>
+          ))}
+        </group>
       </group>
+      {/* lumière qui monte du livre */}
+      <group ref={beam} position={[0, 0.52, -0.14]}>
+        <mesh position-y={0.42} material={R.beamM} renderOrder={3}>
+          <cylinderGeometry args={[0.4, 0.28, 0.84, 32, 1, true]} />
+        </mesh>
+      </group>
+      <mesh position={[0, 0.78, -0.2]} material={R.haloM} renderOrder={3}>
+        <planeGeometry args={[1.0, 1.0]} />
+      </mesh>
+      {BOOK_LETTERS.map((_, i) => (
+        <mesh
+          key={i}
+          ref={(m) => {
+            letters.current[i] = m
+          }}
+          geometry={R.letterG[i]}
+          material={R.letterM}
+          visible={false}
+          renderOrder={5}
+        />
+      ))}
       <primitive object={R.woodIM} />
       <primitive object={R.metalIM} />
       <primitive object={R.figIM} />
@@ -4753,11 +4812,642 @@ function Book({ clock, accent }) {
 }
 /** Matrice d'une pièce de pupitre : ensemble k à l'angle th (autour du livre), pièce P = [x, y, z, sx, sy, sz]. */
 function deskMatrix(th, sc, P) {
-  const r = 0.68
+  const r = 0.62
   _q.setFromAxisAngle(_up, th)
   _v.set(P[0] * sc, P[1] * sc, P[2] * sc).applyQuaternion(_q)
-  _p.set(Math.sin(th) * r + _v.x, _v.y, -0.12 + Math.cos(th) * r + _v.z)
+  _p.set(Math.sin(th) * r + _v.x, _v.y, -0.15 + Math.cos(th) * r + _v.z)
   _m.compose(_p, _q, _s.set(P[3] * sc, P[4] * sc, P[5] * sc))
+}
+
+// ═══════════════════════════════ 14. AGORA · assemblées citoyennes mondiales (2036, fiction) ═══════════════════════════════
+
+const AG_Z = -0.02 // centre de l'hémicycle
+const AG_SX = 1.25 // hémicycle elliptique : plus large que profond
+const AG_SPAN = 3.9 // gradins sur ~223°, ouverts vers le visiteur
+const AG_A0 = -Math.PI / 2 + (TAU - AG_SPAN) / 2
+const AG_TIERS = [
+  [0.3, 0.37, 0.07],
+  [0.37, 0.44, 0.105],
+  [0.44, 0.51, 0.14],
+  [0.51, 0.58, 0.175],
+]
+const AG_GY = 0.43 // centre du globe
+const AG_GR = 0.16
+const AG_VOTES = [
+  ['Pour', 74, '#5ef08f'],
+  ['Contre', 18, '#ffb547'],
+  ['Abstention', 8, '#a8b3bd'],
+]
+// continents esquissés par des ellipses [longitude, latitude, rayon en longitude, rayon en latitude] (degrés)
+const AG_LAND = [
+  [-100, 47, 30, 18], [-150, 63, 12, 6], [-88, 15, 9, 7], [-42, 72, 13, 8], [-60, -10, 17, 20], [-68, -38, 7, 14],
+  [15, 51, 22, 10], [18, 63, 9, 6], [15, 18, 30, 15], [24, -10, 16, 22], [44, 8, 7, 6], [46, 24, 10, 9],
+  [90, 52, 52, 16], [105, 28, 20, 12], [78, 20, 9, 11], [115, -2, 14, 5], [134, -25, 17, 11],
+]
+const AG_PAWN_COLS = ['#8d7b6a', '#5f6f7a', '#a0856b', '#6b7a5c', '#7a5c6b', '#b0a89a', '#4f5a68', '#9a6b52', '#c2b8a3', '#3f4a5a']
+const AG_OFF = new THREE.Color('#1c2127')
+const AG_LIT = new THREE.Color('#9fdcff')
+const AG_GREY = new THREE.Color('#8592a3')
+const AG_HOLO = new THREE.Color(HOLO)
+const AG_VC = AG_VOTES.map((v) => new THREE.Color(v[2]))
+
+/** Point de l'hémicycle (rayon r, angle a, hauteur y). */
+function agAt(r, a, y, out) {
+  return out.set(AG_SX * r * Math.cos(a), y, AG_Z - r * Math.sin(a))
+}
+/** Gradin : secteur d'anneau extrudé vers le haut, de y = 0 à h. */
+function sectorGeo(r0, r1, h, a0, span) {
+  const s = new THREE.Shape()
+  s.absarc(0, 0, r1, a0, a0 + span, false)
+  s.absarc(0, 0, r0, a0 + span, a0, true)
+  s.closePath()
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 32 })
+  g.rotateX(-Math.PI / 2)
+  return g
+}
+function isLand(lon, lat) {
+  for (const [cx, cy, rx, ry] of AG_LAND) {
+    let dl = lon - cx
+    if (dl > 180) dl -= 360
+    if (dl < -180) dl += 360
+    if ((dl / rx) ** 2 + ((lat - cy) / ry) ** 2 < 1) return true
+  }
+  return false
+}
+function drawAgoraVote(ctx, W, H, s) {
+  holoBase(ctx, W, H, 'Assemblée citoyenne mondiale', 'Proposition 12')
+  T(ctx, 'Eau potable pour tous', 36, 120, 54, '#ffffff', 700)
+  const P = s.beat === 2 ? clamp((s.bt - 0.8) / 3) : s.beat > 2 ? 1 : 0
+  const e = easeOut(P)
+  AG_VOTES.forEach(([lab, pct, col], i) => {
+    const y = 200 + i * 78
+    T(ctx, lab, 36, y, 34, '#d8f6ff', 600)
+    RR(ctx, 300, y - 18, 560, 36, 18, 'rgba(150,220,255,0.12)', 'rgba(150,220,255,0.5)', 2)
+    const w = 560 * (pct / 100) * e
+    if (w > 2) RR(ctx, 300, y - 18, Math.max(36, w), 36, 18, col)
+    T(ctx, `${Math.round(pct * e)}${NB}%`, W - 40, y, 36, col, 700, 'right')
+  })
+  T(ctx, `${fmt(1000 * P)} votes · 1${NB}000 citoyens tirés au sort`, 36, H - 40, 28, '#9fdcff', 600)
+}
+
+function Agora({ clock, accent }) {
+  const vote = useScreen(1024, 476, drawAgoraVote)
+  const R = useRes(() => {
+    // gradins et sol
+    const tiers = AG_TIERS.map(([r0, r1, h]) => sectorGeo(r0, r1, h, AG_A0, AG_SPAN))
+    const tierG = mergeGeometries(tiers)
+    tiers.forEach((g) => g.dispose())
+    tierG.scale(AG_SX, 1, 1)
+    tierG.translate(0, 0, AG_Z)
+    const floorG = new THREE.CylinderGeometry(0.585, 0.6, 0.03, 72)
+    floorG.scale(AG_SX, 1, 1)
+    floorG.translate(0, 0.015, AG_Z)
+    const inlayG = new THREE.RingGeometry(0.215, 0.225, 72)
+    inlayG.rotateX(-Math.PI / 2)
+    inlayG.scale(AG_SX, 1, 1)
+    inlayG.translate(0, 0.0305, AG_Z)
+    // places : citoyens, pupitres, voyants
+    const seats = []
+    AG_TIERS.forEach(([r0, r1, h]) => {
+      const rm = (r0 + r1) / 2
+      const n = Math.round((AG_SPAN * rm * 1.12) / 0.058)
+      for (let j = 0; j < n; j++) seats.push({ a: AG_A0 + (AG_SPAN * (j + 0.5)) / n, rm, h })
+    })
+    const N = seats.length
+    const r = rng(36)
+    const perm = (n) => {
+      const o = Array.from({ length: n }, (_, i) => i)
+      for (let i = n - 1; i > 0; i--) {
+        const k = Math.floor(r() * (i + 1))
+        const t = o[i]
+        o[i] = o[k]
+        o[k] = t
+      }
+      return o
+    }
+    const popRank = perm(N)
+    const voteRank = perm(N)
+    const classRank = perm(N)
+    const pawnAt = new Float32Array(N)
+    const voteAt = new Float32Array(N)
+    const seatAt = new Float32Array(N)
+    const vClass = new Uint8Array(N)
+    for (let j = 0; j < N; j++) {
+      pawnAt[j] = 0.3 + (popRank[j] / N) * 2.6
+      voteAt[j] = 0.8 + (voteRank[j] / N) * 3
+      const q = classRank[j] / N
+      vClass[j] = q < 0.74 ? 0 : q < 0.92 ? 1 : 2
+    }
+    const pawnG = lowPawnGeo(0.05, 7)
+    const pawnM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 })
+    const pawnIM = hideInstances(new THREE.InstancedMesh(pawnG, pawnM, N))
+    const boxG = new THREE.BoxGeometry(1, 1, 1)
+    const consoleM = mat.plastic('#2a2e35', 0.5)
+    const ledM = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })
+    const consoleIM = new THREE.InstancedMesh(boxG, consoleM, N)
+    const ledIM = new THREE.InstancedMesh(boxG, ledM, N)
+    seats.forEach((sd, j) => {
+      _q.setFromAxisAngle(_up, Math.atan2(Math.cos(sd.a), -AG_SX * Math.sin(sd.a)))
+      agAt(sd.rm - 0.022, sd.a, sd.h + 0.009, _p)
+      consoleIM.setMatrixAt(j, _m.compose(_p, _q, _s.set(0.034, 0.018, 0.012)))
+      agAt(sd.rm - 0.022, sd.a, sd.h + 0.0195, _p)
+      ledIM.setMatrixAt(j, _m.compose(_p, _q, _s.set(0.026, 0.003, 0.008)))
+      ledIM.setColorAt(j, AG_OFF)
+      pawnIM.setColorAt(j, _c.set(AG_PAWN_COLS[Math.floor(r() * AG_PAWN_COLS.length)]))
+    })
+    ledIM.instanceColor.setUsage(THREE.DynamicDrawUsage)
+    // liaisons globe → places (une comète par groupe de six places)
+    const G = new THREE.Vector3(0, AG_GY, AG_Z)
+    const curves = []
+    for (let j = 3; j < N; j += 6) {
+      const sd = seats[j]
+      const end = agAt(sd.rm - 0.022, sd.a, sd.h + 0.024, new THREE.Vector3())
+      const dir = end.clone().sub(G)
+      dir.y += 0.25
+      dir.normalize()
+      const start = G.clone().addScaledVector(dir, AG_GR * 1.02)
+      const mid = start.clone().add(end).multiplyScalar(0.5)
+      mid.y += 0.3
+      curves.push(new THREE.QuadraticBezierCurve3(start, mid, end))
+    }
+    const hubRank = perm(curves.length)
+    const launch = new Float32Array(curves.length)
+    for (let k = 0; k < curves.length; k++) launch[k] = 3.3 + hubRank[k] * 0.13
+    for (let j = 0; j < N; j++) seatAt[j] = launch[Math.min(curves.length - 1, Math.floor(j / 6))] + 0.9 + (j % 6) * 0.06
+    const net = tubeBundle(curves, 20, 0.0022, 4)
+    // globe holographique en points
+    const land = []
+    const NP = 1500
+    for (let i = 0; i < NP; i++) {
+      const y = 1 - (2 * (i + 0.5)) / NP
+      const rr = Math.sqrt(1 - y * y)
+      const ph = i * 2.399963
+      const x = Math.cos(ph) * rr
+      const z = Math.sin(ph) * rr
+      if (isLand((Math.atan2(x, z) * 180) / Math.PI, (Math.asin(y) * 180) / Math.PI)) land.push(x * AG_GR, y * AG_GR, z * AG_GR)
+    }
+    const landG = new THREE.BufferGeometry()
+    landG.setAttribute('position', new THREE.Float32BufferAttribute(land, 3))
+    const grid = []
+    const GS = 48
+    const gr = AG_GR * 1.004
+    for (const latD of [-60, -30, 0, 30, 60]) {
+      const la = (latD * Math.PI) / 180
+      const y = Math.sin(la) * gr
+      const rr = Math.cos(la) * gr
+      for (let k = 0; k < GS; k++) {
+        const a0 = (k / GS) * TAU
+        const a1 = ((k + 1) / GS) * TAU
+        grid.push(Math.cos(a0) * rr, y, Math.sin(a0) * rr, Math.cos(a1) * rr, y, Math.sin(a1) * rr)
+      }
+    }
+    for (let m = 0; m < 6; m++) {
+      const lo = (m / 6) * Math.PI
+      for (let k = 0; k < GS; k++) {
+        const b0 = (k / GS) * TAU
+        const b1 = ((k + 1) / GS) * TAU
+        grid.push(Math.cos(b0) * Math.cos(lo) * gr, Math.sin(b0) * gr, Math.cos(b0) * Math.sin(lo) * gr)
+        grid.push(Math.cos(b1) * Math.cos(lo) * gr, Math.sin(b1) * gr, Math.cos(b1) * Math.sin(lo) * gr)
+      }
+    }
+    const gridG = new THREE.BufferGeometry()
+    gridG.setAttribute('position', new THREE.Float32BufferAttribute(grid, 3))
+    const glow = glowTex(64, 0.35)
+    const cone = fadeTex(false)
+    const pedG = new THREE.LatheGeometry(
+      [[0, 0.03], [0.1, 0.03], [0.1, 0.045], [0.06, 0.055], [0.036, 0.07], [0.03, 0.18], [0.05, 0.193], [0.062, 0.205], [0, 0.205]].map(([x, y]) => new THREE.Vector2(x, y)),
+      32,
+    )
+    return {
+      seats,
+      N,
+      pawnAt,
+      voteAt,
+      seatAt,
+      vClass,
+      launch,
+      tierG,
+      floorG,
+      inlayG,
+      pawnG,
+      pawnM,
+      pawnIM,
+      boxG,
+      consoleM,
+      ledM,
+      consoleIM,
+      ledIM,
+      net,
+      netG: net.geometry,
+      netM: bundleMat(),
+      landG,
+      gridG,
+      glow,
+      cone,
+      pedG,
+      shellG: new THREE.SphereGeometry(AG_GR * 0.985, 32, 16),
+      landM: new THREE.PointsMaterial({ size: 0.017, map: glow, color: HOLO, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      gridM: new THREE.LineBasicMaterial({ color: HOLO, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      shellM: new THREE.MeshBasicMaterial({ color: HOLO, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      coneM: beamMat(cone, HOLO),
+      emitM: mat.glow(HOLO, 1.5),
+      stone: new THREE.MeshStandardMaterial({ color: '#d7d1c5', roughness: 0.75 }),
+      floorM: new THREE.MeshStandardMaterial({ color: '#8e8a82', roughness: 0.6 }),
+      brass: mat.metal('#b8975a', 0.35),
+      steel: mat.metal('#9aa1aa', 0.3),
+      medG: pawnGeo(0.065, 12),
+      medM: new THREE.MeshStandardMaterial({ color: '#c9b79c', roughness: 0.65 }),
+      lectern: new THREE.MeshStandardMaterial({ map: woodTex('#8a5f3a', '#4e321b', 128, 128, 9), roughness: 0.6 }),
+      medRing: haloMat(glow, accent || HOLO, 0),
+      panelM: new THREE.MeshBasicMaterial({ map: vote.tex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    }
+  })
+  const spin = useRef()
+  const panel = useRef()
+  const st = useMemo(() => ({}), [])
+  const s = useMemo(() => ({ globe: 0.75, net: 1, panel: 0, med: 0, pawn: new Float32Array(R.N), led: new Float32Array(R.N), vote: new Float32Array(R.N) }), [R])
+  useFrame((state, dt) => {
+    const c = clock
+    const time = state.clock.elapsedTime
+    dt = Math.min(dt, 0.1)
+    const idle = !c.active
+    const b = c.beat
+    const t2 = tb(c, 2)
+    // globe : terne au temps 0 (décisions lointaines), il s'illumine au déclic
+    if (spin.current) spin.current.rotation.y += dt * 0.22
+    const gl = idle ? 0.75 : b === 0 ? 0.25 : b === 1 ? lerp(0.25, 1, smooth(c.bt, 0.4, 3)) : 1
+    s.globe = damp(s.globe, gl, 2.5, dt)
+    R.landM.color.copy(AG_GREY).lerp(AG_HOLO, s.globe).multiplyScalar(0.35 + 0.65 * s.globe)
+    R.gridM.opacity = 0.08 + 0.16 * s.globe
+    R.shellM.opacity = 0.02 + 0.05 * s.globe
+    R.emitM.emissiveIntensity = 0.5 + 1.5 * s.globe
+    R.coneM.opacity = 0.2 * s.globe
+    // liaisons : comètes du globe vers chaque groupe de places, puis lueur continue
+    s.net = damp(s.net, c.active && b === 0 ? 0 : 1, 3, dt)
+    const B = R.net
+    const col = B.color
+    const tA = b === 1 ? c.bt : 1e3
+    for (let i = 0; i < col.count; i++) {
+      const a = B.arc[i]
+      const u = B.u[i]
+      let v
+      if (idle || b === 0) v = 0.06 + 0.04 * Math.sin(time * 1.3 + a * 2.1 - u * 6)
+      else {
+        const head = (tA - R.launch[a]) / 0.9
+        v = head >= 0 && u <= head ? Math.exp(-(head - u) * 7) : 0
+        v = Math.max(v, 0.13 * smooth(head, 1, 1.6) * (0.85 + 0.15 * Math.sin(time * 2 + a)))
+      }
+      v *= s.net
+      col.setXYZ(i, AG_HOLO.r * v, AG_HOLO.g * v, AG_HOLO.b * v)
+    }
+    col.needsUpdate = true
+    // citoyens tirés au sort, voyants des pupitres, votes
+    const pulse3 = c.active && b === 3
+    for (let j = 0; j < R.N; j++) {
+      const sd = R.seats[j]
+      const pt = idle ? 1 : b === 0 ? 0 : b === 1 ? clamp((c.bt - R.pawnAt[j]) / 0.35) : 1
+      s.pawn[j] = approach(s.pawn[j], pt, 3, 5, dt)
+      const sc = Math.max(0.0001, easeOutBack(s.pawn[j]))
+      agAt(sd.rm + 0.012, sd.a, sd.h, _p)
+      R.pawnIM.setMatrixAt(j, _m.compose(_p, _q.identity(), _s.set(sc, sc, sc)))
+      const lt = idle ? 0.3 + 0.45 * pulse(time + j * 0.37, 3.1) : b === 0 ? 0 : b === 1 ? smooth(c.bt, R.seatAt[j], R.seatAt[j] + 0.3) : 1
+      s.led[j] = approach(s.led[j], lt, 3, 4, dt)
+      const vt = t2 < 0 ? 0 : smooth(t2, R.voteAt[j], R.voteAt[j] + 0.25)
+      s.vote[j] = approach(s.vote[j], vt, 4, 3, dt)
+      _c.copy(AG_OFF).lerp(AG_LIT, s.led[j]).lerp(AG_VC[R.vClass[j]], s.vote[j])
+      if (pulse3) _c.multiplyScalar(0.85 + 0.15 * Math.sin(time * 1.6 + j * 0.9))
+      R.ledIM.setColorAt(j, _c)
+    }
+    R.pawnIM.instanceMatrix.needsUpdate = true
+    R.ledIM.instanceColor.needsUpdate = true
+    // panneau de vote (temps 2 et 3)
+    s.panel = damp(s.panel, t2 >= 0 ? 1 : 0, 4, dt)
+    R.panelM.opacity = s.panel
+    if (panel.current) {
+      panel.current.visible = s.panel > 0.01
+      panel.current.position.y = 0.93 - (1 - s.panel) * 0.05 + Math.sin(time * 0.9) * 0.006
+      if (panel.current.visible) runScreen(vote, st, c, time)
+    }
+    // médiatrice : cercle de lumière au temps 3
+    s.med = damp(s.med, c.active && b === 3 ? 1 : idle ? 0.25 : 0, 3, dt)
+    R.medRing.opacity = s.med * (0.7 + 0.3 * pulse(time, 2.2))
+  })
+  return (
+    <group>
+      <mesh geometry={R.floorG} material={R.floorM} />
+      <mesh geometry={R.tierG} material={R.stone} />
+      <mesh geometry={R.inlayG} material={R.brass} />
+      <primitive object={R.consoleIM} />
+      <primitive object={R.ledIM} />
+      <primitive object={R.pawnIM} />
+      {/* projecteur et globe holographique */}
+      <mesh geometry={R.pedG} material={R.steel} position-z={AG_Z} />
+      <mesh position={[0, 0.2055, AG_Z]} rotation-x={-Math.PI / 2} material={R.emitM}>
+        <ringGeometry args={[0.025, 0.052, 32]} />
+      </mesh>
+      <mesh position={[0, 0.27, AG_Z]} material={R.coneM} renderOrder={3}>
+        <cylinderGeometry args={[0.13, 0.045, 0.13, 32, 1, true]} />
+      </mesh>
+      <group position={[0, AG_GY, AG_Z]} rotation-z={0.35}>
+        <group ref={spin}>
+          <points geometry={R.landG} material={R.landM} renderOrder={4} />
+          <lineSegments geometry={R.gridG} material={R.gridM} renderOrder={4} />
+          <mesh geometry={R.shellG} material={R.shellM} renderOrder={3} />
+        </group>
+      </group>
+      <mesh geometry={R.netG} material={R.netM} renderOrder={4} />
+      {/* médiatrice au pupitre */}
+      <group position={[0.2, 0.03, AG_Z + 0.17]}>
+        <mesh geometry={R.medG} material={R.medM} />
+        <RBox size={[0.045, 0.05, 0.026]} r={0.004} seg={2} position={[-0.03, 0.025, -0.035]} rotation-y={0.6} material={R.lectern} />
+        <mesh position-y={0.002} rotation-x={-Math.PI / 2} material={R.medRing} renderOrder={3}>
+          <planeGeometry args={[0.12, 0.12]} />
+        </mesh>
+      </group>
+      <mesh ref={panel} position={[0, 0.93, AG_Z - 0.12]} material={R.panelM} visible={false} renderOrder={6}>
+        <planeGeometry args={[0.86, 0.4]} />
+      </mesh>
+    </group>
+  )
+}
+
+// ═══════════════════════════════ 15. COUPOLE · la Rotonde de l'Aube (2046, fiction) ═══════════════════════════════
+
+const DM_TOP = 0.09 // dessus du soubassement
+const DM_CR = 0.44 // rayon de la colonnade
+const DM_COLS = 16
+const DM_DY = 0.566 // naissance de la coupole
+const DM_DR = 0.4
+const DM_OC = 0.22 // demi-ouverture de l'oculus (rad)
+const DM_PEOPLE = 36
+const DM_NIGHT = new THREE.Color('#1d3157')
+const DM_DAWN = new THREE.Color('#ff8a3d')
+const DM_DAY = new THREE.Color('#ffd9a8')
+const DM_COOL = new THREE.Color('#2c4a78')
+const DM_WARM = new THREE.Color('#ffc98a')
+const DM_SUN0 = new THREE.Color('#ff8f45')
+const DM_SUN1 = new THREE.Color('#ffe9c0')
+/** Hauteur du sol au rayon r (trois marches de 3 cm). */
+const dmStepY = (r) => 0.03 * (smooth(r, 0.605, 0.595) + smooth(r, 0.555, 0.545) + smooth(r, 0.505, 0.495))
+
+function Dome({ clock, accent }) {
+  const R = useRes(() => {
+    const stone = new THREE.MeshStandardMaterial({ color: '#ddd6c9', roughness: 0.7 })
+    const colG = new THREE.LatheGeometry(
+      [[0.001, 0], [0.03, 0], [0.03, 0.01], [0.024, 0.014], [0.021, 0.02], [0.02, 0.05], [0.0185, 0.2], [0.017, 0.33], [0.021, 0.336], [0.027, 0.346], [0.03, 0.35], [0.03, 0.36], [0.001, 0.36]].map(
+        ([x, y]) => new THREE.Vector2(x, y),
+      ),
+      14,
+    )
+    const colIM = new THREE.InstancedMesh(colG, stone, DM_COLS)
+    for (let k = 0; k < DM_COLS; k++) {
+      const phi = Math.PI / 2 + ((k + 0.5) / DM_COLS) * TAU
+      colIM.setMatrixAt(k, _m.makeTranslation(DM_CR * Math.cos(phi), DM_TOP, DM_CR * Math.sin(phi)))
+    }
+    // nervures et anneaux de la coupole
+    const frame = []
+    const Rr = DM_DR + 0.003
+    for (let k = 0; k < 16; k++) {
+      const phi = (k / 16) * TAU
+      const pts = []
+      for (let i = 0; i <= 10; i++) {
+        const th = DM_OC + ((Math.PI / 2 - DM_OC) * i) / 10
+        pts.push(new THREE.Vector3(Rr * Math.sin(th) * Math.cos(phi), DM_DY + Rr * Math.cos(th), Rr * Math.sin(th) * Math.sin(phi)))
+      }
+      frame.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0045, 5, false))
+    }
+    for (const [th, tr] of [[DM_OC, 0.009], [0.62, 0.004], [1.02, 0.004], [1.36, 0.004]]) {
+      const t = new THREE.TorusGeometry(Rr * Math.sin(th), tr, 6, 96)
+      t.rotateX(Math.PI / 2)
+      t.translate(0, DM_DY + Rr * Math.cos(th), 0)
+      frame.push(t)
+    }
+    const frameG = mergeGeometries(frame)
+    frame.forEach((g) => g.dispose())
+    // ciel : étoiles (deux jeux qui scintillent en décalé) et lueur d'horizon
+    const r = rng(46)
+    const stars = [[], []]
+    while (stars[0].length + stars[1].length < 270) {
+      const x = (r() - 0.5) * 1.7
+      const y = 0.25 + r() * 1.25
+      if (Math.abs(x) < 0.52 && y < 1.14) continue
+      stars[r() < 0.5 ? 0 : 1].push(x, y, -0.62 + r() * 0.16)
+    }
+    const starG = stars.map((p) => {
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+      return g
+    })
+    const band = canvasTex(256, 128, (g, w, h) => {
+      const gv = g.createLinearGradient(0, h, 0, 0)
+      gv.addColorStop(0, 'rgba(255,255,255,1)')
+      gv.addColorStop(0.35, 'rgba(255,255,255,0.45)')
+      gv.addColorStop(1, 'rgba(255,255,255,0)')
+      g.fillStyle = gv
+      g.fillRect(0, 0, w, h)
+      g.globalCompositeOperation = 'destination-in'
+      const gh = g.createLinearGradient(0, 0, w, 0)
+      gh.addColorStop(0, 'rgba(0,0,0,0)')
+      gh.addColorStop(0.3, 'rgba(0,0,0,1)')
+      gh.addColorStop(0.7, 'rgba(0,0,0,1)')
+      gh.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = gh
+      g.fillRect(0, 0, w, h)
+    })
+    const glow = glowTex()
+    const shaft = fadeTex(true)
+    // visiteurs qui montent les marches à l'aube (temps 2)
+    const peopleG = lowPawnGeo(0.055, 7)
+    const peopleM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 })
+    const peopleIM = hideInstances(new THREE.InstancedMesh(peopleG, peopleM, DM_PEOPLE))
+    const people = []
+    for (let i = 0; i < DM_PEOPLE; i++) {
+      const phi = ((i + r() * 0.6) / DM_PEOPLE) * TAU
+      const rt = [0.525, 0.575, 0.645][i % 3] + (r() - 0.5) * 0.01
+      people.push({ phi, rt, r0: rt + 0.16 + r() * 0.04, phi0: phi + (r() - 0.5) * 0.3, delay: 0.2 + r() * 3.2, dur: 1.4 + r() * 0.5, ph: r() * 6 })
+      peopleIM.setColorAt(i, _c.set(AG_PAWN_COLS[Math.floor(r() * AG_PAWN_COLS.length)]))
+    }
+    const glass = mat.glass('#dcecf5', 0.22)
+    glass.side = THREE.DoubleSide
+    glass.emissive.set('#ffcf99')
+    const drumGlass = mat.glass('#d4e6f0', 0.16)
+    drumGlass.side = THREE.DoubleSide
+    return {
+      stone,
+      colG,
+      colIM,
+      frameG,
+      starG,
+      band,
+      glow,
+      shaft,
+      peopleG,
+      peopleM,
+      peopleIM,
+      people,
+      glass,
+      drumGlass,
+      stepsG: latheSharp([[0, 0], [0.6, 0], [0.6, 0.03], [0.55, 0.03], [0.55, 0.06], [0.5, 0.06], [0.5, DM_TOP], [0, DM_TOP]], 96),
+      entabG: latheSharp([[0.33, 0.45], [0.47, 0.45], [0.47, 0.475], [0.485, 0.482], [0.485, 0.5], [0.33, 0.5], [0.33, 0.45]], 96),
+      atticG: latheSharp([[0.38, 0.5], [0.425, 0.5], [0.425, 0.552], [0.437, 0.558], [0.437, DM_DY + 0.004], [0.38, DM_DY + 0.004], [0.38, 0.5]], 96),
+      domeG: new THREE.SphereGeometry(DM_DR, 64, 18, 0, TAU, DM_OC, Math.PI / 2 - DM_OC),
+      innerG: new THREE.SphereGeometry(DM_DR - 0.012, 48, 14, 0, TAU, DM_OC, Math.PI / 2 - DM_OC),
+      bronze: mat.metal('#a88652', 0.35),
+      plinthM: new THREE.MeshStandardMaterial({ color: '#c9c1b2', roughness: 0.6 }),
+      orbM: mat.glow('#ffd9a0', 1.6),
+      lanternM: mat.glow('#ffd9a0', 0.4),
+      sunM: mat.glow('#ffb46a', 0),
+      sunHalo: haloMat(glow, '#ffb46a', 0),
+      orbHalo: haloMat(glow, '#ffc98a', 0.5),
+      poolM: haloMat(glow, '#ffd6a0', 0),
+      innerM: new THREE.MeshBasicMaterial({ color: '#ffc98a', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide, toneMapped: false }),
+      beamM: beamMat(shaft, '#ffe2b0'),
+      bandM: new THREE.MeshBasicMaterial({ map: band, color: '#ffd9a8', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      starA: new THREE.PointsMaterial({ size: 0.02, map: glow, color: '#e4ecff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      starB: new THREE.PointsMaterial({ size: 0.014, map: glow, color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      archG: pawnGeo(0.06, 12),
+      archM: new THREE.MeshStandardMaterial({ color: '#b9a688', roughness: 0.6 }),
+      archRing: haloMat(glow, accent || '#ffd59a', 0),
+    }
+  })
+  const sun = useRef()
+  const arch = useRef()
+  const s = useMemo(() => ({ D: 1, arch: 0, p: new Float32Array(DM_PEOPLE), g: new Float32Array(DM_PEOPLE) }), [])
+  useFrame((state, dt) => {
+    const c = clock
+    const time = state.clock.elapsedTime
+    dt = Math.min(dt, 0.1)
+    const b = c.beat
+    // nuit au temps 0, l'aube se lève au déclic ; au repos, lumière douce du matin
+    const Dt = !c.active ? 1 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 0.4, 7.5) : 1
+    s.D = damp(s.D, Dt, 1.8, dt)
+    const D = s.D
+    const vis = smooth(D, 0.02, 0.25)
+    if (sun.current) {
+      sun.current.position.set(lerp(0.66, 0.5, D), lerp(0.08, 1.16, easeOut(D)), -0.56)
+      sun.current.visible = vis > 0.005
+    }
+    _c.copy(DM_SUN0).lerp(DM_SUN1, smooth(D, 0.2, 0.9))
+    R.sunM.emissive.copy(_c)
+    R.sunM.emissiveIntensity = 2.4 * vis
+    R.sunHalo.color.copy(_c)
+    R.sunHalo.opacity = 0.85 * vis
+    R.bandM.color.copy(DM_NIGHT).lerp(DM_DAWN, smooth(D, 0, 0.4)).lerp(DM_DAY, smooth(D, 0.45, 1))
+    const night = 1 - smooth(D, 0, 0.45)
+    R.starA.opacity = night * (0.55 + 0.45 * pulse(time, 2.3))
+    R.starB.opacity = night * (0.55 + 0.45 * pulse(time + 1.1, 3.1))
+    R.innerM.color.copy(DM_COOL).lerp(DM_WARM, D)
+    R.innerM.opacity = lerp(0.1, 0.26, D)
+    R.beamM.opacity = 0.2 * smooth(D, 0.5, 1) * (0.9 + 0.1 * pulse(time, 4))
+    R.poolM.opacity = 0.35 * smooth(D, 0.5, 1)
+    R.lanternM.emissiveIntensity = lerp(0.35, 2.2, smooth(D, 0.3, 0.9))
+    R.orbM.emissiveIntensity = lerp(2, 1.2, D) * (0.95 + 0.05 * pulse(time, 1.8))
+    R.orbHalo.opacity = lerp(0.6, 0.3, D)
+    R.glass.emissiveIntensity = 0.12 * D
+    // visiteurs : montent les marches puis restent (respiration légère)
+    const t2 = tb(c, 2)
+    for (let i = 0; i < DM_PEOPLE; i++) {
+      const P = R.people[i]
+      if (t2 >= 0) {
+        const tp = clamp((t2 - P.delay) / P.dur)
+        s.p[i] = approach(s.p[i], tp, 2.5 / P.dur, 3, dt)
+        s.g[i] = approach(s.g[i], tp > 0 ? 1 : 0, 4, 6, dt)
+      } else {
+        s.g[i] = damp(s.g[i], 0, 5, dt)
+        if (s.g[i] < 0.01) s.p[i] = 0
+      }
+      const e = easeInOut(s.p[i])
+      const rr = lerp(P.r0, P.rt, e)
+      const ph = lerp(P.phi0, P.phi, e)
+      const bob = s.p[i] > 0 && s.p[i] < 1 ? Math.abs(Math.sin(s.p[i] * 18 + P.ph)) * 0.004 : 0
+      const g = Math.max(0.0001, s.g[i])
+      _p.set(rr * Math.cos(ph), dmStepY(rr) + bob, rr * Math.sin(ph))
+      R.peopleIM.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.set(g, g * (1 + 0.012 * Math.sin(time * 1.4 + P.ph)), g)))
+    }
+    R.peopleIM.instanceMatrix.needsUpdate = true
+    // l'archiviste sur le seuil, au temps 3
+    s.arch = damp(s.arch, c.active && b === 3 ? 1 : 0, 3, dt)
+    if (arch.current) {
+      arch.current.visible = s.arch > 0.01
+      arch.current.scale.setScalar(Math.max(0.001, s.arch))
+    }
+    R.archRing.opacity = s.arch * (0.55 + 0.25 * pulse(time, 2.4))
+  })
+  const lanternY = DM_DY + DM_DR * Math.cos(DM_OC)
+  return (
+    <group>
+      {/* ciel */}
+      <mesh position={[0, 0.45, -0.64]} material={R.bandM} renderOrder={1}>
+        <planeGeometry args={[2.4, 1.0]} />
+      </mesh>
+      <points geometry={R.starG[0]} material={R.starA} renderOrder={2} />
+      <points geometry={R.starG[1]} material={R.starB} renderOrder={2} />
+      <group ref={sun}>
+        <mesh material={R.sunM}>
+          <circleGeometry args={[0.055, 40]} />
+        </mesh>
+        <mesh material={R.sunHalo} renderOrder={2}>
+          <planeGeometry args={[0.9, 0.9]} />
+        </mesh>
+      </group>
+      {/* soubassement, colonnade, cella vitrée */}
+      <mesh geometry={R.stepsG} material={R.stone} />
+      <primitive object={R.colIM} />
+      <mesh position-y={DM_TOP + 0.18} material={R.drumGlass} renderOrder={5}>
+        <cylinderGeometry args={[0.345, 0.345, 0.36, 64, 1, true]} />
+      </mesh>
+      <mesh geometry={R.entabG} material={R.stone} />
+      <mesh geometry={R.atticG} material={R.stone} />
+      {/* intérieur : socle et lumière de l'archive, tache de soleil, faisceau de l'oculus */}
+      <mesh position-y={DM_TOP + 0.045} material={R.plinthM}>
+        <cylinderGeometry args={[0.05, 0.06, 0.09, 24]} />
+      </mesh>
+      <mesh position-y={DM_TOP + 0.125} material={R.orbM}>
+        <sphereGeometry args={[0.032, 24, 16]} />
+      </mesh>
+      <mesh position-y={DM_TOP + 0.125} material={R.orbHalo} renderOrder={4}>
+        <planeGeometry args={[0.34, 0.34]} />
+      </mesh>
+      <mesh position-y={DM_TOP + 0.002} rotation-x={-Math.PI / 2} material={R.poolM} renderOrder={3}>
+        <planeGeometry args={[0.6, 0.6]} />
+      </mesh>
+      <mesh position-y={DM_TOP + 0.42} material={R.beamM} renderOrder={4}>
+        <cylinderGeometry args={[0.075, 0.22, 0.84, 32, 1, true]} />
+      </mesh>
+      {/* coupole de verre et sa lanterne */}
+      <mesh geometry={R.innerG} position-y={DM_DY} material={R.innerM} renderOrder={4} />
+      <mesh geometry={R.domeG} position-y={DM_DY} material={R.glass} renderOrder={6} />
+      <mesh geometry={R.frameG} material={R.bronze} />
+      <group position-y={lanternY}>
+        <mesh rotation-x={-Math.PI / 2} material={R.bronze}>
+          <ringGeometry args={[0.06, 0.096, 48]} />
+        </mesh>
+        <mesh position-y={0.03} material={R.lanternM}>
+          <cylinderGeometry args={[0.05, 0.05, 0.045, 24]} />
+        </mesh>
+        <mesh position-y={0.03} material={R.drumGlass} renderOrder={5}>
+          <cylinderGeometry args={[0.07, 0.07, 0.06, 32, 1, true]} />
+        </mesh>
+        <mesh position-y={0.08} material={R.bronze}>
+          <coneGeometry args={[0.085, 0.04, 32]} />
+        </mesh>
+        <mesh position-y={0.106} material={R.bronze}>
+          <sphereGeometry args={[0.012, 16, 12]} />
+        </mesh>
+        <mesh position-y={0.13} material={R.bronze}>
+          <cylinderGeometry args={[0.0015, 0.003, 0.03, 6]} />
+        </mesh>
+      </group>
+      <primitive object={R.peopleIM} />
+      {/* l'archiviste */}
+      <group ref={arch} position={[0, DM_TOP, 0.475]} visible={false}>
+        <mesh geometry={R.archG} material={R.archM} />
+        <mesh position-y={0.002} rotation-x={-Math.PI / 2} material={R.archRing} renderOrder={3}>
+          <planeGeometry args={[0.11, 0.11]} />
+        </mesh>
+      </group>
+    </group>
+  )
 }
 
 // ═════════════════════════════════════════════ REGISTRE ═════════════════════════════════════════════
@@ -4776,4 +5466,6 @@ export const TECH = {
   controller: Controller,
   coins: Coins,
   book: Book,
+  agora: Agora,
+  dome: Dome,
 }

@@ -268,9 +268,9 @@ function canvasPanel(K, parent, pw, ph, wm, draw, { opacity = 1 } = {}) {
   }
 }
 /** Petit pupitre d'affichage incliné posé à l'avant du socle. */
-function lectern(K, parent, { x = 0, z = 0.5, w = 0.5, pw = 1024, ph = 300, tilt = 0.62, draw }) {
+function lectern(K, parent, { x = 0, y = 0, z = 0.5, w = 0.5, pw = 1024, ph = 300, tilt = 0.62, draw }) {
   const h = (w * ph) / pw
-  const g = K.group(parent, [x, 0, z])
+  const g = K.group(parent, [x, y, z])
   const dark = std('#16191e', 0.4, 0.7)
   K.mesh(new RoundedBoxGeometry(w + 0.05, 0.012, 0.1, 2, 0.004), dark, g, [0, 0.006, -0.012])
   const t = K.group(g, [0, 0.012 + Math.cos(tilt) * (h / 2 + 0.014), 0], [-tilt, 0, 0])
@@ -415,7 +415,7 @@ uniform float uPow;
 varying vec3 vN;
 varying vec3 vV;
 void main() {
-  float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), uPow);
+  float f = pow(max(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0), uPow);
   gl_FragColor = vec4(uColor * f * uI, 1.0);
   #include <colorspace_fragment>
 }`
@@ -442,7 +442,7 @@ varying vec2 vUv;
 varying vec3 vN;
 varying vec3 vV;
 void main() {
-  float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+  float f = max(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0);
   float s1 = sin((vUv.x * uRep + vUv.y * uTwist) * 6.2832 - uTime * 3.2);
   float s2 = sin((vUv.x * uRep * 2.3 - vUv.y * uTwist * 0.7) * 6.2832 + uTime * 1.9);
   float s3 = sin((vUv.x * uRep * 5.1 + vUv.y * 3.0) * 6.2832 - uTime * 5.0);
@@ -2096,11 +2096,9 @@ function buildBarrier() {
     pocket.position.y = WL + hAt(X - 0.318, 0, time)
 
     // navires (tangage / roulis)
-    const ves = [
-      [A, VZ],
-      [B, -VZ],
-    ]
-    for (const [v, z] of ves) {
+    for (let i = 0; i < 2; i++) {
+      const v = i ? B : A
+      const z = i ? -VZ : VZ
       const h = hAt(X + VX, z, time)
       v.g.position.set(VX, WL - 0.012 + h, z)
       v.g.rotation.set(-_w.z * 0.6, 0, _w.x * 0.6)
@@ -2603,6 +2601,7 @@ function buildCoral(o, accent) {
   })
   gauge.mesh.position.set(0.52, y0 + 0.52, TD / 2 + 0.004)
   const panel = lectern(K, K.root, {
+    y: 0.05,
     z: 0.47,
     w: 0.5,
     draw: (g, w, h, row) => {
@@ -2658,12 +2657,13 @@ function buildCoral(o, accent) {
       tent.setMatrixAt(i, _m)
     }
     tent.instanceMatrix.needsUpdate = true
-    fans.forEach((f, i) => {
+    for (let i = 0; i < fans.length; i++) {
+      const f = fans[i]
       _e.set(Math.sin(time * 0.9 + i) * 0.06, f.ry, 0)
       _q.setFromEuler(_e)
       _m.compose(_p.set(f.x, f.y, f.z), _q, _s.setScalar(f.s))
       fanMesh.setMatrixAt(i, _m)
-    })
+    }
     fanMesh.instanceMatrix.needsUpdate = true
     school.update(time, S.gone)
     S.T = 26.8 + 3.7 * S.heat
@@ -2882,20 +2882,22 @@ function buildPrinter(o, accent) {
     }
     fragMesh.instanceMatrix.needsUpdate = true
     plugs.instanceMatrix.needsUpdate = true
-    extra.forEach((e, j) => {
+    for (let j = 0; j < extra.length; j++) {
+      const e = extra[j]
       const g = easeOut(smooth(S.grow, j * 0.08, 0.5 + j * 0.07))
       _e.set(e.rx, e.ry, 0)
       _q.setFromEuler(_e)
       _m.compose(_p.set(e.x, e.y, e.z), _q, _s.setScalar(Math.max(e.s * g, 1e-4)))
       extraMesh.setMatrixAt(j, _m)
-    })
+    }
     extraMesh.instanceMatrix.needsUpdate = true
-    brains.forEach((e, j) => {
+    for (let j = 0; j < brains.length; j++) {
+      const e = brains[j]
       const g = easeOut(smooth(S.grow, 0.2 + j * 0.1, 0.8))
       _q.setFromAxisAngle(_Y, e.ry)
       _m.compose(_p.set(e.x, e.y, e.z), _q, _s.setScalar(Math.max(e.s * g, 1e-4)))
       brainMesh.setMatrixAt(j, _m)
-    })
+    }
     brainMesh.instanceMatrix.needsUpdate = true
     // eau et poissons
     const level = (TH - 0.05) * S.W
@@ -3234,7 +3236,11 @@ function buildWhale(o, accent) {
     ledMat.emissiveIntensity = 0.4 + S.led * 4
     ledGlow.material.opacity = clamp(S.led * 1.4)
     for (let i = 0; i < NP; i++) {
-      const [x, y, z, ph] = plSeed[i]
+      const sd = plSeed[i]
+      const x = sd[0]
+      const y = sd[1]
+      const z = sd[2]
+      const ph = sd[3]
       plk[i * 3] = x + Math.sin(time * 0.1 + ph) * 0.03
       plk[i * 3 + 1] = y + Math.sin(time * 0.15 + ph * 2) * 0.02
       plk[i * 3 + 2] = z + Math.cos(time * 0.12 + ph) * 0.03
@@ -3244,8 +3250,1465 @@ function buildWhale(o, accent) {
   return K
 }
 
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+// Outils communs aux maquettes d'énergie et de ville
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+
+/** Section en D (r, y) d'un plasma de tokamak : grand rayon R0, petit rayon a, élongation kap, triangularité del (boucle fermée). */
+function dPts(R0, a, kap, del, n = 64) {
+  const out = []
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * TAU
+    out.push(new THREE.Vector2(R0 + a * Math.cos(t + del * Math.sin(t)), kap * a * Math.sin(t)))
+  }
+  return out
+}
+function dShape(R0, a, kap, del, hole = 0, n = 64) {
+  const sh = new THREE.Shape(dPts(R0, a, kap, del, n).slice(0, -1))
+  if (hole) sh.holes.push(new THREE.Path(dPts(R0, hole, kap, del, n).slice(0, -1).reverse()))
+  return sh
+}
+/** Tore par révolution (convention LatheGeometry : φ = 0 vers +z), éventuellement ouvert. */
+function torusLathe(R, t, phi0 = 0, len = TAU, seg = 64, ring = 10) {
+  const pts = []
+  for (let i = 0; i <= ring; i++) {
+    const a = (i / ring) * TAU
+    pts.push(new THREE.Vector2(R + t * Math.cos(a), t * Math.sin(a)))
+  }
+  return new THREE.LatheGeometry(pts, seg, phi0, len)
+}
+/** Tube suivant une ligne brisée. */
+function polyTube(pts, radius, seg = 64, radial = 6) {
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), seg, radius, radial, false)
+}
+/** Texture de panneaux boulonnés (paroi de chambre, couverture). */
+function panelTexture(K, base, line, repeat, seed = 1) {
+  const c = makeCanvas(256, 256)
+  const g = c.getContext('2d')
+  const r = rng(seed)
+  g.fillStyle = base
+  g.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++) {
+      g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + r() * 0.07})`
+      g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60)
+    }
+  g.strokeStyle = line
+  g.lineWidth = 3
+  for (let i = 0; i <= 256; i += 64) {
+    g.beginPath()
+    g.moveTo(i, 0)
+    g.lineTo(i, 256)
+    g.moveTo(0, i)
+    g.lineTo(256, i)
+    g.stroke()
+  }
+  g.fillStyle = line
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++) {
+      g.beginPath()
+      g.arc(i * 64 + 32, j * 64 + 32, 3, 0, TAU)
+      g.fill()
+    }
+  return canvasTexture(K, c, { repeat })
+}
+/** Pupitre d'information : rangée [titre, message, détail]. */
+function infoLectern(K, accent, { x = 0, y = 0.05, z = 0.47, w = 0.46 } = {}) {
+  const ac = '#' + new THREE.Color(accent).getHexString()
+  return lectern(K, K.root, {
+    x,
+    y,
+    z,
+    w,
+    draw: (g, W, H, row) => {
+      screenBg(g, W, H)
+      txtFit(g, row[0], 40, 58, W - 80, 34, 'rgba(215,226,238,0.75)', 650)
+      const big = row[1].length < 12
+      txtFit(g, row[1], 40, 152, W - 80, big ? 112 : 70, '#f2f4f6', 750)
+      txtFit(g, row[2], 40, 244, W - 80, 34, ac, 550)
+    },
+  })
+}
+/** Sol dessiné : draw(g, X, Z, s) avec X(x), Z(z) en pixels et s pixels par mètre. */
+function groundTexture(K, W, D, draw) {
+  const cw = 1024
+  const chh = Math.round((cw * D) / W)
+  const c = makeCanvas(cw, chh)
+  const g = c.getContext('2d')
+  const s = cw / W
+  draw(
+    g,
+    (x) => (x + W / 2) * s,
+    (z) => (z + D / 2) * s,
+    s,
+  )
+  return canvasTexture(K, c)
+}
+function groundPlane(K, parent, W, D, draw, y = 0.0505) {
+  const m = K.mesh(new THREE.PlaneGeometry(W, D), std('#ffffff', 0.95, 0, { map: groundTexture(K, W, D, draw) }), parent, [0, y, 0], [-Math.PI / 2, 0, 0])
+  return m
+}
+function speckle(g, w, h, n, cols, r, size = 3) {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = cols[Math.floor(r() * cols.length)]
+    g.fillRect(r() * w, r() * h, 1 + r() * size, 1 + r() * size)
+  }
+}
+let PUFF_CANVAS = null
+function puffCanvas() {
+  if (PUFF_CANVAS) return PUFF_CANVAS
+  const c = makeCanvas(128, 128)
+  const g = c.getContext('2d')
+  const r = rng(91)
+  for (let i = 0; i < 14; i++) {
+    const x = 64 + (r() - 0.5) * 36
+    const y = 64 + (r() - 0.5) * 36
+    const rad = 20 + r() * 24
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad)
+    gr.addColorStop(0, 'rgba(255,255,255,0.34)')
+    gr.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = gr
+    g.fillRect(0, 0, 128, 128)
+  }
+  return (PUFF_CANVAS = c)
+}
+/** Fumées / vapeurs : points doux, taille et opacité propres à chaque particule. */
+function puffs(K, parent, n, { color = '#ffffff', size = 0.05, additive = false } = {}) {
+  const pos = new Float32Array(n * 3)
+  const col = new Float32Array(n * 4)
+  const sz = new Float32Array(n)
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage))
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sz, 1).setUsage(THREE.DynamicDrawUsage))
+  const material = new THREE.PointsMaterial({
+    size,
+    map: canvasTexture(K, puffCanvas()),
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+  })
+  material.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute float aSize;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * aSize;')
+  }
+  material.customProgramCacheKey = () => 'puffs'
+  const pts = new THREE.Points(geo, material)
+  pts.frustumCulled = false
+  parent.add(pts)
+  const c = new THREE.Color(color)
+  return {
+    pts,
+    color: c,
+    set(i, x, y, z, s, a) {
+      pos[i * 3] = x
+      pos[i * 3 + 1] = y
+      pos[i * 3 + 2] = z
+      col[i * 4] = c.r
+      col[i * 4 + 1] = c.g
+      col[i * 4 + 2] = c.b
+      col[i * 4 + 3] = a
+      sz[i] = s
+    },
+    commit() {
+      geo.attributes.position.needsUpdate = true
+      geo.attributes.color.needsUpdate = true
+      geo.attributes.aSize.needsUpdate = true
+    },
+  }
+}
+const WIN_OFF = new THREE.Color('#1c232b')
+const WIN_ON = new THREE.Color('#ffcf86')
+/**
+ * Maisons instanciées (murs + toits à deux pans) et fenêtres dont on règle l'éclairage maison par maison.
+ * list : { x, z, ry, w, d, h, wall, roof } (h = hauteur des murs, faîtage à 1,6 h).
+ */
+function village(K, parent, list) {
+  const V2 = (x, y) => new THREE.Vector2(x, y)
+  const wallGeo = new THREE.ExtrudeGeometry(new THREE.Shape([V2(-0.5, 0), V2(0.5, 0), V2(0.5, 1), V2(0, 1.6), V2(-0.5, 1)]), { depth: 1, bevelEnabled: false })
+  wallGeo.translate(0, 0, -0.5)
+  const ang = Math.atan2(0.6, 0.5)
+  const panel = (side) => {
+    const g = new THREE.BoxGeometry(0.9, 0.05, 1.1)
+    g.rotateZ(-side * ang)
+    g.translate(side * (0.25 + 0.025 * Math.sin(ang)), 1.3 + 0.025 * Math.cos(ang), 0)
+    return g
+  }
+  const pa = panel(1)
+  const pb = panel(-1)
+  const roofGeo = mergeGeometries([pa, pb])
+  pa.dispose()
+  pb.dispose()
+  const walls = K.inst(wallGeo, std('#ffffff', 0.85), list.length, parent)
+  const roofs = K.inst(roofGeo, std('#ffffff', 0.7, 0.15), list.length, parent)
+  const H = new THREE.Matrix4()
+  const wins = []
+  const doors = []
+  list.forEach((hs, i) => {
+    _q.setFromAxisAngle(_Y, hs.ry || 0)
+    H.compose(_p.set(hs.x, hs.y || 0, hs.z), _q, _s.set(hs.w, hs.h, hs.d))
+    walls.setMatrixAt(i, H)
+    walls.setColorAt(i, _c.set(hs.wall))
+    roofs.setMatrixAt(i, H)
+    roofs.setColorAt(i, _c.set(hs.roof))
+    const e = 0.002
+    const add = (arr, lx, ly, lz, rot, sw, sh) => {
+      const p = new THREE.Vector3(lx, ly, lz).applyMatrix4(H)
+      arr.push({ house: i, p, ry: (hs.ry || 0) + rot, sw, sh })
+    }
+    for (const lx of [-0.26, 0.26]) {
+      add(wins, lx, 0.55, 0.5 + e / hs.d, 0, 0.2 * hs.w, 0.3 * hs.h)
+      add(wins, lx, 0.55, -0.5 - e / hs.d, Math.PI, 0.2 * hs.w, 0.3 * hs.h)
+    }
+    add(wins, 0.5 + e / hs.w, 0.55, 0, Math.PI / 2, 0.24 * hs.d, 0.3 * hs.h)
+    add(wins, -0.5 - e / hs.w, 0.55, 0, -Math.PI / 2, 0.24 * hs.d, 0.3 * hs.h)
+    add(doors, 0, 0.32, 0.5 + e / hs.d, 0, 0.16 * hs.w, 0.62 * hs.h)
+  })
+  const quad = new THREE.PlaneGeometry(1, 1)
+  const winMesh = K.inst(quad, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), wins.length, parent)
+  const doorMesh = K.inst(quad, std('#3b2d24', 0.8), doors.length, parent)
+  const place = (mesh, arr) =>
+    arr.forEach((w, j) => {
+      _q.setFromAxisAngle(_Y, w.ry)
+      _m.compose(w.p, _q, _s.set(w.sw, w.sh, 1))
+      mesh.setMatrixAt(j, _m)
+    })
+  place(winMesh, wins)
+  place(doorMesh, doors)
+  const byHouse = list.map(() => [])
+  wins.forEach((w, j) => {
+    byHouse[w.house].push(j)
+    winMesh.setColorAt(j, WIN_OFF)
+  })
+  const lit = list.map(() => -1)
+  let dirty = true
+  return {
+    walls,
+    roofs,
+    winMesh,
+    setLit(i, k) {
+      if (Math.abs(k - lit[i]) < 0.003) return
+      lit[i] = k
+      _c.copy(WIN_OFF).lerp(WIN_ON, k)
+      const js = byHouse[i]
+      for (let j = 0; j < js.length; j++) winMesh.setColorAt(js[j], _c)
+      dirty = true
+    },
+    commit() {
+      if (!dirty) return
+      winMesh.instanceColor.needsUpdate = true
+      dirty = false
+    },
+  }
+}
+/** Petit bosquet statique (arbres instanciés). */
+function grove(K, parent, trees, { amp = 0.01, seed = 3 } = {}) {
+  const f = new Forest(K, parent, { trunk: trunkGeo(seed), bark: std('#4b3b2d', 0.92), leaf: leafClumpGeo(seed + 1), leafMat: leafMaterial(K, amp) })
+  for (const t of trees) f.add({ ...t, color: new THREE.Color(t.color || '#4f6b3a') })
+  f.finish()
+  f.grow(() => 1)
+  return f
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+// 7. Fusion : tokamak ITER, stellarator, réacteur compact
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+
+function buildTokamak(o, accent) {
+  if (o.kind === 'stellarator') return buildStellarator(accent)
+  if (o.kind === 'compact') return buildCompact(accent)
+  return buildIter(accent)
+}
+
+function buildIter(accent) {
+  const K = new Kit()
+  slab(K, K.root, 1.5, 1.12, 0.05, '#25231f')
+  plaque(K, K.root, 'ITER · tokamak en coupe · Cadarache', { z: 0.5605, w: 0.42, h: 0.03 })
+  const YC = 0.6
+  const CUT = Math.PI / 3
+  const OPEN = TAU - 2 * CUT
+  const M = K.group(K.root, [0, 0, -0.1])
+  const steel = std('#aab0b6', 0.42, 0.6, { side: THREE.DoubleSide })
+  const dark = std('#4a5058', 0.5, 0.6, { side: THREE.DoubleSide })
+  // cryostat ouvert sur l'avant
+  const prof = [
+    [0.6, 0.072],
+    [0.6, YC + 0.44],
+    [0.588, YC + 0.48],
+    [0.54, YC + 0.515],
+    [0.42, YC + 0.545],
+    [0.22, YC + 0.565],
+    [0.0, YC + 0.57],
+  ]
+  K.mesh(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 72, CUT, OPEN), steel, M)
+  const floor = new THREE.CircleGeometry(0.6, 48, CUT - Math.PI / 2, OPEN)
+  floor.rotateX(-Math.PI / 2)
+  K.mesh(floor, steel, M, [0, 0.072, 0])
+  for (const s of [1, -1]) {
+    const ph = s * CUT
+    const pts = [[0, 0.072], ...prof].map(([rr, y]) => new THREE.Vector3(rr * Math.sin(ph), y, rr * Math.cos(ph)))
+    K.mesh(polyTube(pts, 0.007, 90, 6), steel, M)
+  }
+  // chambre à vide (couverture en tuiles), coupée
+  const vesselMat = new THREE.MeshStandardMaterial({ map: panelTexture(K, '#8b9197', 'rgba(40,44,50,0.8)', [16, 4], 3), roughness: 0.48, metalness: 0.5, side: THREE.DoubleSide })
+  K.mesh(new THREE.LatheGeometry(dPts(0.3, 0.14, 1.75, 0.35, 48), 72, CUT, OPEN), vesselMat, M, [0, YC, 0])
+  const vcap = new THREE.ShapeGeometry(dShape(0.3, 0.14, 1.75, 0.35, 0.124, 72))
+  for (const s of [1, -1]) K.mesh(vcap, dark, M, [0, YC, 0], [0, s * CUT - Math.PI / 2, 0])
+  // bobines de champ toroïdal en D
+  const tfGeo = new THREE.ExtrudeGeometry(dShape(0.31, 0.215, 1.85, 0.45, 0.16, 72), { depth: 0.036, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: 1 })
+  tfGeo.translate(0, 0, -0.018)
+  const tfA = []
+  for (let k = 0; k < 18; k++) {
+    const a = wrapPi((k * TAU) / 18)
+    if (Math.abs(a) > CUT - 0.01) tfA.push(a)
+  }
+  const tf = K.inst(tfGeo, std('#7f8890', 0.36, 0.75), tfA.length, M)
+  tfA.forEach((a, i) => {
+    _q.setFromAxisAngle(_Y, a - Math.PI / 2)
+    _m.compose(_p.set(0, YC, 0), _q, _s.set(1, 1, 1))
+    tf.setMatrixAt(i, _m)
+  })
+  // bobines poloïdales (anneaux), avec bouchons sur la coupe
+  const pfMat = std('#3d4650', 0.55, 0.3, { side: THREE.DoubleSide })
+  const PF = [
+    [0.27, 0.445, 0.024],
+    [0.27, -0.445, 0.024],
+    [0.5, 0.29, 0.02],
+    [0.5, -0.29, 0.02],
+    [0.565, 0.09, 0.018],
+    [0.565, -0.09, 0.018],
+  ]
+  for (const [R, y, t] of PF) {
+    K.mesh(torusLathe(R, t, CUT, OPEN, 56, 8), pfMat, M, [0, YC + y, 0])
+    for (const s of [1, -1]) K.mesh(new THREE.CircleGeometry(t, 14), pfMat, M, [R * Math.sin(s * CUT), YC + y, R * Math.cos(s * CUT)], [0, s * CUT - Math.PI / 2, 0])
+  }
+  // solénoïde central (6 modules)
+  const cs = std('#9a6c47', 0.4, 0.75)
+  const csGeo = new THREE.CylinderGeometry(0.074, 0.074, 0.112, 40)
+  for (let i = 0; i < 6; i++) K.mesh(csGeo, cs, M, [0, YC - 0.35 + 0.0583 + i * 0.1167, 0])
+  for (const s of [1, -1]) K.mesh(new THREE.CylinderGeometry(0.06, 0.066, 0.03, 32), dark, M, [0, YC + s * 0.366, 0])
+  // divertor
+  const div = K.mesh(torusLathe(0.29, 0.022, CUT, OPEN, 72, 10), std('#2f3236', 0.35, 0.8), M, [0, YC - 0.205, 0])
+  div.scale.y = 0.6
+  // ports équatoriaux et pieds
+  const pA = []
+  for (let k = 0; k < 18; k++) {
+    const a = wrapPi(((k + 0.5) * TAU) / 18)
+    if (Math.abs(a) > CUT + 0.05) pA.push(a)
+  }
+  const ports = K.inst(new THREE.BoxGeometry(0.05, 0.075, 0.17), std('#8d949a', 0.45, 0.6), pA.length, M)
+  pA.forEach((a, i) => {
+    _q.setFromAxisAngle(_Y, a)
+    _m.compose(_p.set(Math.sin(a) * 0.52, YC, Math.cos(a) * 0.52), _q, _s.set(1, 1, 1))
+    ports.setMatrixAt(i, _m)
+  })
+  const legs = tfA.filter((_, i) => i % 2 === 0)
+  const ped = K.inst(new THREE.CylinderGeometry(0.014, 0.02, 1, 10), dark, legs.length, M)
+  const hL = YC - 0.398 - 0.072
+  legs.forEach((a, i) => {
+    _m.compose(_p.set(Math.sin(a) * 0.217, 0.072 + hL / 2, Math.cos(a) * 0.217), _q.identity(), _s.set(1, hL, 1))
+    ped.setMatrixAt(i, _m)
+  })
+  // plasma et lignes de champ
+  const plasmaMat = plasmaMaterial(K, '#ff4f8f', '#b892ff', { rep: 7, twist: 2 })
+  K.mesh(new THREE.LatheGeometry(dPts(0.3, 0.1, 1.75, 0.35, 32), 96), plasmaMat, M, [0, YC, 0])
+  const halo = glowSprite(K, M, '#ff86c4', 0.6, 0, [0, YC, 0.28])
+  const lines = []
+  for (let k = 0; k < 4; k++) {
+    const pts = []
+    for (let i = 0; i < 200; i++) {
+      const ph = (i / 200) * TAU
+      const th = (k / 4) * TAU + 3 * ph
+      const a = 0.116
+      const R = 0.3 + a * Math.cos(th + 0.35 * Math.sin(th))
+      pts.push(new THREE.Vector3(R * Math.sin(ph), YC + 1.75 * a * Math.sin(th), R * Math.cos(ph)))
+    }
+    lines.push({ curve: new THREE.CatmullRomCurve3(pts, true), delay: k * 0.1, seed: k / 4, closed: true })
+  }
+  const flMat = flowMaterial(K, accent, { span: 0.5, speed: 0.16, dash: 0.25, i: 0 })
+  flowTubes(K, M, lines, flMat, { radius: 0.0022, seg: 240, radial: 4 })
+  // silhouettes à l'échelle (1:25)
+  const pg = personGeo()
+  const pm = std('#d6d0c4', 0.85)
+  K.mesh(pg, pm, K.root, [-0.6, 0.05, 0.38], [0, 0.5, 0], 0.07)
+  K.mesh(pg, pm, K.root, [-0.53, 0.05, 0.43], [0, -0.3, 0], 0.066)
+
+  const panel = infoLectern(K, accent)
+  const R0 = ['FUSION · ITER', 'Allumer un soleil sur Terre', 'chauffer un gaz, le tenir loin des parois']
+  const R2 = ['ITER · PLASMA', '150 millions °C', '10 fois plus chaud que le cœur du Soleil']
+  const R1 = ['PLASMA · CHAUFFAGE', '', 'les aimants tiennent le plasma en anneau']
+  const A0 = new THREE.Color('#ff3d6e')
+  const A1 = new THREE.Color('#ff70b8')
+  const B0 = new THREE.Color('#ff9a7a')
+  const B1 = new THREE.Color('#c7a6ff')
+  const S = { f: 0.35, h: 0.35, fp: 1, T: -1 }
+  K.update = (c, dt, time) => {
+    const b = c.active ? c.beat : -1
+    S.f = damp(S.f, b < 0 ? 0.35 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 0.3, 2.4) : 0.6, 3, dt)
+    S.fp = damp(S.fp, b === 0 ? 0 : b === 1 ? win(c, 1, 0.3, 2.6) : 1, 4, dt)
+    S.h = damp(S.h, b < 0 ? 0.35 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 2.8, 8.6) : 1, b === 1 ? 5 : 2, dt)
+    flMat.uniforms.uP.value = S.fp * 0.9
+    flMat.uniforms.uI.value = 0.25 + S.f * 1.4
+    const ig = smooth(S.h, 0.004, 0.05)
+    const u = plasmaMat.uniforms
+    u.uI.value = ig * (0.35 + 0.95 * S.h) * (1 + 0.04 * Math.sin(time * 17) + 0.03 * Math.sin(time * 5.3))
+    u.uA.value.copy(A0).lerp(A1, S.h)
+    u.uB.value.copy(B0).lerp(B1, S.h)
+    halo.material.opacity = 0.55 * ig * S.h
+    halo.scale.setScalar(0.45 + 0.25 * S.h)
+    if (b === 1) {
+      const T = Math.round(150 * Math.pow(S.h, 1.3))
+      if (T !== S.T) {
+        S.T = T
+        R1[1] = `${T} millions °C`
+        panel.set(1000 + T, R1)
+      }
+    } else {
+      S.T = -1
+      if (b >= 2) panel.set(2, R2)
+      else panel.set(0, R0)
+    }
+  }
+  return K
+}
+
+function buildStellarator(accent) {
+  const K = new Kit()
+  slab(K, K.root, 1.5, 1.12, 0.05, '#25231f')
+  plaque(K, K.root, 'Wendelstein 7-X · stellarator · Greifswald', { z: 0.5605, w: 0.42, h: 0.03 })
+  const YC = 0.52
+  const R0 = 0.43
+  const CUT = 0.62
+  const M = K.group(K.root, [0, 0, -0.08])
+  /** Point de la surface magnétique : ellipse qui tourne 5 fois par tour, axe qui ondule. */
+  const sp = (phi, th, a, b, out) => {
+    const al = 2.5 * phi
+    const ar = R0 + 0.022 * Math.cos(5 * phi)
+    const ay = 0.022 * Math.sin(5 * phi)
+    const u = a * Math.cos(th)
+    const v = b * Math.sin(th)
+    const R = ar + u * Math.cos(al) - v * Math.sin(al)
+    return out.set(R * Math.sin(phi), YC + ay + u * Math.sin(al) + v * Math.cos(al), R * Math.cos(phi))
+  }
+  // plasma en ruban
+  const NU = 220
+  const NV = 24
+  const pos = []
+  const uv = []
+  const v3 = new THREE.Vector3()
+  for (let i = 0; i <= NU; i++) {
+    const ph = (i / NU) * TAU
+    const a = 0.075 * (1 + 0.15 * Math.cos(5 * ph))
+    const bb = 0.032 * (1 - 0.15 * Math.cos(5 * ph))
+    for (let j = 0; j <= NV; j++) {
+      sp(ph, (j / NV) * TAU, a, bb, v3)
+      pos.push(v3.x, v3.y, v3.z)
+      uv.push(i / NU, j / NV)
+    }
+  }
+  const idx = []
+  for (let i = 0; i < NU; i++)
+    for (let j = 0; j < NV; j++) {
+      const a = i * (NV + 1) + j
+      const b2 = a + NV + 1
+      idx.push(a, a + 1, b2, a + 1, b2 + 1, b2)
+    }
+  const pg = new THREE.BufferGeometry()
+  pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  pg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  pg.setIndex(idx)
+  pg.computeVertexNormals()
+  const plasmaMat = plasmaMaterial(K, '#ff4f8f', '#a98cff', { rep: 10, twist: 1 })
+  K.mesh(pg, plasmaMat, M)
+  // 50 bobines non planes (celles de l'avant retirées pour voir le plasma)
+  const parts = []
+  for (let k = 0; k < 50; k++) {
+    const phk = ((k + 0.5) / 50) * TAU
+    if (Math.abs(wrapPi(phk)) < CUT) continue
+    const pts = []
+    for (let j = 0; j < 40; j++) {
+      const th = (j / 40) * TAU
+      pts.push(sp(phk + 0.045 * Math.sin(th + 2.5 * phk), th, 0.13, 0.105, new THREE.Vector3()))
+    }
+    parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, 0.0095, 4, true))
+  }
+  const coilGeo = mergeGeometries(parts)
+  parts.forEach((g) => g.dispose())
+  K.mesh(coilGeo, std('#8b949c', 0.34, 0.8), M)
+  // cuve extérieure (moitié basse, coupée), anneau support et pieds
+  const shell = []
+  for (let i = 0; i <= 16; i++) {
+    const t = Math.PI + (i / 16) * Math.PI
+    shell.push(new THREE.Vector2(R0 + 0.2 * Math.cos(t), 0.2 * Math.sin(t)))
+  }
+  const steel = std('#9aa1a7', 0.45, 0.55, { side: THREE.DoubleSide })
+  K.mesh(new THREE.LatheGeometry(shell, 72, CUT, TAU - 2 * CUT), steel, M, [0, YC, 0])
+  for (const r0 of [R0 - 0.2, R0 + 0.2]) K.mesh(torusLathe(r0, 0.007, CUT, TAU - 2 * CUT, 72, 6), steel, M, [0, YC, 0])
+  for (const s of [1, -1]) {
+    const pts = shell.map((p) => new THREE.Vector3(p.x * Math.sin(s * CUT), YC + p.y, p.x * Math.cos(s * CUT)))
+    K.mesh(polyTube(pts, 0.007, 40, 6), steel, M)
+  }
+  const dark = std('#4d545b', 0.5, 0.6)
+  K.mesh(torusLathe(R0, 0.017, CUT, TAU - 2 * CUT, 72, 8), dark, M, [0, YC - 0.168, 0])
+  for (let k = 0; k < 10; k++) {
+    const a = ((k + 0.5) / 10) * TAU
+    if (Math.abs(wrapPi(a)) < CUT) continue
+    const h = YC - 0.2 - 0.05
+    K.mesh(new THREE.CylinderGeometry(0.016, 0.022, h, 10), dark, M, [Math.sin(a) * R0, 0.05 + h / 2, Math.cos(a) * R0])
+  }
+  // lignes de champ (transformée rotationnelle ι = 1)
+  const lines = []
+  for (let k = 0; k < 5; k++) {
+    const pts = []
+    for (let i = 0; i < 260; i++) {
+      const ph = (i / 260) * TAU
+      pts.push(sp(ph, (k / 5) * TAU + ph, 0.084, 0.04, new THREE.Vector3()))
+    }
+    lines.push({ curve: new THREE.CatmullRomCurve3(pts, true), delay: k * 0.09, seed: k / 5, closed: true })
+  }
+  const flMat = flowMaterial(K, accent, { span: 0.5, speed: 0.12, dash: 0.3, i: 0 })
+  flowTubes(K, M, lines, flMat, { radius: 0.0019, seg: 300, radial: 4 })
+  const halo = glowSprite(K, M, '#ff8ac8', 0.5, 0, [0, YC, R0])
+  const panel = infoLectern(K, accent)
+  const ROWS = [
+    ['STELLARATOR', 'Un plasma dans un ruban', 'de l’hydrogène plus chaud que le Soleil'],
+    ['WENDELSTEIN 7-X · 2016', '50 aimants tordus', 'ils vrillent le champ magnétique'],
+    ['PREMIER PLASMA', 'Vers une fusion en continu', 'sans courant dans le plasma : plus stable'],
+  ]
+  const S = { f: 0.4, h: 0.35, fp: 1 }
+  K.update = (c, dt, time) => {
+    const b = c.active ? c.beat : -1
+    S.fp = damp(S.fp, b === 0 ? 0 : b === 1 ? win(c, 1, 0.3, 3) : 1, 4, dt)
+    S.f = damp(S.f, b < 0 ? 0.4 : b === 0 ? 0 : 1, 3, dt)
+    S.h = damp(S.h, b < 0 ? 0.35 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 3.2, 7.5) : 1, b === 1 ? 5 : 2, dt)
+    flMat.uniforms.uP.value = S.fp * 0.95
+    flMat.uniforms.uI.value = 0.2 + 1.2 * S.f
+    const ig = smooth(S.h, 0.004, 0.05)
+    plasmaMat.uniforms.uI.value = ig * (0.4 + 0.9 * S.h) * (1 + 0.04 * Math.sin(time * 15))
+    halo.material.opacity = 0.4 * ig * S.h
+    panel.set(Math.max(0, Math.min(2, b)), ROWS[Math.max(0, Math.min(2, b))])
+  }
+  return K
+}
+
+function buildCompact(accent) {
+  const K = new Kit()
+  const r = rng(65)
+  slab(K, K.root, 1.58, 1.12, 0.05, '#26241f')
+  plaque(K, K.root, 'Réacteur de fusion compact de quartier · 2034 (fiction)', { z: 0.5605, w: 0.5, h: 0.03 })
+  const GW = 1.54
+  const GD = 1.08
+  groundPlane(K, K.root, GW, GD, (g, X, Z, s) => {
+    g.fillStyle = '#5b6945'
+    g.fillRect(0, 0, 2048, 2048)
+    speckle(g, 1024, 720, 9000, ['#66764d', '#4f5d3c', '#6f7a52', '#566440'], r, 3)
+    g.lineCap = 'round'
+    g.strokeStyle = '#b9b2a3'
+    g.lineWidth = 0.16 * s
+    g.beginPath()
+    g.moveTo(X(-0.24), Z(0.02))
+    g.bezierCurveTo(X(-0.12), Z(-0.12), X(0.0), Z(-0.14), X(0.2), Z(-0.14))
+    g.lineTo(X(0.8), Z(-0.14))
+    g.stroke()
+    g.strokeStyle = '#4b4b49'
+    g.lineWidth = 0.12 * s
+    g.stroke()
+    g.strokeStyle = 'rgba(235,230,215,0.5)'
+    g.lineWidth = 0.004 * s
+    g.setLineDash([0.03 * s, 0.03 * s])
+    g.beginPath()
+    g.moveTo(X(0.0), Z(-0.14))
+    g.lineTo(X(0.8), Z(-0.14))
+    g.stroke()
+    g.setLineDash([])
+    g.fillStyle = '#a9a294'
+    g.fillRect(X(-0.7), Z(0.0), 0.5 * s, 0.26 * s)
+  })
+  // le réacteur, grand comme un piano
+  const CX = -0.46
+  const CZ = 0.12
+  const body = std('#d9dcdc', 0.38, 0.2)
+  const darkM = std('#23272c', 0.5, 0.5)
+  K.mesh(new RoundedBoxGeometry(0.44, 0.03, 0.3, 2, 0.006), darkM, K.root, [CX, 0.065, CZ])
+  K.mesh(new RoundedBoxGeometry(0.42, 0.46, 0.28, 3, 0.02), body, K.root, [CX, 0.08 + 0.23, CZ])
+  const PY = 0.08 + 0.27
+  const PZ = CZ + 0.14
+  const rec = new THREE.CylinderGeometry(0.1, 0.1, 0.07, 40, 1, true)
+  rec.rotateX(Math.PI / 2)
+  K.mesh(rec, std('#15181c', 0.6, 0.4, { side: THREE.BackSide }), K.root, [CX, PY, PZ - 0.035])
+  K.mesh(new THREE.CircleGeometry(0.1, 40), std('#101317', 0.6, 0.5), K.root, [CX, PY, PZ - 0.069])
+  K.mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.15, 16), std('#2a2e33', 0.4, 0.7), K.root, [CX, PY, PZ - 0.04])
+  const plasmaMat = plasmaMaterial(K, '#ff4f8f', '#b892ff', { rep: 4, twist: 2 })
+  K.mesh(new THREE.LatheGeometry(dPts(0.05, 0.033, 1.9, 0.45, 32), 64), plasmaMat, K.root, [CX, PY, PZ - 0.04])
+  K.mesh(new THREE.TorusGeometry(0.104, 0.01, 10, 48), mat.metal('#c9ced3', 0.22), K.root, [CX, PY, PZ + 0.002])
+  K.mesh(new THREE.CircleGeometry(0.1, 40), mat.glass('#cfe6ff', 0.16), K.root, [CX, PY, PZ + 0.003])
+  const bolts = K.inst(new THREE.SphereGeometry(0.0045, 8, 6), mat.metal('#aeb4ba', 0.3), 12, K.root)
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU
+    _m.makeTranslation(CX + Math.cos(a) * 0.117, PY + Math.sin(a) * 0.117, PZ + 0.004)
+    bolts.setMatrixAt(i, _m)
+  }
+  const ledMat = mat.glow(accent, 0.2)
+  K.mesh(new THREE.BoxGeometry(0.36, 0.008, 0.004), ledMat, K.root, [CX, 0.08 + 0.43, PZ + 0.001])
+  const status = canvasPanel(K, K.root, 512, 128, 0.22, (g, w, h, txt0, col) => {
+    g.fillStyle = '#0b0f14'
+    roundRect(g, 2, 2, w - 4, h - 4, 18)
+    g.fill()
+    g.fillStyle = col
+    g.beginPath()
+    g.arc(52, h / 2, 16, 0, TAU)
+    g.fill()
+    txtFit(g, txt0, 90, h / 2 + 2, w - 120, 46, '#e9eef2', 700)
+  })
+  status.mesh.position.set(CX, 0.08 + 0.11, PZ + 0.001)
+  const vents = K.inst(new THREE.BoxGeometry(0.004, 0.012, 0.18), darkM, 16, K.root)
+  for (let i = 0; i < 16; i++) {
+    _m.makeTranslation(CX + (i < 8 ? -0.211 : 0.211), 0.16 + (i % 8) * 0.03, CZ)
+    vents.setMatrixAt(i, _m)
+  }
+  for (const dx of [-0.1, 0.1]) {
+    K.mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 28), darkM, K.root, [CX + dx, 0.08 + 0.47, CZ - 0.02])
+    K.mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.004, 28), std('#5a6066', 0.6, 0.5), K.root, [CX + dx, 0.08 + 0.482, CZ - 0.02])
+  }
+  // quartier
+  const WALLS = ['#d9d0bf', '#c9b79c', '#b9c1c3', '#dbc8aa', '#c4b4a2', '#cfc6b6']
+  const ROOFS = ['#6b4a3a', '#5a5f66', '#7a5440', '#4f555c']
+  const HS = [
+    { x: 0.04, z: -0.37, ry: 0.04 },
+    { x: 0.28, z: -0.39, ry: -0.04 },
+    { x: 0.52, z: -0.36, ry: 0.05 },
+    { x: 0.12, z: 0.11, ry: Math.PI + 0.04 },
+    { x: 0.38, z: 0.09, ry: Math.PI - 0.03 },
+    { x: 0.63, z: 0.06, ry: Math.PI + 0.02 },
+  ].map((h, i) => ({ ...h, y: 0.0505, w: 0.16 + r() * 0.03, d: 0.12, h: 0.085 + r() * 0.02, wall: WALLS[i], roof: ROOFS[i % 4] }))
+  const V = village(K, K.root, HS)
+  grove(K, K.root, [
+    { x: -0.66, y: 0.05, z: -0.38, h: 0.2, kind: 'broad', color: '#4d6a39' },
+    { x: -0.45, y: 0.05, z: -0.42, h: 0.17, kind: 'wide', color: '#56703d' },
+    { x: -0.22, y: 0.05, z: -0.4, h: 0.15, kind: 'broad', color: '#4a6436' },
+    { x: 0.72, y: 0.05, z: -0.42, h: 0.19, kind: 'broad', color: '#52703b' },
+    { x: 0.72, y: 0.05, z: 0.3, h: 0.16, kind: 'young', color: '#5b7640' },
+    { x: -0.08, y: 0.05, z: 0.32, h: 0.15, kind: 'broad', color: '#4f6b3a' },
+    { x: 0.16, y: 0.05, z: 0.34, h: 0.12, kind: 'shrub', color: '#5a7342' },
+    { x: 0.62, y: 0.05, z: -0.2, h: 0.12, kind: 'young', color: '#587540' },
+  ])
+  // câbles enterrés : du réacteur vers chaque maison
+  const Y = 0.054
+  const curves = []
+  const cableParts = []
+  HS.forEach((h, i) => {
+    const north = h.z < 0
+    const pts = [
+      new THREE.Vector3(CX + 0.21, Y, CZ - 0.06),
+      new THREE.Vector3(-0.14, Y, -0.05),
+      new THREE.Vector3(-0.05, Y, north ? -0.2 : -0.08),
+      new THREE.Vector3(h.x, Y, north ? -0.2 : -0.08),
+      new THREE.Vector3(h.x, Y, north ? h.z + h.d / 2 : h.z - h.d / 2),
+    ]
+    curves.push({ curve: new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), delay: 0.12 * i, seed: i * 0.17 })
+    cableParts.push(polyTube(pts, 0.0028, 64, 4))
+  })
+  const cg = mergeGeometries(cableParts)
+  cableParts.forEach((g) => g.dispose())
+  K.mesh(cg, std('#2b2d30', 0.7, 0.2), K.root)
+  const flMat = flowMaterial(K, accent, { span: 0.5, speed: 0.35, dash: 0.5, i: 0 })
+  flowTubes(K, K.root, curves, flMat, { radius: 0.0042, seg: 96, radial: 5 })
+  K.mesh(new RoundedBoxGeometry(0.05, 0.035, 0.04, 2, 0.005), std('#7d8389', 0.5, 0.5), K.root, [-0.14, 0.068, -0.05])
+
+  const panel = infoLectern(K, accent, { x: 0.38, z: 0.45, w: 0.42 })
+  const ROWS = [
+    ['2034 · FICTION', 'Un réacteur grand comme un piano', 'de l’énergie propre, partout'],
+    ['DÉMARRAGE', 'Fusion compacte', 'ni fumée, ni bruit'],
+    ['1 QUARTIER', 'alimenté par un seul réacteur', 'l’énergie devient un bien commun'],
+  ]
+  const ON = '#' + new THREE.Color(accent).getHexString()
+  const S = { run: 0.8, flow: 1, lit: 1 }
+  K.update = (c, dt, time) => {
+    const b = c.active ? c.beat : -1
+    S.run = damp(S.run, b < 0 ? 0.8 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 0.5, 3) : 1, b === 1 ? 4 : 2, dt)
+    S.flow = damp(S.flow, b < 0 ? 1 : b === 0 ? 0 : b === 1 ? win(c, 1, 3, 7.5) : 1, 4, dt)
+    S.lit = damp(S.lit, b < 0 ? 1 : b <= 1 ? 0 : b === 2 ? win(c, 2, 0.2, 3.6) : 1, 4, dt)
+    plasmaMat.uniforms.uI.value = smooth(S.run, 0.01, 0.1) * (0.3 + 0.9 * S.run) * (1 + 0.05 * Math.sin(time * 19))
+    flMat.uniforms.uP.value = S.flow * 1.15
+    flMat.uniforms.uI.value = 0.15 + 1.1 * S.run
+    ledMat.emissiveIntensity = 0.15 + 2.4 * S.run
+    const N = HS.length
+    for (let i = 0; i < N; i++) V.setLit(i, smooth(S.lit * (N + 1) - i, 0, 1))
+    V.commit()
+    const st = S.run < 0.05 ? 0 : S.run < 0.9 ? 1 : 2
+    if (st === 0) status.set(0, 'ARRÊT', '#5b6168')
+    else if (st === 1) status.set(1, 'DÉMARRAGE…', '#e0a640')
+    else status.set(2, 'EN SERVICE · 50 MW', ON)
+    panel.set(Math.max(0, Math.min(2, b)), ROWS[Math.max(0, Math.min(2, b))])
+  }
+  return K
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+// 8. Aimant supraconducteur de 20 teslas (CFS / MIT, 2021)
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+
+function buildMagnet(o, accent) {
+  const K = new Kit()
+  const r = rng(71)
+  slab(K, K.root, 1.44, 1.04, 0.05, '#25231f')
+  plaque(K, K.root, 'Aimant supraconducteur à haute température · CFS / MIT · 2021', { z: 0.5205, w: 0.52, h: 0.03 })
+  const YC = 0.6
+  const CX = -0.14
+  const CZ = -0.08
+  const KAP = 1.42
+  const DEL = 0.5
+  const coil = K.group(K.root, [CX, YC, CZ])
+  // bobine en D : plaques empilées (galettes) dans un boîtier d'acier
+  const geo = new THREE.ExtrudeGeometry(dShape(0, 0.3, KAP, DEL, 0.2, 96), { depth: 0.13, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 1 })
+  geo.translate(0, 0, -0.065)
+  const uvA = geo.attributes.uv
+  const pA = geo.attributes.position
+  const g0 = geo.groups.find((gr) => gr.materialIndex === 0)
+  if (g0) for (let i = g0.start; i < g0.start + g0.count; i++) uvA.setXY(i, (pA.getX(i) + 0.32) / 0.64, (pA.getY(i) + 0.45) / 0.9)
+  const cc = makeCanvas(512, 720)
+  const cg = cc.getContext('2d')
+  const grd = cg.createLinearGradient(0, 0, 512, 720)
+  grd.addColorStop(0, '#a4abb2')
+  grd.addColorStop(1, '#8a9198')
+  cg.fillStyle = grd
+  cg.fillRect(0, 0, 512, 720)
+  const CXp = (x) => ((x + 0.32) / 0.64) * 512
+  const CYp = (y) => (1 - (y + 0.45) / 0.9) * 720
+  cg.lineWidth = 1.4
+  for (let k = 0; k <= 24; k++) {
+    const a = 0.2 + (0.1 * k) / 24
+    cg.strokeStyle = k % 6 === 0 ? 'rgba(40,44,50,0.55)' : 'rgba(40,44,50,0.22)'
+    cg.beginPath()
+    dPts(0, a, KAP, DEL, 96).forEach((p, i) => (i ? cg.lineTo(CXp(p.x), CYp(p.y)) : cg.moveTo(CXp(p.x), CYp(p.y))))
+    cg.stroke()
+  }
+  cg.fillStyle = 'rgba(35,38,42,0.8)'
+  dPts(0, 0.25, KAP, DEL, 40).forEach((p) => {
+    cg.beginPath()
+    cg.arc(CXp(p.x), CYp(p.y), 3.5, 0, TAU)
+    cg.fill()
+  })
+  const sc = makeCanvas(32, 64)
+  const sg = sc.getContext('2d')
+  sg.fillStyle = '#a7aeb5'
+  sg.fillRect(0, 0, 32, 64)
+  sg.fillStyle = '#5c646c'
+  sg.fillRect(0, 0, 32, 12)
+  sg.fillStyle = 'rgba(255,255,255,0.12)'
+  sg.fillRect(0, 14, 32, 6)
+  const capMat = new THREE.MeshStandardMaterial({ map: canvasTexture(K, cc), roughness: 0.36, metalness: 0.75 })
+  const sideMat = new THREE.MeshStandardMaterial({ map: canvasTexture(K, sc, { repeat: [1, 16 / 0.146] }), roughness: 0.4, metalness: 0.75 })
+  K.mesh(geo, [capMat, sideMat], coil)
+  // givre (apparaît quand on refroidit)
+  const fc = makeCanvas(256, 256)
+  const fg = fc.getContext('2d')
+  fg.fillStyle = '#000'
+  fg.fillRect(0, 0, 256, 256)
+  speckle(fg, 256, 256, 2600, ['#ffffff', '#bbbbbb', '#888888', '#555555'], r, 4)
+  const frostMat = new THREE.MeshStandardMaterial({ color: '#f1f6fa', roughness: 0.95, transparent: true, opacity: 0, alphaMap: canvasTexture(K, fc, { srgb: false, repeat: [3, 3] }), depthWrite: false })
+  K.mesh(geo, frostMat, coil, null, null, [1.015, 1.01, 1.08])
+  // banc d'essai
+  const paint = std('#55606b', 0.55, 0.35)
+  K.mesh(new RoundedBoxGeometry(0.88, 0.06, 0.42, 2, 0.01), paint, K.root, [CX, 0.08, CZ])
+  const outer = dPts(0, 0.3, KAP, DEL, 200)
+  const lowY = (x) => {
+    let best = 0
+    let bd = 9
+    for (const p of outer)
+      if (p.y < 0 && Math.abs(p.x - x) < bd) {
+        bd = Math.abs(p.x - x)
+        best = p.y
+      }
+    return best
+  }
+  for (const sx of [-0.13, 0.1]) {
+    const top = YC + lowY(sx) - 0.008
+    const h = top - 0.11
+    K.mesh(new THREE.BoxGeometry(0.1, h, 0.22), paint, K.root, [CX + sx, 0.11 + h / 2, CZ])
+  }
+  const brace = new THREE.BoxGeometry(1, 1, 1)
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const m = K.mesh(brace, paint, K.root)
+      const ax = CX + sx * 0.42
+      const bx = CX + (sx < 0 ? -0.305 : 0.3)
+      _p2.set(bx - ax, YC - 0.11, 0)
+      const len = _p2.length()
+      m.position.set((ax + bx) / 2, (0.11 + YC) / 2, CZ + sz * 0.05)
+      m.rotation.z = Math.atan2(_p2.y, _p2.x)
+      m.scale.set(len, 0.03, 0.02)
+    }
+  // amenées de courant (cuivre) et alimentation
+  const copper = mat.metal('#b87a4b', 0.3)
+  for (const dz of [-0.03, 0.03]) K.mesh(new THREE.BoxGeometry(0.026, 0.34, 0.012), copper, K.root, [CX - 0.09, YC + 0.43 + 0.15, CZ + dz])
+  K.mesh(new RoundedBoxGeometry(0.12, 0.06, 0.12, 2, 0.01), std('#2c3137', 0.5, 0.4), K.root, [CX - 0.09, YC + 0.75, CZ])
+  K.mesh(new RoundedBoxGeometry(0.2, 0.3, 0.16, 2, 0.012), std('#3a424a', 0.5, 0.3), K.root, [-0.56, 0.2, -0.33])
+  const psu = new THREE.CatmullRomCurve3([new THREE.Vector3(CX - 0.15, YC + 0.75, CZ), new THREE.Vector3(-0.45, YC + 0.72, -0.2), new THREE.Vector3(-0.56, 0.42, -0.33), new THREE.Vector3(-0.56, 0.36, -0.33)])
+  K.mesh(new THREE.TubeGeometry(psu, 40, 0.012, 8), std('#16181b', 0.7), K.root)
+  // lignes cryogéniques et cryoréfrigérateur
+  const pipeMat = std('#b9bec4', 0.3, 0.85)
+  for (const dz of [-0.035, 0.035]) {
+    const c = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(CX + 0.29, YC + 0.16, CZ + dz),
+      new THREE.Vector3(CX + 0.44, YC + 0.17, CZ + dz),
+      new THREE.Vector3(0.44, 0.48, -0.3 + dz),
+      new THREE.Vector3(0.44, 0.34, -0.3 + dz),
+    ])
+    K.mesh(new THREE.TubeGeometry(c, 48, 0.011, 8), pipeMat, K.root)
+  }
+  K.mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.2, 28), std('#d4d7da', 0.4, 0.4), K.root, [0.44, 0.22, -0.3])
+  K.mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.08, 20), pipeMat, K.root, [0.44, 0.36, -0.3])
+  K.mesh(new RoundedBoxGeometry(0.2, 0.04, 0.2, 2, 0.006), paint, K.root, [0.44, 0.07, -0.3])
+  // lignes de champ : boucles autour du conducteur, à travers l'ouverture du D
+  const loops = []
+  const TS = [0, 0.6, 1.25, 1.9, 2.55, Math.PI, 3.75, 5.6]
+  TS.forEach((t, k) => {
+    const px = 0.25 * Math.cos(t + DEL * Math.sin(t))
+    const py = KAP * 0.25 * Math.sin(t)
+    const d = Math.hypot(px, py)
+    const ex = px / d
+    const ey = py / d
+    const ETA = [0.95, 1.3, 1.65]
+    for (let j = 0; j < 3; j++) {
+      const cR = d / Math.tanh(ETA[j])
+      const rad = d / Math.sinh(ETA[j])
+      const pts = []
+      for (let i = 0; i < 48; i++) {
+        const al = (i / 48) * TAU
+        const rho = cR + rad * Math.cos(al)
+        pts.push(new THREE.Vector3(CX + ex * rho, YC + ey * rho, CZ + rad * Math.sin(al)))
+      }
+      loops.push({ curve: new THREE.CatmullRomCurve3(pts, true), delay: (2 - j) * 0.14 + k * 0.03, seed: r(), closed: true })
+    }
+  })
+  const flMat = flowMaterial(K, accent, { span: 0.45, speed: 0.22, dash: 0.45, i: 0 })
+  flowTubes(K, K.root, loops, flMat, { radius: 0.0024, seg: 64, radial: 4 })
+  // vapeur froide qui tombe le long des tuyaux
+  const NP = 36
+  const vap = puffs(K, K.root, NP, { color: '#eef4f8', size: 0.09 })
+  const EM = []
+  for (let i = 0; i < NP; i++) {
+    const k = r()
+    if (i % 3 === 0) EM.push([CX + (r() - 0.5) * 0.4, YC - 0.4, CZ + (r() - 0.5) * 0.12, r()])
+    else EM.push([lerp(CX + 0.3, 0.44, k), lerp(YC + 0.16, 0.36, k * k), -0.08 + (r() - 0.5) * 0.06 - 0.22 * k, r()])
+  }
+  // cadran du champ (0 à 25 T) et température
+  const G = K.group(K.root, [0.47, 0.05, 0.3], [0, -0.35, 0])
+  K.mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.02, 24), paint, G, [0, 0.01, 0])
+  K.mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.24, 10), paint, G, [0, 0.13, 0])
+  const dial = K.group(G, [0, 0.33, 0], [-0.25, 0, 0])
+  K.mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 40), std('#2b3036', 0.45, 0.5), dial, [0, 0, -0.022], [Math.PI / 2, 0, 0])
+  K.mesh(new THREE.TorusGeometry(0.113, 0.007, 8, 48), mat.metal('#c7ccd1', 0.25), dial, [0, 0, 0.002])
+  const ang = (B) => 2.0944 - (B / 25) * 4.1888
+  const dc = makeCanvas(512, 512)
+  const dg = dc.getContext('2d')
+  dg.fillStyle = '#ece8df'
+  dg.beginPath()
+  dg.arc(256, 256, 256, 0, TAU)
+  dg.fill()
+  dg.lineCap = 'butt'
+  dg.strokeStyle = '#' + new THREE.Color(accent).getHexString()
+  dg.lineWidth = 16
+  dg.beginPath()
+  dg.arc(256, 256, 206, -ang(19), -ang(21))
+  dg.stroke()
+  for (let v = 0; v <= 25; v++) {
+    const a = ang(v)
+    const major = v % 5 === 0
+    const r0 = major ? 176 : 192
+    dg.strokeStyle = '#22262b'
+    dg.lineWidth = major ? 6 : 2.5
+    dg.beginPath()
+    dg.moveTo(256 + Math.cos(a) * r0, 256 - Math.sin(a) * r0)
+    dg.lineTo(256 + Math.cos(a) * 214, 256 - Math.sin(a) * 214)
+    dg.stroke()
+    if (major) txt(dg, String(v), 256 + Math.cos(a) * 140, 256 - Math.sin(a) * 140, 38, '#22262b', 700, 'center')
+  }
+  txt(dg, 'TESLAS', 256, 350, 34, '#22262b', 700, 'center')
+  txt(dg, 'champ magnétique', 256, 392, 24, '#5b6067', 600, 'center')
+  K.mesh(new THREE.CircleGeometry(0.11, 48), new THREE.MeshStandardMaterial({ map: canvasTexture(K, dc), roughness: 0.5 }), dial, [0, 0, 0.001])
+  const needle = K.group(dial, [0, 0, 0.006])
+  const ng = new THREE.BoxGeometry(0.004, 0.092, 0.002)
+  ng.translate(0, 0.036, 0)
+  K.mesh(ng, std('#b8342a', 0.5), needle)
+  K.mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 16), mat.metal('#30353a', 0.3), dial, [0, 0, 0.008], [Math.PI / 2, 0, 0])
+  K.mesh(new THREE.CircleGeometry(0.11, 48), mat.glass('#e8f2ff', 0.12), dial, [0, 0, 0.012])
+  const temp = canvasPanel(K, G, 384, 128, 0.12, (g, w, h, T) => {
+    g.fillStyle = '#0b0f14'
+    roundRect(g, 2, 2, w - 4, h - 4, 16)
+    g.fill()
+    txt(g, 'T', 26, h / 2, 34, 'rgba(220,230,240,0.6)', 700)
+    txtFit(g, `${T > 0 ? '+' : T < 0 ? '−' : ''}${Math.abs(T)} °C`, w - 24, h / 2 + 2, w - 90, 64, T < -200 ? '#8fd3ff' : '#f0f3f5', 750, 'right')
+  })
+  temp.mesh.position.set(0, 0.17, 0.016)
+  temp.mesh.rotation.x = -0.25
+
+  const panel = infoLectern(K, accent, { x: -0.2, z: 0.43, w: 0.44 })
+  const ROWS = [
+    ['AIMANT SUPRACONDUCTEUR', 'Refroidir à −253 °C', 'le courant passe alors sans aucune perte'],
+    ['ESSAI · SEPTEMBRE 2021', 'Montée du champ', 'un record pour ce type d’aimant'],
+    ['20 TESLAS', '400 000 ×', 'le champ magnétique de la Terre'],
+  ]
+  const S = { cold: 1, B: 20, T: 99 }
+  K.update = (c, dt, time) => {
+    const b = c.active ? c.beat : -1
+    S.cold = damp(S.cold, b < 0 ? 1 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 0.2, 3.8) : 1, 2.5, dt)
+    S.B = damp(S.B, b < 0 ? 20 : b === 0 ? 0 : b === 1 ? 20 * easeInOut(win(c, 1, 4, 9)) : 20, 3, dt)
+    const f = S.B / 20
+    flMat.uniforms.uP.value = f * 0.98
+    flMat.uniforms.uI.value = (0.25 + 1.2 * f) * (b < 0 ? 0.6 : 1)
+    needle.rotation.z = ang(S.B + (S.B > 19.5 ? 0.06 * Math.sin(time * 7) : 0)) - Math.PI / 2
+    frostMat.opacity = 0.62 * smooth(S.cold, 0.35, 1)
+    _c.set('#b9bec4').lerp(_c2.set('#eef3f6'), smooth(S.cold, 0.3, 1))
+    pipeMat.color.copy(_c)
+    pipeMat.roughness = 0.3 + 0.6 * smooth(S.cold, 0.3, 1)
+    const T = Math.round(lerp(20, -253, S.cold))
+    if (T !== S.T) {
+      S.T = T
+      temp.set(T, T)
+    }
+    for (let i = 0; i < NP; i++) {
+      const e = EM[i]
+      const life = (time * 0.22 + e[3]) % 1
+      const yy = Math.max(0.12, e[1] - life * 0.3)
+      const spread = 1 + 2 * smooth(0.13 - (e[1] - life * 0.3), -0.05, 0.1)
+      vap.set(i, e[0] + Math.sin(e[3] * 40 + life * 2) * 0.03 * spread, yy, e[2] + Math.cos(e[3] * 30 + life * 2) * 0.03 * spread, 0.6 + life * 1.6, Math.sin(Math.PI * life) * 0.3 * S.cold)
+    }
+    vap.commit()
+    panel.set(Math.max(0, Math.min(2, b)), ROWS[Math.max(0, Math.min(2, b))])
+  }
+  return K
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+// 9. National Ignition Facility : 192 lasers et l'allumage (2022)
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+
+function buildLasers(o, accent) {
+  const K = new Kit()
+  slab(K, K.root, 1.56, 1.12, 0.05, '#25231f')
+  plaque(K, K.root, 'National Ignition Facility · chambre de cible · 5 décembre 2022', { z: 0.5605, w: 0.52, h: 0.03 })
+  const C = new THREE.Vector3(-0.14, 0.64, -0.1)
+  const RC = 0.3
+  const ch = K.group(K.root, [C.x, C.y, C.z])
+  // socle de béton
+  const ph = C.y - RC + 0.05 - 0.05
+  K.mesh(new THREE.CylinderGeometry(0.13, 0.17, ph, 32), std('#8c8a84', 0.92), K.root, [C.x, 0.05 + ph / 2, C.z])
+  // sphère d'aluminium coupée (ouverture de 110° vers l'avant)
+  const P0 = (145 * Math.PI) / 180
+  const PL = (250 * Math.PI) / 180
+  K.mesh(new THREE.SphereGeometry(RC, 64, 40, P0, PL), std('#a7aaa9', 0.65, 0.35), ch)
+  K.mesh(new THREE.SphereGeometry(RC - 0.014, 64, 40, P0, PL), new THREE.MeshStandardMaterial({ map: panelTexture(K, '#4a5057', 'rgba(20,22,26,0.8)', [12, 6], 7), roughness: 0.55, metalness: 0.6, side: THREE.BackSide }), ch)
+  const ringGeo = new THREE.RingGeometry(RC - 0.014, RC, 48, 1, -Math.PI / 2, Math.PI)
+  for (const a of [P0, P0 + PL]) K.mesh(ringGeo, std('#8d9192', 0.6, 0.4, { side: THREE.DoubleSide }), ch, null, [0, a + Math.PI, 0])
+  // 48 quadruplets de faisceaux : cônes à 23,5°, 30°, 44,5° et 50° des pôles
+  const CONES = [
+    [23.5, 4, 45],
+    [30, 4, 0],
+    [44.5, 8, 22.5],
+    [50, 8, 0],
+  ]
+  const ports = []
+  for (const hemi of [1, -1])
+    for (const [pol, n, off] of CONES)
+      for (let k = 0; k < n; k++) {
+        const th = (pol * Math.PI) / 180
+        const az = ((off + (k * 360) / n + (hemi < 0 ? 180 / n : 0)) * Math.PI) / 180
+        const d = new THREE.Vector3(Math.sin(th) * Math.sin(az), hemi * Math.cos(th), Math.sin(th) * Math.cos(az))
+        if (Math.abs(Math.atan2(d.x, d.z)) < (62 * Math.PI) / 180) continue
+        ports.push({ d, hemi })
+      }
+  const portGeo = new THREE.CylinderGeometry(0.017, 0.02, 0.05, 14)
+  const foaGeo = new THREE.BoxGeometry(0.045, 0.06, 0.045)
+  const tubeGeo = new THREE.CylinderGeometry(0.011, 0.011, 1, 8)
+  const portM = K.inst(portGeo, std('#7c8288', 0.45, 0.7), ports.length, ch)
+  const foaM = K.inst(foaGeo, std('#5d646b', 0.5, 0.5), ports.length, ch)
+  const tubeM = K.inst(tubeGeo, std('#3b4046', 0.5, 0.5), ports.length, ch)
+  ports.forEach((p, i) => {
+    _q.setFromUnitVectors(_Y, p.d)
+    _m.compose(_p.copy(p.d).multiplyScalar(RC + 0.02), _q, _s.set(1, 1, 1))
+    portM.setMatrixAt(i, _m)
+    _m.compose(_p.copy(p.d).multiplyScalar(RC + 0.075), _q, _s.set(1, 1, 1))
+    foaM.setMatrixAt(i, _m)
+    _m.compose(_p.copy(p.d).multiplyScalar(RC + 0.2), _q, _s.set(1, 0.19, 1))
+    tubeM.setMatrixAt(i, _m)
+  })
+  // ports de diagnostic à l'équateur
+  const diag = []
+  for (let k = 0; k < 12; k++) {
+    const az = (k / 12) * TAU + 0.13
+    const d = new THREE.Vector3(Math.sin(az), 0, Math.cos(az))
+    if (Math.abs(wrapPi(az)) < 1.1) continue
+    diag.push(d)
+  }
+  const diagM = K.inst(new THREE.CylinderGeometry(0.024, 0.024, 0.06, 16), std('#8a9096', 0.45, 0.7), diag.length, ch)
+  diag.forEach((d, i) => {
+    _q.setFromUnitVectors(_Y, d)
+    _m.compose(_p.copy(d).multiplyScalar(RC + 0.025), _q, _s.set(1, 1, 1))
+    diagM.setMatrixAt(i, _m)
+  })
+  // positionneur de cible et hohlraum doré
+  K.mesh(new THREE.CylinderGeometry(0.004, 0.004, RC, 8), mat.metal('#9aa0a6', 0.3), ch, [-RC / 2, 0, 0], [0, 0, Math.PI / 2])
+  K.mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.26, 16), std('#5c636a', 0.45, 0.6), ch, [-RC - 0.13, 0, 0], [0, 0, Math.PI / 2])
+  K.mesh(new THREE.ConeGeometry(0.008, 0.03, 12), mat.metal('#9aa0a6', 0.3), ch, [-0.027, 0, 0], [0, 0, -Math.PI / 2])
+  const gold = mat.metal('#d6a94c', 0.22)
+  K.mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.03, 24), gold, ch)
+  // faisceaux (additifs) : des ports vers les trous d'entrée du hohlraum
+  const beamGeo = new THREE.CylinderGeometry(0.0035, 0.0035, 1, 6, 1, true)
+  beamGeo.translate(0, 0.5, 0)
+  const beamMat = new THREE.MeshBasicMaterial({ color: '#8f9bff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+  const beams = K.inst(beamGeo, beamMat, ports.length, ch)
+  const BI = ports.map((p, i) => {
+    const from = p.d.clone().multiplyScalar(RC)
+    const to = new THREE.Vector3(0, p.hemi * 0.015, 0)
+    const dir = to.clone().sub(from)
+    return { from, len: dir.length(), q: new THREE.Quaternion().setFromUnitVectors(_Y, dir.normalize()), dl: ((i * 7) % 11) / 11 }
+  })
+  const xray = glowSprite(K, ch, '#ffd9a0', 0.12, 0)
+  const flash = glowSprite(K, ch, '#ffffff', 0.9, 0)
+  const shockMat = rimMaterial(K, '#cfd8ff', 0, 2)
+  const shock = K.mesh(new THREE.SphereGeometry(1, 32, 20), shockMat, ch)
+  shock.visible = false
+  // vitrine agrandie de la cible (hohlraum en coupe, capsule)
+  const IX = 0.5
+  const IZ = 0.18
+  const ins = K.group(K.root, [IX, 0.05, IZ])
+  K.mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.26, 32), std('#2b2f35', 0.5, 0.4), ins, [0, 0.13, 0])
+  K.mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.012, 40), mat.metal('#b0925a', 0.3), ins, [0, 0.266, 0])
+  const dome = mat.glass('#e6f2ff', 0.16)
+  K.mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.17, 40, 1, true), dome, ins, [0, 0.357, 0])
+  K.mesh(new THREE.SphereGeometry(0.125, 40, 16, 0, TAU, 0, Math.PI / 2), dome, ins, [0, 0.442, 0])
+  const hz = K.group(ins, [0, 0.39, 0])
+  const goldIn = std('#c8973e', 0.32, 0.9, { side: THREE.DoubleSide })
+  // demi-coque arrière (θ de 80° à 280°) : l'avant est ouvert pour voir la capsule
+  const T0 = 1.4
+  const TL = 3.48
+  K.mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 40, 1, true, T0, TL), goldIn, hz)
+  for (const s of [1, -1]) K.mesh(new THREE.RingGeometry(0.018, 0.05, 40, 1, Math.PI - 0.17, Math.PI + 0.34), goldIn, hz, [0, s * 0.08, 0], [Math.PI / 2, 0, 0])
+  const xin = new THREE.MeshBasicMaterial({ color: '#ffcf8a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide })
+  K.mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.155, 40, 1, true, T0, TL), xin, hz)
+  const capsule = K.mesh(new THREE.SphereGeometry(0.02, 28, 18), new THREE.MeshPhysicalMaterial({ color: '#b9b3a8', roughness: 0.25, metalness: 0, clearcoat: 1 }), hz)
+  const insFlash = glowSprite(K, hz, '#ffffff', 0.3, 0)
+  const ib = []
+  for (const s of [1, -1])
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * TAU + 0.4
+      const from = new THREE.Vector3(Math.cos(a) * 0.03, s * 0.125, Math.sin(a) * 0.03)
+      const to = new THREE.Vector3(-Math.cos(a) * 0.046, s * 0.02, -Math.sin(a) * 0.046)
+      const dir = to.clone().sub(from)
+      ib.push({ from, len: dir.length(), q: new THREE.Quaternion().setFromUnitVectors(_Y, dir.normalize()) })
+    }
+  const insBeams = K.inst(beamGeo, beamMat, ib.length, hz)
+  const lab = textLabel(K, ins, 'Cible agrandie', { h: 0.028 })
+  lab.position.set(0, 0.6, 0)
+  // panneau d'énergie
+  const ac = '#' + new THREE.Color(accent).getHexString()
+  const PS = { title: '', L: 0, F: 0 }
+  const panel = lectern(K, K.root, {
+    x: -0.24,
+    y: 0.05,
+    z: 0.44,
+    w: 0.5,
+    draw: (g, W, H) => {
+      screenBg(g, W, H)
+      txtFit(g, PS.title, 40, 52, W - 80, 34, 'rgba(215,226,238,0.8)', 650)
+      const bar = (y, label, v, col) => {
+        txt(g, label, 40, y, 40, '#e6ebf0', 650)
+        g.fillStyle = 'rgba(255,255,255,0.08)'
+        g.fillRect(230, y - 22, W - 470, 44)
+        g.fillStyle = col
+        g.fillRect(230, y - 22, ((W - 470) * v) / 3.5, 44)
+        txt(g, `${v.toFixed(2).replace('.', ',')} MJ`, W - 40, y, 40, '#f2f4f6', 700, 'right')
+      }
+      bar(140, 'Laser', PS.L, '#8f9bff')
+      bar(228, 'Fusion', PS.F, ac)
+    },
+  })
+  const S = { L: 1.9, F: 1.35, ret: 0 }
+  const TITLES = ['AVANT : TOUJOURS MOINS QUE L’ÉNERGIE REÇUE', 'TIR · 192 FAISCEAUX', 'L’ALLUMAGE : PLUS D’ÉNERGIE PRODUITE QUE REÇUE']
+  K.update = (c, dt, time) => {
+    const b = c.active ? c.beat : -1
+    const t = b === 1 ? c.bt : b >= 2 || b < 0 ? 99 : -1
+    // tir : faisceaux, rayons X, implosion, éclair, onde de choc
+    let maxB = 0
+    for (let i = 0; i < BI.length; i++) {
+      const bi = BI[i]
+      const k = b === 1 ? smooth(t, 3 + bi.dl * 0.25, 3.25 + bi.dl * 0.25) : 0
+      const off = b === 1 ? 1 - smooth(t, 4.5, 5.1) : 0
+      _m.compose(bi.from, bi.q, _s.set(1, Math.max(bi.len * k, 1e-4), 1))
+      beams.setMatrixAt(i, _m)
+      maxB = Math.max(maxB, k * off)
+    }
+    beams.instanceMatrix.needsUpdate = true
+    beamMat.opacity = 0.9 * maxB
+    for (let i = 0; i < ib.length; i++) {
+      const k = b === 1 ? smooth(t, 3.1, 3.35) : 0
+      _m.compose(ib[i].from, ib[i].q, _s.set(1, Math.max(ib[i].len * k, 1e-4), 1))
+      insBeams.setMatrixAt(i, _m)
+    }
+    insBeams.instanceMatrix.needsUpdate = true
+    const drive = b === 1 ? smooth(t, 3.3, 3.8) * (1 - smooth(t, 4.5, 5.3)) : 0
+    xray.material.opacity = drive
+    // au repos et après le tir : lueur douce dans la vitrine
+    const calm = b === 1 ? smooth(t, 5.5, 7) : b === 0 ? 0 : 1
+    xin.opacity = 0.75 * drive + calm * (0.1 + 0.05 * Math.sin(time * 1.3))
+    const imp = b === 1 ? easeInOut(smooth(t, 3.7, 4.55)) : b >= 2 ? 1 : 0
+    capsule.scale.setScalar(Math.max(1 - 0.78 * imp, 0.05))
+    const fl = b === 1 ? (t < 4.55 ? Math.exp(-(((t - 4.55) / 0.12) ** 2)) : Math.exp(-(t - 4.55) * 2.2)) : 0
+    flash.material.opacity = fl
+    flash.scale.setScalar(0.3 + 0.9 * fl)
+    insFlash.material.opacity = fl
+    const sk = b === 1 ? clamp((t - 4.55) / 1.1) : 0
+    shock.visible = sk > 0 && sk < 1
+    shock.scale.setScalar(0.01 + sk * RC * 0.95)
+    shockMat.uniforms.uI.value = (1 - sk) * 1.6
+    // énergie : laser reçu / fusion produite
+    const tL = b === 0 ? 1.9 : b === 1 ? 2.05 * smooth(t, 3, 3.3) : 2.05
+    const tF = b === 0 ? 1.35 : b === 1 ? 3.15 * smooth(t, 4.55, 5.6) : 3.15
+    S.L = damp(S.L, tL, 5, dt)
+    S.F = damp(S.F, tF, 5, dt)
+    const ti = b === 0 ? 0 : b === 1 ? 1 : 2
+    const Lq = Math.round(S.L * 20) / 20
+    const Fq = Math.round(S.F * 20) / 20
+    PS.title = TITLES[ti]
+    PS.L = Lq
+    PS.F = Fq
+    panel.set(ti * 1e6 + Lq * 2000 + Fq * 20)
+  }
+  return K
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+// 10. Mini-réseau de village (2041, fiction)
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+
+function buildMicrogrid(o, accent) {
+  const K = new Kit()
+  const r = rng(81)
+  slab(K, K.root, 1.58, 1.18, 0.05, '#211f1c')
+  plaque(K, K.root, 'Village et mini-réseau d’énergie propre · 2041 (fiction)', { z: 0.5905, w: 0.5, h: 0.03 })
+  const GW = 1.54
+  const GD = 1.14
+  // route en courbe (Bézier) et sa normale
+  const RP = [
+    [-0.77, 0.24],
+    [-0.25, 0.32],
+    [0.12, -0.18],
+    [0.77, -0.08],
+  ]
+  const road = (t, out) => {
+    const u = 1 - t
+    const a = u * u * u
+    const b = 3 * u * u * t
+    const cc = 3 * u * t * t
+    const d = t * t * t
+    out.x = a * RP[0][0] + b * RP[1][0] + cc * RP[2][0] + d * RP[3][0]
+    out.z = a * RP[0][1] + b * RP[1][1] + cc * RP[2][1] + d * RP[3][1]
+    const tx = 3 * u * u * (RP[1][0] - RP[0][0]) + 6 * u * t * (RP[2][0] - RP[1][0]) + 3 * t * t * (RP[3][0] - RP[2][0])
+    const tz = 3 * u * u * (RP[1][1] - RP[0][1]) + 6 * u * t * (RP[2][1] - RP[1][1]) + 3 * t * t * (RP[3][1] - RP[2][1])
+    const l = Math.hypot(tx, tz) || 1
+    out.tx = tx / l
+    out.tz = tz / l
+    out.nx = -tz / l
+    out.nz = tx / l
+    return out
+  }
+  const q = { x: 0, z: 0, tx: 0, tz: 0, nx: 0, nz: 0 }
+  groundPlane(K, K.root, GW, GD, (g, X, Z, s) => {
+    g.fillStyle = '#28331f'
+    g.fillRect(0, 0, 2048, 2048)
+    speckle(g, 1024, 760, 9000, ['#2f3b25', '#222b1b', '#34402a', '#1e2617'], r, 3)
+    g.fillStyle = 'rgba(70,60,40,0.35)'
+    for (let i = 0; i < 9; i++) g.fillRect(X(0.25) + i * 0.035 * s, Z(-0.56), 0.018 * s, 0.22 * s)
+    g.lineCap = 'round'
+    g.strokeStyle = '#4c4234'
+    g.lineWidth = 0.11 * s
+    g.beginPath()
+    g.moveTo(X(RP[0][0]), Z(RP[0][1]))
+    g.bezierCurveTo(X(RP[1][0]), Z(RP[1][1]), X(RP[2][0]), Z(RP[2][1]), X(RP[3][0]), Z(RP[3][1]))
+    g.stroke()
+    g.strokeStyle = 'rgba(30,25,20,0.5)'
+    g.lineWidth = 0.006 * s
+    g.setLineDash([0.02 * s, 0.015 * s])
+    g.stroke()
+    g.setLineDash([])
+  })
+  // maisons, école, dispensaire de part et d'autre de la route
+  const WALLS = ['#8a7f6e', '#7e7466', '#8c8273', '#766e63', '#85796a']
+  const ROOFS = ['#4a3a32', '#3f4247', '#55402f', '#3a3d41']
+  const SPOTS = [
+    [0.08, 1, 0.13, 0.1, 0.07],
+    [0.27, 1, 0.14, 0.1, 0.07],
+    [0.47, 1, 0.26, 0.12, 0.08],
+    [0.68, 1, 0.13, 0.1, 0.07],
+    [0.88, 1, 0.13, 0.1, 0.07],
+    [0.17, -1, 0.18, 0.11, 0.075],
+    [0.37, -1, 0.13, 0.1, 0.07],
+    [0.57, -1, 0.14, 0.1, 0.07],
+    [0.77, -1, 0.13, 0.1, 0.07],
+  ]
+  const HS = SPOTS.map(([t, side, w, d, h], i) => {
+    road(t, q)
+    const off = 0.07 + d / 2 + 0.03
+    const x = q.x + q.nx * side * off
+    const z = q.z + q.nz * side * off
+    return { t, side, x, z, y: 0.0505, ry: Math.atan2(-q.nx * side, -q.nz * side), w, d, h, wall: WALLS[i % 5], roof: ROOFS[i % 4] }
+  })
+  const V = village(K, K.root, HS)
+  const SCHOOL = 2
+  const CLINIC = 5
+  // panneau du dispensaire (croix verte), enseigne de l'école
+  {
+    const hs = HS[CLINIC]
+    const c = makeCanvas(64, 64)
+    const g = c.getContext('2d')
+    g.fillStyle = '#2f7a4f'
+    g.fillRect(0, 0, 64, 64)
+    g.fillStyle = '#f2f2ee'
+    g.fillRect(24, 10, 16, 44)
+    g.fillRect(10, 24, 44, 16)
+    const m = K.mesh(new THREE.PlaneGeometry(0.03, 0.03), new THREE.MeshBasicMaterial({ map: canvasTexture(K, c), toneMapped: false }), K.root)
+    m.position.set(hs.x + Math.sin(hs.ry) * (hs.d / 2 + 0.003), 0.05 + hs.h * 1.05, hs.z + Math.cos(hs.ry) * (hs.d / 2 + 0.003))
+    m.rotation.y = hs.ry
+    const sch = HS[SCHOOL]
+    const lab = textLabel(K, K.root, 'École', { h: 0.022, px: 64, bg: 'rgba(30,26,22,0.85)' })
+    lab.position.set(sch.x + Math.sin(sch.ry) * (sch.d / 2 + 0.004), 0.05 + sch.h * 1.12, sch.z + Math.cos(sch.ry) * (sch.d / 2 + 0.004))
+    lab.rotation.y = sch.ry
+  }
+  // pôle d'énergie : champ solaire, mini-réacteur, batteries
+  const panelTex = (() => {
+    const c = makeCanvas(128, 96)
+    const g = c.getContext('2d')
+    g.fillStyle = '#1b2738'
+    g.fillRect(0, 0, 128, 96)
+    g.strokeStyle = '#8a96a6'
+    g.lineWidth = 2
+    for (let x = 0; x <= 128; x += 21.3) {
+      g.beginPath()
+      g.moveTo(x, 0)
+      g.lineTo(x, 96)
+      g.stroke()
+    }
+    for (let y = 0; y <= 96; y += 32) {
+      g.beginPath()
+      g.moveTo(0, y)
+      g.lineTo(128, y)
+      g.stroke()
+    }
+    return canvasTexture(K, c)
+  })()
+  const NPV = 12
+  const pv = K.inst(new THREE.BoxGeometry(0.075, 0.004, 0.05), new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.25, metalness: 0.4 }), NPV, K.root)
+  const pvLegs = K.inst(new THREE.CylinderGeometry(0.002, 0.002, 0.03, 5), std('#7d8288', 0.5, 0.6), NPV, K.root)
+  for (let i = 0; i < NPV; i++) {
+    const x = -0.68 + (i % 6) * 0.08
+    const z = -0.46 + Math.floor(i / 6) * 0.09
+    _e.set(-0.5, 0, 0)
+    _q.setFromEuler(_e)
+    _m.compose(_p.set(x, 0.085, z), _q, _s.set(1, 1, 1))
+    pv.setMatrixAt(i, _m)
+    _m.makeTranslation(x, 0.066, z)
+    pvLegs.setMatrixAt(i, _m)
+  }
+  const RX = -0.14
+  const RZ = -0.44
+  K.mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 28), std('#d7d9d9', 0.4, 0.2), K.root, [RX, 0.09, RZ])
+  K.mesh(new THREE.SphereGeometry(0.045, 28, 12, 0, TAU, 0, Math.PI / 2), std('#d7d9d9', 0.4, 0.2), K.root, [RX, 0.13, RZ])
+  const ringMat = mat.glow(accent, 0.1)
+  K.mesh(new THREE.TorusGeometry(0.047, 0.004, 8, 40), ringMat, K.root, [RX, 0.112, RZ], [Math.PI / 2, 0, 0])
+  K.mesh(new RoundedBoxGeometry(0.15, 0.065, 0.07, 2, 0.006), std('#c9ccce', 0.5, 0.2), K.root, [-0.36, 0.083, -0.27])
+  const batLed = mat.glow('#5fd08a', 0.1)
+  K.mesh(new THREE.BoxGeometry(0.06, 0.005, 0.002), batLed, K.root, [-0.36, 0.1, -0.2345])
+  // groupe électrogène diesel (à droite, au fond)
+  const GX = 0.62
+  const GZ = -0.46
+  K.mesh(new RoundedBoxGeometry(0.11, 0.06, 0.065, 2, 0.006), std('#6b5240', 0.8, 0.3), K.root, [GX, 0.08, GZ])
+  K.mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 10), std('#2c2a28', 0.7, 0.5), K.root, [GX + 0.035, 0.13, GZ])
+  const smoke = puffs(K, K.root, 24, { color: '#5f5c58', size: 0.07 })
+  const SM = Array.from({ length: 24 }, (_, i) => i / 24 + r() * 0.03)
+  // poteaux et lignes électriques le long de la route
+  const wood = std('#5b4634', 0.9)
+  const poles = []
+  for (let i = 0; i < 7; i++) {
+    const t = 0.04 + i * 0.15
+    road(t, q)
+    poles.push(new THREE.Vector3(q.x - q.nx * 0.075, 0.05, q.z - q.nz * 0.075))
+  }
+  const PH = 0.15
+  const poleM = K.inst(new THREE.CylinderGeometry(0.004, 0.005, PH, 6), wood, poles.length, K.root)
+  const armM = K.inst(new THREE.BoxGeometry(0.04, 0.004, 0.004), wood, poles.length, K.root)
+  poles.forEach((p, i) => {
+    _m.makeTranslation(p.x, p.y + PH / 2, p.z)
+    poleM.setMatrixAt(i, _m)
+    _m.makeTranslation(p.x, p.y + PH - 0.01, p.z)
+    armM.setMatrixAt(i, _m)
+  })
+  const top = (p) => new THREE.Vector3(p.x, p.y + PH - 0.006, p.z)
+  const sag = (a, b, s = 0.025) => new THREE.QuadraticBezierCurve3(a, new THREE.Vector3((a.x + b.x) / 2, (a.y + b.y) / 2 - s, (a.z + b.z) / 2), b)
+  // l'énergie part du pôle (poteau n° 1) et se propage de proche en proche : SP = durée d'un tronçon
+  const SP = 0.12
+  const hop = (j) => Math.abs(j - 1)
+  const segs = []
+  segs.push({ curve: sag(new THREE.Vector3(RX + 0.03, 0.12, RZ + 0.02), top(poles[1]), 0.02), delay: 0 })
+  segs.push({ curve: sag(new THREE.Vector3(-0.36, 0.1, -0.24), top(poles[0]), 0.02), delay: 0 })
+  for (let i = 0; i + 1 < poles.length; i++) {
+    const out = hop(i + 1) > hop(i)
+    const a = out ? i : i + 1
+    const bI = out ? i + 1 : i
+    segs.push({ curve: sag(top(poles[a]), top(poles[bI])), delay: SP * (1 + hop(a)) })
+  }
+  const houseDelay = []
+  HS.forEach((hs, i) => {
+    let best = 0
+    let bd = 9
+    poles.forEach((p, j) => {
+      const d = Math.hypot(p.x - hs.x, p.z - hs.z)
+      if (d < bd) {
+        bd = d
+        best = j
+      }
+    })
+    // descente vers le bord du toit, côté poteau
+    const eave = new THREE.Vector3(hs.x + (poles[best].x - hs.x) * 0.3, 0.05 + hs.h, hs.z + (poles[best].z - hs.z) * 0.3)
+    const dl = SP * (1 + hop(best))
+    segs.push({ curve: sag(top(poles[best]), eave, 0.012), delay: dl })
+    houseDelay[i] = dl + SP + 0.03
+  })
+  const wireParts = segs.map((sg) => new THREE.TubeGeometry(sg.curve, 20, 0.0012, 4, false))
+  const wires = mergeGeometries(wireParts)
+  wireParts.forEach((g) => g.dispose())
+  K.mesh(wires, std('#151515', 0.6), K.root)
+  const flMat = flowMaterial(K, accent, { span: 0.12, speed: 0.6, dash: 0.6, i: 0 })
+  flowTubes(K, K.root, segs.map((sg, i) => ({ curve: sg.curve, delay: sg.delay, seed: i * 0.13 })), flMat, { radius: 0.0026, seg: 24, radial: 4 })
+  // lampadaires
+  const LT = [0.12, 0.33, 0.55, 0.75, 0.93]
+  const lampPole = K.inst(new THREE.CylinderGeometry(0.0025, 0.003, 0.15, 6), std('#2e3236', 0.5, 0.6), LT.length, K.root)
+  const lampHead = K.inst(new THREE.BoxGeometry(0.02, 0.006, 0.012), std('#2e3236', 0.5, 0.6), LT.length, K.root)
+  const bulbMat = new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false })
+  const bulbs = K.inst(new THREE.PlaneGeometry(0.016, 0.009), bulbMat, LT.length, K.root)
+  const lampGlow = []
+  const poolCanvas = glowCanvas()
+  const poolMat = new THREE.MeshBasicMaterial({ map: canvasTexture(K, poolCanvas), color: '#ffd9a0', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+  LT.forEach((t, i) => {
+    road(t, q)
+    const px = q.x + q.nx * 0.06
+    const pz = q.z + q.nz * 0.06
+    _m.makeTranslation(px, 0.05 + 0.075, pz)
+    lampPole.setMatrixAt(i, _m)
+    const hx = q.x + q.nx * 0.05
+    const hz = q.z + q.nz * 0.05
+    _q.setFromAxisAngle(_Y, Math.atan2(q.nx, q.nz))
+    _m.compose(_p.set(hx, 0.05 + 0.15, hz), _q, _s.set(1, 1, 1))
+    lampHead.setMatrixAt(i, _m)
+    _e.set(Math.PI / 2, 0, 0)
+    _q2.setFromEuler(_e)
+    _q.multiply(_q2)
+    _m.compose(_p.set(hx, 0.05 + 0.1465, hz), _q, _s.set(1, 1, 1))
+    bulbs.setMatrixAt(i, _m)
+    lampGlow.push(glowSprite(K, K.root, '#ffd59a', 0.07, 0, [hx, 0.05 + 0.142, hz]))
+    K.mesh(new THREE.PlaneGeometry(0.24, 0.24), poolMat, K.root, [q.x + q.nx * 0.02, 0.0515, q.z + q.nz * 0.02], [-Math.PI / 2, 0, 0])
+  })
+  // habitants (silhouettes de maquette)
+  // [t sur la route, côté (0 = marche sur la route), écart à l'axe, décalage le long, taille]
+  const PEOPLE = [
+    [0.47, 1, 0.08, 0.04, 0.035],
+    [0.47, 1, 0.085, -0.03, 0.034],
+    [0.47, 1, 0.075, 0.0, 0.036],
+    [0.49, 1, 0.08, 0.09, 0.05],
+    [0.17, -1, 0.08, 0.03, 0.05],
+    [0.19, -1, 0.075, -0.04, 0.048],
+    [0.3, 0, 0.0, 0, 0.05],
+    [0.62, 0, 0.0, 0, 0.049],
+    [0.84, 0, 0.0, 0, 0.05],
+    [0.72, -1, 0.08, 0.0, 0.047],
+  ]
+  const CLOTH = ['#7a6a5a', '#5a6a7a', '#8a5a4a', '#6a7a5a', '#9a8a6a', '#4a5a6a', '#7a5a6a']
+  const people = K.inst(personGeo(), std('#ffffff', 0.85), PEOPLE.length, K.root)
+  PEOPLE.forEach((_, i) => people.setColorAt(i, _c.set(CLOTH[i % CLOTH.length])))
+  const pInfo = PEOPLE.map(([t, side, off, along, sc], i) => ({ t, side, off, along, sc, ph: r() * TAU, walk: side === 0, d: i * 0.07 }))
+  // arbres
+  grove(
+    K,
+    K.root,
+    [
+      { x: -0.72, y: 0.05, z: -0.05, h: 0.17, kind: 'broad', color: '#2f4426' },
+      { x: -0.45, y: 0.05, z: 0.5, h: 0.14, kind: 'young', color: '#34492a' },
+      { x: 0.1, y: 0.05, z: 0.38, h: 0.16, kind: 'broad', color: '#2d4224' },
+      { x: 0.7, y: 0.05, z: 0.3, h: 0.18, kind: 'wide', color: '#30462a' },
+      { x: 0.08, y: 0.05, z: -0.5, h: 0.15, kind: 'broad', color: '#2f4426' },
+      { x: 0.18, y: 0.05, z: -0.42, h: 0.13, kind: 'young', color: '#33482a' },
+    ],
+    { amp: 0.006, seed: 9 },
+  )
+
+  const panel = infoLectern(K, accent, { x: 0.38, z: 0.48, w: 0.42 })
+  const ROWS = [
+    ['VILLAGE · 2041', 'Des groupes électrogènes', 'bruyants, chers et polluants'],
+    ['MINI-RÉSEAU', 'Soleil, fusion et batteries', 'chaque maison s’allume'],
+    ['24 H / 24', 'Électricité propre au village', 'l’école le soir, le dispensaire ouvert'],
+  ]
+  const S = { gen: 0, flow: 1, run: 1, lamps: 1, ppl: 1 }
+  K.update = (c, dt, time) => {
+    const b = c.active ? c.beat : -1
+    S.gen = damp(S.gen, b === 0 ? 1 : b === 1 ? 1 - smooth(c.bt, 0.5, 2.5) : 0, 3, dt)
+    S.run = damp(S.run, b === 0 ? 0 : b === 1 ? smooth(c.bt, 1.5, 3) : 1, 3, dt)
+    S.flow = damp(S.flow, b === 0 ? 0 : b === 1 ? win(c, 1, 2.5, 8.5) : 1, 5, dt)
+    S.lamps = damp(S.lamps, b < 0 || b >= 3 ? 1 : b === 2 ? win(c, 2, 0.2, 2.5) : 0, 5, dt)
+    S.ppl = damp(S.ppl, b < 0 || b >= 3 ? 1 : b === 2 ? win(c, 2, 1.5, 5) : 0, 4, dt)
+    const P = S.flow * 1.25
+    flMat.uniforms.uP.value = P
+    flMat.uniforms.uI.value = 0.2 + 1.1 * S.run
+    ringMat.emissiveIntensity = 0.1 + 2.2 * S.run
+    batLed.emissiveIntensity = 0.1 + 1.6 * S.run
+    for (let i = 0; i < HS.length; i++) {
+      let k = smooth(P - houseDelay[i], 0, 0.12)
+      if (b === 0 && HS[i].x > 0.35) k = 0.22 * (0.7 + 0.3 * Math.sin(time * 23 + i) * Math.sin(time * 7.1 + i * 2))
+      V.setLit(i, k)
+    }
+    V.commit()
+    for (let i = 0; i < 24; i++) {
+      const life = (time * 0.35 + SM[i]) % 1
+      smoke.set(i, GX + 0.035 + life * 0.08 + Math.sin(life * 6 + i) * 0.01, 0.17 + life * 0.28, GZ + Math.sin(i * 3.1) * 0.02 * life, 0.4 + life * 1.8, Math.sin(Math.PI * Math.min(1, life * 1.3)) * 0.4 * S.gen)
+    }
+    smoke.commit()
+    bulbMat.color.setRGB(S.lamps * 1.0, S.lamps * 0.85, S.lamps * 0.6)
+    poolMat.opacity = 0.5 * S.lamps
+    for (let i = 0; i < lampGlow.length; i++) lampGlow[i].material.opacity = 0.8 * S.lamps
+    for (let i = 0; i < pInfo.length; i++) {
+      const p = pInfo[i]
+      const k = smooth(S.ppl * 1.7 - p.d, 0, 0.3)
+      let t = p.t
+      let side = p.side
+      let off = p.off
+      let dir = 0
+      if (p.walk) {
+        const w = Math.sin(time * 0.05 + p.ph)
+        t = p.t + 0.06 * w
+        side = 1
+        off = 0.02
+        dir = Math.cos(time * 0.05 + p.ph) > 0 ? 1 : -1
+      }
+      road(clamp(t, 0.01, 0.99), q)
+      const x = q.x + q.nx * side * off + q.tx * p.along
+      const z = q.z + q.nz * side * off + q.tz * p.along
+      const ry = p.walk ? Math.atan2(q.tx * dir, q.tz * dir) : Math.atan2(-q.nx * side, -q.nz * side) + Math.sin(p.ph) * 0.6
+      _q.setFromAxisAngle(_Y, ry)
+      _m.compose(_p.set(x, 0.0505, z), _q, _s.set(p.sc, Math.max(p.sc * k, 1e-4), p.sc))
+      people.setMatrixAt(i, _m)
+    }
+    people.instanceMatrix.needsUpdate = true
+    panel.set(Math.max(0, Math.min(2, b)), ROWS[Math.max(0, Math.min(2, b))])
+  }
+  return K
+}
+
 export const EARTH = {
   globe: prop(buildGlobe),
+  tokamak: prop(buildTokamak),
+  magnet: prop(buildMagnet),
+  lasers: prop(buildLasers),
+  microgrid: prop(buildMicrogrid),
   barrier: prop(buildBarrier),
   coral: prop(buildCoral),
   printer: prop(buildPrinter),

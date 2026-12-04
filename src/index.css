@@ -1404,3 +1404,288 @@ body:has(.textmode) {
 .credits__photos summary { cursor: pointer; opacity: 0.85; }
 .credits__photos ul { max-height: 34vh; overflow: auto; margin: 0.5rem 0 0; padding-left: 1.1rem; line-height: 1.45; opacity: 0.8; }
 .credits__photos a { color: inherit; }
+
+/* =====================================================================
+   Finition « exposition » : une seule grammaire visuelle pour toute l'interface.
+   Panneaux de verre sombre, filets fins, l'or réservé aux accents,
+   boutons en casse normale (plus lisibles que les capitales espacées).
+   Placé en dernier : ces règles priment sur les styles d'origine ci-dessus.
+   ===================================================================== */
+
+:root {
+  --panel: rgba(16, 12, 14, 0.72);
+  --hair: rgba(255, 255, 255, 0.12);
+  --hair-strong: rgba(255, 255, 255, 0.22);
+  --text: #f4ede0;
+  --text-dim: rgba(244, 237, 224, 0.66);
+  --gold-1: #e6c574;
+  --gold-2: #b98d35;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---------- Boutons ---------- */
+.btn {
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  padding: 0.85rem 1.15rem;
+  border-radius: 12px;
+  border: 1px solid var(--hair);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  transition: background 0.25s, border-color 0.25s, color 0.25s, transform 0.25s var(--ease), box-shadow 0.25s, padding 0.25s var(--ease);
+}
+.btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: color-mix(in srgb, var(--gold) 70%, transparent);
+  color: #fff;
+}
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn--primary {
+  background: linear-gradient(135deg, var(--gold-1), var(--gold-2));
+  border-color: transparent;
+  color: #1b1208;
+  font-weight: 600;
+  box-shadow: 0 10px 26px rgba(185, 141, 53, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn--primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f0d48a, #c99a3e);
+  color: #1b1208;
+  box-shadow: 0 14px 32px rgba(185, 141, 53, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.sheet .btn { font-size: 0.88rem; padding: 0.7rem 1.05rem; }
+
+/* ---------- Écran titre ---------- */
+/* voile sombre derrière le texte : le menu reste lisible sur la scène claire */
+.title::before {
+  /* .title est décalé par transform : on part de son bord gauche pour rejoindre celui de l'écran */
+  content: "";
+  position: absolute;
+  top: -100vh;
+  bottom: -100vh;
+  left: calc(-1 * clamp(1.5rem, 6vw, 6rem));
+  width: min(760px, 100vw);
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(8, 6, 7, 0.88) 0%, rgba(8, 6, 7, 0.7) 55%, rgba(8, 6, 7, 0) 100%);
+}
+.title { width: min(420px, calc(100vw - 3rem)); }
+.title__eyebrow { font-family: var(--sans); font-weight: 600; font-size: 0.72rem; letter-spacing: 0.28em; color: var(--gold-1); }
+.title__word { letter-spacing: 0.06em; }
+.title__word--thin { font-family: var(--serif); font-style: italic; font-weight: 500; letter-spacing: 0.02em; text-transform: none; font-size: clamp(1.7rem, 3.4vw, 2.5rem); }
+.title__lead { font-family: var(--sans); font-style: normal; font-weight: 300; font-size: 1.02rem; line-height: 1.55; color: var(--text-dim); margin: 1.1rem 0 1.9rem; max-width: 34ch; }
+.title__menu { gap: 0; }
+.title__menu .btn--primary { margin-bottom: 1.1rem; padding: 1.05rem 1.3rem; font-size: 1.02rem; display: flex; justify-content: space-between; align-items: center; }
+.title__menu .btn--primary::after { content: "→"; font-size: 1.15rem; transition: transform 0.25s var(--ease); }
+.title__menu .btn--primary:hover::after { transform: translateX(4px); }
+/* actions secondaires : une liste sobre, séparée par des filets */
+.title__menu .btn:not(.btn--primary),
+.card__list .btn:not(.btn--primary) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--hair);
+  background: none;
+  padding: 0.82rem 0.2rem;
+  color: var(--text);
+  font-weight: 400;
+}
+.title__menu .btn:not(.btn--primary):last-child,
+.card__list .btn:not(.btn--primary):last-child { border-bottom: 1px solid var(--hair); }
+.title__menu .btn:not(.btn--primary)::after,
+.card__list .btn:not(.btn--primary)::after { content: "›"; font-size: 1.25rem; line-height: 1; color: var(--text-dim); transition: transform 0.25s var(--ease), color 0.25s; }
+.title__menu .btn:not(.btn--primary):hover:not(:disabled),
+.card__list .btn:not(.btn--primary):hover:not(:disabled) { background: none; color: var(--gold-1); padding-left: 0.5rem; }
+.title__menu .btn:not(.btn--primary):hover::after,
+.card__list .btn:not(.btn--primary):hover::after { color: var(--gold-1); transform: translateX(3px); }
+.title__status { font-size: 0.78rem; color: var(--text-dim); }
+
+/* ---------- Pause ---------- */
+.pause { background: radial-gradient(circle at 50% 40%, rgba(10, 7, 8, 0.45), rgba(6, 4, 5, 0.8)); backdrop-filter: blur(10px); }
+.card {
+  width: min(400px, calc(100vw - 2rem));
+  padding: 2rem 2rem 1.6rem;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(24, 18, 20, 0.86), rgba(12, 9, 11, 0.86));
+  border: 1px solid var(--hair);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+  animation: rise 0.5s var(--ease) both;
+}
+.card__kicker { font-family: var(--sans); font-weight: 600; font-size: 0.7rem; letter-spacing: 0.24em; color: var(--gold-1); }
+.card__title { font-size: 1.55rem; margin: 0.35rem 0 1.4rem; color: var(--text); }
+.card__list { gap: 0; }
+.card__list .btn--primary { margin-bottom: 0.9rem; text-align: center; }
+
+/* ---------- Panneaux latéraux ---------- */
+.sheet { background: linear-gradient(180deg, rgba(20, 15, 17, 0.94), rgba(11, 8, 10, 0.96)); border-left: 1px solid var(--hair); box-shadow: -20px 0 60px rgba(0, 0, 0, 0.45); }
+.sheet__head h2 { font-family: var(--sans); font-weight: 600; font-size: 1.25rem; letter-spacing: 0; text-transform: none; color: var(--text); }
+.tabs button { font-family: var(--sans); }
+.tabs button.is-on { color: var(--gold-1); border-color: var(--gold-1); }
+
+/* ---------- Boutons ronds et pilule du jeu ---------- */
+.round,
+.pill { border-color: var(--hair-strong); background: rgba(12, 9, 10, 0.42); backdrop-filter: blur(12px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+.round:hover:not(:disabled),
+.pill:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.4); }
+.hud__objective { padding: 0.5rem 1.1rem; font-size: 0.84rem; font-weight: 500; border: 1px solid var(--hair); background: rgba(12, 9, 10, 0.5); backdrop-filter: blur(12px); }
+
+/* ---------- Titre de zone : plus haut, hors du chemin des repères ---------- */
+.zone {
+  top: 20%;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: clamp(1.5rem, 3.2vw, 2.5rem);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.75);
+}
+.zone::after { content: ""; display: block; width: 3.5rem; height: 1px; margin: 0.7rem auto 0; background: linear-gradient(90deg, transparent, var(--gold-1), transparent); }
+
+/* ---------- Invites et compteur ---------- */
+.prompt { padding: 0.55rem 1.15rem 0.55rem 0.6rem; font-size: 0.92rem; font-weight: 500; border-color: var(--hair-strong); background: rgba(12, 9, 10, 0.62); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+.prompt kbd { display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding: 0 0.4rem; border-radius: 8px; font: 600 0.8rem var(--sans); color: #1b1208; background: linear-gradient(135deg, var(--gold-1), var(--gold-2)); }
+.crosshair { width: 4px; height: 4px; margin: -2px 0 0 -2px; background: rgba(255, 255, 255, 0.8); }
+.counter {
+  left: 50%;
+  right: auto;
+  bottom: 1.2rem;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--hair);
+  background: rgba(12, 9, 10, 0.45);
+  backdrop-filter: blur(10px);
+}
+.counter strong { font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.counter small { font-size: 0.74rem; opacity: 0.7; letter-spacing: 0.04em; }
+
+/* ---------- Sous-titres ---------- */
+.subtitle {
+  bottom: 5rem;
+  width: min(820px, calc(100vw - 2rem));
+  padding: 0.85rem 1.5rem 0.95rem;
+  border-radius: 16px;
+  border: 1px solid var(--hair);
+  background: linear-gradient(180deg, rgba(14, 10, 12, 0.78), rgba(10, 7, 9, 0.7));
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  font-family: var(--sans);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text);
+}
+.subtitle__who { display: flex; justify-content: center; align-items: center; gap: 0.45rem; font-weight: 600; font-size: 0.66em; letter-spacing: 0.2em; color: var(--gold-1); margin-bottom: 0.3rem; }
+.subtitle__who::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-1); box-shadow: 0 0 10px var(--gold-1); }
+
+/* ---------- Repères des œuvres : un point lumineux et une étiquette ---------- */
+.hotspot { gap: 0.45rem; }
+.hotspot__thumb {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 18px var(--accent);
+  animation: beacon 2.4s ease-out infinite;
+}
+.hotspot:hover .hotspot__thumb { transform: scale(1.25); }
+@keyframes beacon {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent), 0 0 18px var(--accent); }
+  70%, 100% { box-shadow: 0 0 0 14px transparent, 0 0 18px var(--accent); }
+}
+.hotspot__eye { display: none; }
+.hotspot__label {
+  padding: 0.32rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--hair-strong);
+  background: rgba(12, 9, 10, 0.6);
+  backdrop-filter: blur(10px);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-shadow: none;
+}
+.hotspot.is-seen .hotspot__label::before { content: "✓ "; color: var(--gold-1); }
+
+/* ---------- Notification « collection mise à jour » ---------- */
+.toast {
+  padding: 0.65rem 1.4rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--gold-1) 50%, transparent);
+  background: rgba(16, 12, 10, 0.82);
+  backdrop-filter: blur(12px);
+  color: var(--gold-1);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  box-shadow: var(--shadow);
+}
+.toast small { color: var(--text); font-size: 0.95rem; font-weight: 500; letter-spacing: 0; text-transform: none; opacity: 1; }
+
+/* ---------- Collection : une galerie sombre ---------- */
+.collmodal { background: rgba(6, 4, 5, 0.62); backdrop-filter: blur(10px); }
+.collmodal__panel {
+  width: min(960px, 100%);
+  padding: 2.2rem 2.4rem;
+  border-radius: 24px;
+  background: linear-gradient(160deg, #1b1517, #0e0b0d);
+  border: 1px solid var(--hair);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.collmodal__panel h2 { font-family: var(--display); font-weight: 500; font-size: 1.9rem; letter-spacing: 0.06em; }
+.collmodal__sub { color: var(--text-dim); font-size: 0.92rem; }
+.collmodal__close { border-color: var(--hair-strong); color: var(--text); }
+.collmodal__close:hover { background: rgba(255, 255, 255, 0.1); }
+.collmodal__progress { color: var(--text-dim); }
+.collmodal__bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.collmodal__bar i { background: linear-gradient(90deg, var(--gold-2), var(--gold-1)); border-radius: 4px; }
+.collmodal__progress strong { color: var(--gold-1); font-weight: 600; }
+.cards { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 0.8rem; }
+.card-item {
+  position: relative;
+  min-height: 190px;
+  grid-template-rows: 1fr auto auto;
+  gap: 0.2rem;
+  padding: 1rem;
+  border-radius: 16px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-dim);
+  overflow: hidden;
+}
+.card-item.is-seen {
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 70%), rgba(255, 255, 255, 0.04);
+  color: var(--text);
+}
+.card-item.is-seen:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent); }
+.card-item__art { position: static; align-self: center; justify-self: center; font-size: 1rem; color: inherit; }
+.card-item__art b { font-family: var(--display); font-weight: 500; font-size: 2.6rem; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.12); }
+.card-item.is-seen .card-item__art b { color: #fff; text-shadow: 0 0 24px var(--accent); }
+/* cadenas discret dans le coin de la carte, le numéro de salle reste lisible */
+.card-item__art svg { position: absolute; top: 0.85rem; right: 0.85rem; width: 16px; height: 16px; color: rgba(255, 255, 255, 0.42); }
+.card-item__name { font-size: 0.92rem; font-weight: 600; color: inherit; }
+.card-item__sub { font-size: 0.74rem; line-height: 1.35; color: var(--text-dim); }
+
+/* ---------- Lecture d'une salle : vrai portrait ---------- */
+.imm__photo { flex: none; width: 3.1rem; height: 3.9rem; border-radius: 10px; object-fit: cover; object-position: center 22%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 6px 16px rgba(0, 0, 0, 0.4); }
+
+@media (max-width: 700px) {
+  .title::before { width: 100vw; background: linear-gradient(180deg, rgba(8, 6, 7, 0.55), rgba(8, 6, 7, 0.88) 45%, rgba(8, 6, 7, 0.92)); }
+  .collmodal__panel { padding: 1.4rem 1.1rem; border-radius: 18px; }
+  .cards { grid-template-columns: repeat(2, 1fr); }
+  .card-item { min-height: 150px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hotspot__thumb { animation: none; }
+}
