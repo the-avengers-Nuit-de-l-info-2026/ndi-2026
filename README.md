@@ -18,6 +18,11 @@ au futur imaginé.
 
 **En ligne : https://nuitdinfo-fce77.web.app**
 
+## Défi GreenSkill (éco-conception)
+
+Une skill Claude `/greenskill-analyser` détecte et corrige le code qui gaspille CPU, mémoire, réseau ou GPU :
+voir [docs/greenskill/README.md](docs/greenskill/README.md) et le [rapport appliqué au musée](docs/greenskill/rapport-musee.md).
+
 ## Lancer en local
 
 ```powershell

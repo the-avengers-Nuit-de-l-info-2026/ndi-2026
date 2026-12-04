@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { audio } from '../audio'
 import { useGame, useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
@@ -57,16 +57,18 @@ export function Hud() {
     setOverlay('collection')
   }
 
-  useEffect(() => {
-    const onKey = (e) => {
-      const g = useGame.getState()
-      if (g.screen !== 'playing' || g.reading !== null) return
-      if (e.code === 'KeyM') toggleSound()
-      if (e.code === 'KeyC') openCollection()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+  // gestionnaire clavier toujours à jour, mais abonné une seule fois (et non à chaque rendu)
+  const onKey = useEffectEvent((e) => {
+    const g = useGame.getState()
+    if (g.screen !== 'playing' || g.reading !== null) return
+    if (e.code === 'KeyM') toggleSound()
+    if (e.code === 'KeyC') openCollection()
   })
+  useEffect(() => {
+    const h = (e) => onKey(e)
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [])
 
   // « Collection mise à jour » quand une nouvelle salle est vue
   const [toast, setToast] = useState(null)
@@ -168,16 +170,18 @@ export function Reading() {
     openReading(n)
   }
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') closeRoom()
-      if (view !== 'text') return
-      if (e.key === 'ArrowRight' && i < N - 1) go(i + 1)
-      if (e.key === 'ArrowLeft' && i > 0) go(i - 1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+  // gestionnaire clavier toujours à jour, mais abonné une seule fois (et non à chaque rendu)
+  const onKey = useEffectEvent((e) => {
+    if (e.key === 'Escape') closeRoom()
+    if (view !== 'text') return
+    if (e.key === 'ArrowRight' && i < N - 1) go(i + 1)
+    if (e.key === 'ArrowLeft' && i > 0) go(i - 1)
   })
+  useEffect(() => {
+    const h = (e) => onKey(e)
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [])
 
   const listen = () => {
     audio.click()
