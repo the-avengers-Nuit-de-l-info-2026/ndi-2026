@@ -15,29 +15,30 @@ const Gallery = !DEV_Q
       : null
 
 // Raccourci de test, en développement uniquement : /?world=ia&step=0&beat=3 ouvre directement une étape d'un monde.
-if (import.meta.env.DEV && new URLSearchParams(location.search).has('world')) {
-  const q = new URLSearchParams(location.search)
-  Promise.all([import('./world/actions'), import('./data/rooms'), import('./world/state')]).then(([a, { ROOMS }, { world }]) => {
-    const i = Math.max(0, ROOMS.findIndex((r) => r.id === q.get('world')))
-    const later = (ms, f) => setTimeout(f, ms)
-    later(1200, () => {
-      a.startGame()
-      later(800, () => {
-        a.enterPortal(i)
-        if (!q.has('step')) return
-        // le monde se charge à la demande : on attend qu'il ait démarré son récit
-        const ready = () =>
-          window.__rw?.S.current.phase === 'intro'
-            ? later(600, () => {
-                world.tour.cmd = { goto: +q.get('step') }
-                if (q.has('beat')) later(900, () => (world.tour.cmd = { beat: +q.get('beat') }))
-              })
-            : later(300, ready)
-        ready()
-      })
+const later = (ms, f) => setTimeout(f, ms)
+
+/** Attend que le monde (chargé à la demande) ait démarré son récit, puis saute à l'étape demandée. */
+function jumpToStep(world, q) {
+  if (window.__rw?.S.current.phase !== 'intro') return later(300, () => jumpToStep(world, q))
+  later(600, () => {
+    world.tour.cmd = { goto: +q.get('step') }
+    if (q.has('beat')) later(900, () => (world.tour.cmd = { beat: +q.get('beat') }))
+  })
+}
+
+async function openWorldFromUrl(q) {
+  const [a, { ROOMS }, { world }] = await Promise.all([import('./world/actions'), import('./data/rooms'), import('./world/state')])
+  const i = Math.max(0, ROOMS.findIndex((r) => r.id === q.get('world')))
+  later(1200, () => {
+    a.startGame()
+    later(800, () => {
+      a.enterPortal(i)
+      if (q.has('step')) jumpToStep(world, q)
     })
   })
 }
+
+if (import.meta.env.DEV && DEV_Q.has('world')) openWorldFromUrl(DEV_Q)
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

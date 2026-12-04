@@ -204,7 +204,8 @@ function glowCanvas() {
   gr.addColorStop(1, 'rgba(255,255,255,0)')
   g.fillStyle = gr
   g.fillRect(0, 0, 128, 128)
-  return (GLOW_CANVAS = c)
+  GLOW_CANVAS = c
+  return GLOW_CANVAS
 }
 /** Halo lumineux toujours face caméra. */
 function glowSprite(K, parent, color, scale = 0.1, opacity = 1, p = [0, 0, 0]) {
@@ -1377,7 +1378,8 @@ function protectCanvas() {
     }
   }
   gx.putImageData(img, 0, 0)
-  return (PROTECT_CANVAS = out)
+  PROTECT_CANVAS = out
+  return PROTECT_CANVAS
 }
 const PROTECT_FS = /* glsl */ `
 uniform sampler2D uMap;
@@ -3350,7 +3352,8 @@ function puffCanvas() {
     g.fillStyle = gr
     g.fillRect(0, 0, 128, 128)
   }
-  return (PUFF_CANVAS = c)
+  PUFF_CANVAS = c
+  return PUFF_CANVAS
 }
 /** Fumées / vapeurs : points doux, taille et opacité propres à chaque particule. */
 function puffs(K, parent, n, { color = '#ffffff', size = 0.05, additive = false } = {}) {
