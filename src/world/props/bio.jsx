@@ -2012,6 +2012,26 @@ function updateRibbon(rb, N, P, Gd) {
   rb.geo.attributes.color.needsUpdate = true
 }
 
+/** Largeur et épaisseur du ruban replié entre les résidus i et i + 1 (flèche au bout des brins). */
+function foldedWH(F, i, f) {
+  if (F.strandEnd[i + 1] && F.types[i] === 'E') return [lerp(0.056, 0.012, f), 0.008]
+  if (F.strandEnd[i]) return [lerp(0.012, 0.0075, f), lerp(0.008, 0.0075, f)]
+  const a = RIBBON[F.types[i]] ?? COIL
+  const b = RIBBON[F.types[i + 1]] ?? COIL
+  return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]
+}
+
+/** Tracé aléatoire d'une mini-structure (10 points, pas bornés à 0,02). */
+function miniPath(rg) {
+  const pts = [new THREE.Vector3()]
+  for (let i = 1; i < 10; i++) {
+    const p = pts[i - 1].clone().add(new THREE.Vector3(rg() - 0.5, rg() - 0.5, rg() - 0.5).multiplyScalar(0.022))
+    if (p.length() > 0.02) p.multiplyScalar(0.02 / p.length())
+    pts.push(p)
+  }
+  return pts
+}
+
 function buildProtein(accent) {
   const K = kit()
   const glow = K.g(glowTexture())
@@ -2059,20 +2079,10 @@ function buildProtein(accent) {
   // section repliée par échantillon (hélices en ruban, brins en flèches)
   const wF = new Float32Array(rb.ns)
   const hF = new Float32Array(rb.ns)
-  const resW = (i) => (RIBBON[F.types[i]] ?? COIL)[0]
-  const resH = (i) => (RIBBON[F.types[i]] ?? COIL)[1]
   for (let s = 0; s < rb.ns; s++) {
     const i = Math.min(N - 2, Math.floor(s / SPR))
     const f = s / SPR - i
-    let w = lerp(resW(i), resW(i + 1), f)
-    let h = lerp(resH(i), resH(i + 1), f)
-    if (F.strandEnd[i + 1] && F.types[i] === 'E') {
-      w = lerp(0.056, 0.012, f)
-      h = 0.008
-    } else if (F.strandEnd[i]) {
-      w = lerp(0.012, 0.0075, f)
-      h = lerp(0.008, 0.0075, f)
-    }
+    const [w, h] = foldedWH(F, i, f)
     wF[s] = w
     hF[s] = h
   }
@@ -2090,12 +2100,7 @@ function buildProtein(accent) {
   const PER = 24
   const miniMat = K.m(new THREE.MeshPhysicalMaterial({ roughness: 0.35, clearcoat: 0.6 }))
   for (let m = 0; m < NMINI; m++) {
-    const pts = [new THREE.Vector3()]
-    for (let i = 1; i < 10; i++) {
-      const p = pts[i - 1].clone().add(new THREE.Vector3(rg() - 0.5, rg() - 0.5, rg() - 0.5).multiplyScalar(0.022))
-      if (p.length() > 0.02) p.multiplyScalar(0.02 / p.length())
-      pts.push(p)
-    }
+    const pts = miniPath(rg)
     const geo = K.g(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0034, 4, false))
     geo.center()
     const im = new THREE.InstancedMesh(geo, miniMat, PER)
@@ -4264,11 +4269,43 @@ function updateUnit(U, ang, on, pw, push, idle) {
 
 const fmt1 = (v) => v.toFixed(1).replace('.', ',')
 
+/** Barre d'énergie nette par pas (positive : le pied rend, négative : il freine). */
+function drawNetBar(ctx, RX, net, acc) {
+  const BY = 390
+  const hpx = clamp(net / NET_SCALE, -1, 1) * 100
+  ctx.fillStyle = '#1c2a32'
+  ctx.fillRect(RX, BY - 100, 56, 200)
+  ctx.fillStyle = net >= 0 ? acc : '#d0564f'
+  ctx.fillRect(RX, net >= 0 ? BY - hpx : BY, 56, Math.abs(hpx))
+  ctx.strokeStyle = 'rgba(220,235,240,0.6)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(RX - 6, BY)
+  ctx.lineTo(RX + 62, BY)
+  ctx.stroke()
+  ctx.fillStyle = net >= 0 ? acc : '#e88a7c'
+  ctx.font = `600 24px ${UI_FONT}`
+  ctx.fillText(net >= 0 ? 'positive' : 'négative', RX + 72, BY + (net >= 0 ? -40 : 40))
+  ctx.fillStyle = '#7fa8a4'
+  ctx.font = `500 18px ${UI_FONT}`
+  ctx.fillText('le pied rend', RX + 72, BY - 74)
+  ctx.fillText('le pied freine', RX + 72, BY + 74)
+}
+
+/** Message d'état de l'écran de marche et sa couleur. */
+function gaitMessage(live, s, b1, acc) {
+  if (!live) return ['En veille · pointillés : cheville humaine', '#7fa8a4']
+  if (s < S1) return ['Prothèse passive : le pied ne pousse pas', '#f0b45a']
+  if (s < S2) return [b1 < 1.4 ? 'Mise sous tension…' : 'Le moteur pousse comme un mollet', acc]
+  return ['Effort de marche : −8 % · comme sans amputation', acc]
+}
+
 function drawGaitScreen(ctx, W, H, st) {
   const s = st.s ?? 0
   const b1 = s - S1
   const pw = st.pw ?? 0
   const acc = st.accent ?? '#5fd3bf'
+  const powCol = pw > 0.5 ? acc : '#f0b45a'
   const live = st.active && s > 0.3
   ctx.fillStyle = '#0c151b'
   ctx.fillRect(0, 0, W, H)
@@ -4347,7 +4384,7 @@ function drawGaitScreen(ctx, W, H, st) {
   ctx.lineWidth = 3
   path((p) => lutAt(GT.pow[1], p))
   ctx.setLineDash([])
-  ctx.strokeStyle = pw > 0.5 ? acc : '#f0b45a'
+  ctx.strokeStyle = powCol
   ctx.lineWidth = 5
   path(cur)
   // curseur : instant du pas de la jambe proche
@@ -4375,7 +4412,7 @@ function drawGaitScreen(ctx, W, H, st) {
   ctx.lineTo(X1 - 210, Y0 + 14)
   ctx.stroke()
   ctx.setLineDash([])
-  ctx.strokeStyle = pw > 0.5 ? acc : '#f0b45a'
+  ctx.strokeStyle = powCol
   ctx.lineWidth = 5
   ctx.beginPath()
   ctx.moveTo(X1 - 250, Y0 + 44)
@@ -4389,7 +4426,7 @@ function drawGaitScreen(ctx, W, H, st) {
   ctx.fillStyle = '#9fc7c2'
   ctx.font = `500 22px ${UI_FONT}`
   ctx.fillText('Pic de poussée', RX, 116)
-  ctx.fillStyle = pw > 0.5 ? acc : '#f0b45a'
+  ctx.fillStyle = powCol
   ctx.font = `700 58px ${UI_FONT}`
   ctx.fillText(fmt1(lerp(0.7, 3.4, pw)), RX, 168)
   ctx.fillStyle = '#9fc7c2'
@@ -4397,39 +4434,11 @@ function drawGaitScreen(ctx, W, H, st) {
   ctx.fillText('W/kg', RX + 104, 176)
   ctx.fillText('Énergie nette', RX, 252)
   const net = lerp(NET_WORK[0], NET_WORK[1], pw)
-  const BY = 390
-  const hpx = clamp(net / NET_SCALE, -1, 1) * 100
-  ctx.fillStyle = '#1c2a32'
-  ctx.fillRect(RX, BY - 100, 56, 200)
-  ctx.fillStyle = net >= 0 ? acc : '#d0564f'
-  ctx.fillRect(RX, net >= 0 ? BY - hpx : BY, 56, Math.abs(hpx))
-  ctx.strokeStyle = 'rgba(220,235,240,0.6)'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.moveTo(RX - 6, BY)
-  ctx.lineTo(RX + 62, BY)
-  ctx.stroke()
-  ctx.fillStyle = net >= 0 ? acc : '#e88a7c'
-  ctx.font = `600 24px ${UI_FONT}`
-  ctx.fillText(net >= 0 ? 'positive' : 'négative', RX + 72, BY + (net >= 0 ? -40 : 40))
-  ctx.fillStyle = '#7fa8a4'
-  ctx.font = `500 18px ${UI_FONT}`
-  ctx.fillText('le pied rend', RX + 72, BY - 74)
-  ctx.fillText('le pied freine', RX + 72, BY + 74)
+  drawNetBar(ctx, RX, net, acc)
   // message
   ctx.font = `600 27px ${UI_FONT}`
-  let msg = 'En veille · pointillés : cheville humaine'
-  ctx.fillStyle = '#7fa8a4'
-  if (live && s < S1) {
-    msg = 'Prothèse passive : le pied ne pousse pas'
-    ctx.fillStyle = '#f0b45a'
-  } else if (live && s < S2) {
-    msg = b1 < 1.4 ? 'Mise sous tension…' : 'Le moteur pousse comme un mollet'
-    ctx.fillStyle = acc
-  } else if (live) {
-    msg = 'Effort de marche : −8 % · comme sans amputation'
-    ctx.fillStyle = acc
-  }
+  const [msg, col] = gaitMessage(live, s, b1, acc)
+  ctx.fillStyle = col
   ctx.fillText(msg, 24, H - 40)
 }
 
@@ -4724,6 +4733,23 @@ function heatRGB(v, out) {
 const _heat = [0, 0, 0]
 
 // Schéma de la main (vue paume) pour le panneau : capsules des doigts, paume, et points-capteurs.
+/** Région du schéma de la main sous (x, y) : doigt 0–4, paume 5, sinon −1 ; tip = 1 au bout du doigt. */
+function handRegion(x, y, caps) {
+  let reg = -1
+  let tip = 0
+  for (const c of caps)
+    if (segDist(x, y, c[0], c[1], c[2], c[3]) < c[4] - 3) {
+      reg = c[5]
+      tip = Math.hypot(x - c[2], y - c[3]) < 46 ? 1 : 0
+    }
+  if (reg < 0) {
+    const dx = Math.max(152 - x, 0, x - 272)
+    const dy = Math.max(406 - y, 0, y - 578)
+    if (Math.hypot(dx, dy) <= 31) reg = 5
+  }
+  return [reg, tip]
+}
+
 const HAND_DIAG = (() => {
   const caps = [
     [112, 560, 50, 402, 24, 0],
@@ -4736,18 +4762,7 @@ const HAND_DIAG = (() => {
   for (let y = 130; y < 640; y += 12)
     for (let x0 = 20; x0 < 340; x0 += 12) {
       const x = x0 + ((y - 130) % 24 ? 6 : 0)
-      let reg = -1
-      let tip = 0
-      for (const c of caps)
-        if (segDist(x, y, c[0], c[1], c[2], c[3]) < c[4] - 3) {
-          reg = c[5]
-          tip = Math.hypot(x - c[2], y - c[3]) < 46 ? 1 : 0
-        }
-      if (reg < 0) {
-        const dx = Math.max(152 - x, 0, x - 272)
-        const dy = Math.max(406 - y, 0, y - 578)
-        if (Math.hypot(dx, dy) <= 31) reg = 5
-      }
+      const [reg, tip] = handRegion(x, y, caps)
       if (reg >= 0) dots.push([x, y, reg, tip])
     }
   return { caps, dots }
@@ -5269,6 +5284,75 @@ function buildHand(accent) {
   return { own: K.own, root, board, hand, peach, peachMesh, digits, palmPad, ledRing, cuffMat, dentU, heat, effDots, affDots, nerveE, nerveA, eff, aff, Hg, accentC: new THREE.Color(accent) }
 }
 
+const _grasp = { y: 1, g: 0, l: 0 }
+/** Consignes de la main tirées du récit : hauteur (1 = au-dessus), fermeture (1 = contact, > 1 = serre), levée. */
+function graspTargets(s, b1, st) {
+  const o = _grasp
+  o.y = 1
+  o.g = 0
+  o.l = 0
+  if (s > 0 && s < S1) {
+    // sans retour sensoriel, la main serre beaucoup trop
+    o.y = 1 - easeInOut(seg(s, 0.3, 1.6)) + easeInOut(seg(s, 4.4, 5.6))
+    o.g = (easeInOut(seg(s, 1.6, 2.4)) + 0.6 * easeInOut(seg(s, 2.4, 3.5))) * (1 - easeInOut(seg(s, 3.8, 4.6)))
+  } else if (s >= S1) {
+    // avec le toucher : prise douce, puis on soulève
+    o.y = 1 - easeInOut(seg(b1, 2.5, 3.7))
+    o.g = 1.08 * easeInOut(seg(b1, 3.7, 4.6))
+    o.l = easeInOut(seg(b1, 5.2, 7))
+  }
+  // on ne lâche pas une pêche soulevée, on ne soulève pas sans la tenir
+  if (st.lift > 0.01) {
+    o.g = Math.max(o.g, 1.02)
+    o.y = 0
+  }
+  if (st.g < 0.97) o.l = 0
+  return o
+}
+
+/** Capteurs de la main : coussinets, halos de contact, pistes et bosses ; renvoie la force totale. */
+function drawSensors(R, st, t) {
+  let F = 0
+  for (let i = 0; i < 6; i++) {
+    const p = st.press[i]
+    F += p * 1.6
+    heatRGB(p, _heat)
+    const pad = i < 5 ? R.digits[i].pad : R.palmPad
+    pad.emissive.setRGB(_heat[0] / 255, _heat[1] / 255, _heat[2] / 255)
+    pad.emissiveIntensity = 0.04 + st.on * (0.35 + 1.4 * smooth(p, 0, 0.5))
+    let dent = st.dent * 0.6
+    if (i < 5) dent = R.digits[i].touch ? st.dent : 0
+    R.dentU.uDent.value[i].w = dent
+    const sp = R.heat[i]
+    const a = st.on * smooth(p, 0.05, 0.35) * (i < 5 ? 1 : 0.5)
+    sp.material.color.setRGB(_heat[0] / 255, _heat[1] / 255, _heat[2] / 255)
+    sp.material.opacity = a
+    sp.visible = a > 0.01
+    if (i < 5) R.digits[i].traceMat.emissiveIntensity = st.on * (0.25 + 1.5 * p * (0.5 + 0.5 * Math.sin(t * 14 - i * 1.3)))
+  }
+  return F
+}
+
+/** Influx nerveux : commandes vers la main, sensations vers le cerveau. */
+function pulseNerves(R, st, t, k, F) {
+  const act = clamp(st.gv * 0.8 + 0.25 * k)
+  for (let i = 0; i < 2; i++) {
+    const sp = R.eff[i]
+    const u = fract(t * 0.9 + i * 0.5)
+    R.nerveE.getPointAt(1 - u, sp.position)
+    sp.material.opacity = act * bump(u, 0, 1)
+    sp.visible = sp.material.opacity > 0.01
+  }
+  const sense = st.on * clamp(F / 3)
+  for (let i = 0; i < 3; i++) {
+    const sp = R.aff[i]
+    const u = fract(t * 1.3 + i / 3)
+    R.nerveA.getPointAt(u, sp.position)
+    sp.material.opacity = sense * bump(u, 0, 1)
+    sp.visible = sp.material.opacity > 0.01
+  }
+}
+
 function Hand({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildHand(accent))
@@ -5289,25 +5373,7 @@ function Hand({ clock, accent }) {
     const L = lab.current
 
     // consignes tirées du récit : hauteur (1 = au-dessus), fermeture (1 = contact, > 1 = serre), levée
-    let yT = 1
-    let gT = 0
-    let lT = 0
-    if (s > 0 && s < S1) {
-      // sans retour sensoriel, la main serre beaucoup trop
-      yT = 1 - easeInOut(seg(s, 0.3, 1.6)) + easeInOut(seg(s, 4.4, 5.6))
-      gT = (easeInOut(seg(s, 1.6, 2.4)) + 0.6 * easeInOut(seg(s, 2.4, 3.5))) * (1 - easeInOut(seg(s, 3.8, 4.6)))
-    } else if (s >= S1) {
-      // avec le toucher : prise douce, puis on soulève
-      yT = 1 - easeInOut(seg(b1, 2.5, 3.7))
-      gT = 1.08 * easeInOut(seg(b1, 3.7, 4.6))
-      lT = easeInOut(seg(b1, 5.2, 7))
-    }
-    // on ne lâche pas une pêche soulevée, on ne soulève pas sans la tenir
-    if (st.lift > 0.01) {
-      gT = Math.max(gT, 1.02)
-      yT = 0
-    }
-    if (st.g < 0.97) lT = 0
+    const { y: yT, g: gT, l: lT } = graspTargets(s, b1, st)
     const gPrev = st.g
     st.y = damp(st.y, yT, 6, dt)
     st.g = damp(st.g, gT, 7, dt)
@@ -5339,46 +5405,14 @@ function Hand({ clock, accent }) {
     st.press[5] = touch * 0.35 + over * 0.8
 
     // capteurs : coussinets, halos de contact, pistes et bosses
-    let F = 0
-    for (let i = 0; i < 6; i++) {
-      const p = st.press[i]
-      F += p * 1.6
-      heatRGB(p, _heat)
-      const pad = i < 5 ? R.digits[i].pad : R.palmPad
-      pad.emissive.setRGB(_heat[0] / 255, _heat[1] / 255, _heat[2] / 255)
-      pad.emissiveIntensity = 0.04 + st.on * (0.35 + 1.4 * smooth(p, 0, 0.5))
-      let dent = st.dent * 0.6
-      if (i < 5) dent = R.digits[i].touch ? st.dent : 0
-      R.dentU.uDent.value[i].w = dent
-      const sp = R.heat[i]
-      const a = st.on * smooth(p, 0.05, 0.35) * (i < 5 ? 1 : 0.5)
-      sp.material.color.setRGB(_heat[0] / 255, _heat[1] / 255, _heat[2] / 255)
-      sp.material.opacity = a
-      sp.visible = a > 0.01
-      if (i < 5) R.digits[i].traceMat.emissiveIntensity = st.on * (0.25 + 1.5 * p * (0.5 + 0.5 * Math.sin(t * 14 - i * 1.3)))
-    }
+    const F = drawSensors(R, st, t)
     st.F = F
 
     // nerfs : commandes vers la main (bleu), sensations vers le cerveau (couleur de la salle)
     R.affDots.color.setRGB(0.35, 0.39, 0.42).lerp(R.accentC, st.on)
     R.affDots.opacity = 0.3 + 0.5 * st.on
     R.effDots.opacity = 0.25 + 0.35 * k
-    const act = clamp(st.gv * 0.8 + 0.25 * k)
-    for (let i = 0; i < 2; i++) {
-      const sp = R.eff[i]
-      const u = fract(t * 0.9 + i * 0.5)
-      R.nerveE.getPointAt(1 - u, sp.position)
-      sp.material.opacity = act * bump(u, 0, 1)
-      sp.visible = sp.material.opacity > 0.01
-    }
-    const sense = st.on * clamp(F / 3)
-    for (let i = 0; i < 3; i++) {
-      const sp = R.aff[i]
-      const u = fract(t * 1.3 + i / 3)
-      R.nerveA.getPointAt(u, sp.position)
-      sp.material.opacity = sense * bump(u, 0, 1)
-      sp.visible = sp.material.opacity > 0.01
-    }
+    pulseNerves(R, st, t, k, F)
     R.cuffMat.emissiveIntensity = 0.3 + 1.6 * st.on * (0.6 + 0.4 * Math.sin(t * 5))
     R.ledRing.material.emissiveIntensity = 0.5 + 0.3 * Math.sin(t * 1.6) + 0.6 * k
 
