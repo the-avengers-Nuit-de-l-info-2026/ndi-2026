@@ -648,6 +648,38 @@ function buildCells(accent) {
 
 const STEM_COL = [new THREE.Color('#7fcfc0'), new THREE.Color('#8af0b8'), new THREE.Color('#b99be8')]
 
+/** Cellule fille qui se spécialise : neurone (dendrites), cellule cardiaque (battements) ou cellule du foie. */
+function differentiate(R, kd, i, df, born, t) {
+  if (i === 0) {
+    // le neurone garde son corps cellulaire et change de couleur
+    kd.round.scale.set(born * lerp(1, 0.68, df), born * lerp(1, 0.68, df), born * lerp(0.75, 0.6, df))
+    kd.m.color.lerpColors(STEM_COL[1], STEM_COL[2], df)
+    kd.m.emissive.copy(kd.m.color).multiplyScalar(0.5)
+    for (let lv = 0; lv < 3; lv++) {
+      const gk = seg(df, 0.1 + 0.27 * lv, 0.45 + 0.27 * lv)
+      for (const d of R.dendrites[lv]) d.geo.setDrawRange(0, Math.floor((d.n * gk) / 3) * 3)
+    }
+  } else {
+    const sc = born * (1 - smooth(df, 0.2, 0.7))
+    kd.round.scale.set(sc, sc, sc * 0.75)
+    kd.round.visible = sc > 0.001
+    kd.m.color.copy(STEM_COL[1])
+    kd.m.emissive.copy(STEM_COL[1]).multiplyScalar(0.5)
+    const grow = smooth(df, 0.3, 1)
+    if (i === 1) {
+      // cardiomyocyte : contraction rythmique + flash calcique
+      const beatPh = fract(t * 1.1)
+      const contr = Math.pow(Math.max(0, Math.sin(beatPh * Math.PI * 2)), 5) * smooth(df, 0.8, 1)
+      R.heart.scale.set(grow * (1 - 0.09 * contr), grow * (1 + 0.05 * contr), grow)
+      R.heart.visible = grow > 0.001
+      R.heartMat.emissiveIntensity = 0.1 + 0.9 * contr
+    } else {
+      R.liver.scale.set(0.058 * grow, 0.05 * grow, 0.036 * grow)
+      R.liver.visible = grow > 0.001
+    }
+  }
+}
+
 function Cells({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildCells(accent))
@@ -733,34 +765,7 @@ function Cells({ clock, accent }) {
       const born = smooth(dv, 0.25, 0.55)
       kd.m.opacity = 0.82
       kd.m.emissiveIntensity = 0.9 * (1 - df) + 0.3
-      if (i === 0) {
-        // le neurone garde son corps cellulaire et change de couleur
-        kd.round.scale.set(born * lerp(1, 0.68, df), born * lerp(1, 0.68, df), born * lerp(0.75, 0.6, df))
-        kd.m.color.lerpColors(stemCol[1], stemCol[2], df)
-        kd.m.emissive.copy(kd.m.color).multiplyScalar(0.5)
-        for (let lv = 0; lv < 3; lv++) {
-          const gk = seg(df, 0.1 + 0.27 * lv, 0.45 + 0.27 * lv)
-          for (const d of R.dendrites[lv]) d.geo.setDrawRange(0, Math.floor((d.n * gk) / 3) * 3)
-        }
-      } else {
-        const sc = born * (1 - smooth(df, 0.2, 0.7))
-        kd.round.scale.set(sc, sc, sc * 0.75)
-        kd.round.visible = sc > 0.001
-        kd.m.color.copy(stemCol[1])
-        kd.m.emissive.copy(stemCol[1]).multiplyScalar(0.5)
-        const grow = smooth(df, 0.3, 1)
-        if (i === 1) {
-          // cardiomyocyte : contraction rythmique + flash calcique
-          const beatPh = fract(t * 1.1)
-          const contr = Math.pow(Math.max(0, Math.sin(beatPh * Math.PI * 2)), 5) * smooth(df, 0.8, 1)
-          R.heart.scale.set(grow * (1 - 0.09 * contr), grow * (1 + 0.05 * contr), grow)
-          R.heart.visible = grow > 0.001
-          R.heartMat.emissiveIntensity = 0.1 + 0.9 * contr
-        } else {
-          R.liver.scale.set(0.058 * grow, 0.05 * grow, 0.036 * grow)
-          R.liver.visible = grow > 0.001
-        }
-      }
+      differentiate(R, kd, i, df, born, t)
       // les cellules spécialisées tournent doucement
       kd.grp.rotation.y = 0.35 * Math.sin(t * 0.4 + i * 2) * smooth(b2, 4, 6)
       show(L.kids[i], k * smooth(b2, 3.4 + 0.35 * i, 4.4 + 0.35 * i), kd.grp.position.x, kd.grp.position.y + (i === 2 ? -0.1 : 0.1), 0.1)
@@ -1274,29 +1279,8 @@ const FLIGHT = 1.8 // durée d'un vol de caisse (s)
 const LOAD = 0.8 // chargement avant décollage
 const GAP = 1.0 // une caisse par seconde
 
-function drawCovaxMap(ctx, W, H, st) {
-  const P = MAP_PANEL
-  ctx.fillStyle = '#0b1620'
-  ctx.fillRect(0, 0, W, H)
-  ctx.fillStyle = '#a9d6e5'
-  ctx.font = `600 30px ${UI_FONT}`
-  ctx.textAlign = 'left'
-  ctx.fillText('COVAX : partager les vaccins', P.mx, 50)
-  const s = st.s ?? 0
-  const t = st.t ?? 0
-  drawWorld(ctx, P.mx, P.my, P.mw, P.mh, 'rgba(120,150,172,0.38)', 3.4)
-  // temps 0 : les pays riches servis en premier
-  const rich = s > 0.5 && s < S1 + 1.5 ? 1 : 0
-  if (rich) {
-    ctx.fillStyle = 'rgba(240,176,90,0.9)'
-    for (const [lon, lat] of richDots()) {
-      ctx.beginPath()
-      ctx.arc(mapX(lon, P.mx, P.mw), mapY(lat, P.my, P.mh), 4, 0, TAU)
-      ctx.fill()
-    }
-  }
-  // destinations livrées
-  const arrived = st.arrived ?? 0
+/** Destinations livrées : point lumineux, puis onde à l'arrivée. */
+function drawDeliveries(ctx, P, st, arrived) {
   for (let n = 0; n < Math.min(arrived, 64); n++) {
     const [lon, lat] = COVAX_DEST[n % COVAX_DEST.length]
     const x = mapX(lon, P.mx, P.mw)
@@ -1321,6 +1305,32 @@ function drawCovaxMap(ctx, W, H, st) {
       ctx.stroke()
     }
   }
+}
+
+function drawCovaxMap(ctx, W, H, st) {
+  const P = MAP_PANEL
+  ctx.fillStyle = '#0b1620'
+  ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = '#a9d6e5'
+  ctx.font = `600 30px ${UI_FONT}`
+  ctx.textAlign = 'left'
+  ctx.fillText('COVAX : partager les vaccins', P.mx, 50)
+  const s = st.s ?? 0
+  const t = st.t ?? 0
+  drawWorld(ctx, P.mx, P.my, P.mw, P.mh, 'rgba(120,150,172,0.38)', 3.4)
+  // temps 0 : les pays riches servis en premier
+  const rich = s > 0.5 && s < S1 + 1.5 ? 1 : 0
+  if (rich) {
+    ctx.fillStyle = 'rgba(240,176,90,0.9)'
+    for (const [lon, lat] of richDots()) {
+      ctx.beginPath()
+      ctx.arc(mapX(lon, P.mx, P.mw), mapY(lat, P.my, P.mh), 4, 0, TAU)
+      ctx.fill()
+    }
+  }
+  // destinations livrées
+  const arrived = st.arrived ?? 0
+  drawDeliveries(ctx, P, st, arrived)
   ctx.textAlign = 'left'
   if (s >= S2) {
     const c = clamp((s - S2) / 2.5)
@@ -1631,6 +1641,41 @@ function Vial({ o, clock, accent }) {
   const map = useScreen(MAP_PANEL.cw, MAP_PANEL.ch, drawCovaxMap)
   const pstate = useRef({ s: 0, t: 0, b1: 0, arrived: 0 })
 
+  // COVAX : chargement, décollage, vol en arc vers la carte
+  const flyCovax = (R, ps, s, b1, t) => {
+  const P = MAP_PANEL
+  const active = s >= S1
+  let arrived = 0
+  if (active) arrived = Math.max(0, Math.floor((b1 - LOAD - FLIGHT) / GAP) + 1)
+  ps.arrived = arrived
+  map.tick(t, ps, 12)
+  for (let j = 0; j < R.fly.length; j++) {
+    const f = R.fly[j]
+    // vol n ≡ j (mod 6) le plus récent
+    const tj = b1 - j * GAP
+    const n = j + 6 * Math.floor(tj / (6 * GAP))
+    const u = b1 - n * GAP // temps depuis le début du chargement de ce vol
+    const on = active && tj >= 0 && u >= 0 && u < LOAD + FLIGHT
+    f.g.visible = on
+    if (!on) continue
+    const [lon, lat] = COVAX_DEST[n % COVAX_DEST.length]
+    const tx = ((mapX(lon, P.mx, P.mw) / P.cw) - 0.5) * P.w + P.x
+    const ty = P.y + (0.5 - mapY(lat, P.my, P.mh) / P.ch) * P.h
+    const appear = smooth(u, 0, 0.25)
+    f.v.g.position.set(0, 0.1 - 0.1 * smooth(u, 0.25, 0.55), 0)
+    f.v.g.visible = u < 0.7
+    f.lid.rotation.x = -1.9 * (1 - smooth(u, 0.5, 0.78))
+    const p = easeInOut(seg(u, LOAD, LOAD + FLIGHT))
+    const q = 1 - p
+    // courbe de Bézier quadratique : pile → au-dessus → point de la carte
+    const cx = (R.launch.x + tx) / 2
+    const cy = Math.max(R.launch.y, ty) + 0.45
+    const cz = 0.25
+    f.g.position.set(q * q * R.launch.x + 2 * q * p * cx + p * p * tx, q * q * R.launch.y + 2 * q * p * cy + p * p * ty, q * q * R.launch.z + 2 * q * p * cz + p * p * (P.z + 0.06))
+    f.g.rotation.set(0.3 * bump(p, 0, 1), 0.5 * p, 0.2 * Math.sin(p * Math.PI))
+    f.g.scale.setScalar(appear * (1 - 0.8 * smooth(p, 0.55, 1)))
+  }
+  }
   useFrame((state, delta) => {
     const R = ref.current
     const ps = pstate.current
@@ -1700,41 +1745,7 @@ function Vial({ o, clock, accent }) {
       show(L.mrna, k * smooth(b1, 3.4, 4.0) * (1 - smooth(b1, 6.0, 6.6)), R.C.x - 0.02, R.C.y + 0.1, 0.25)
       show(L.spike, k * smooth(b1, 4.6, 5.2) * (1 - smooth(s, S2 + 4, S2 + 5)), R.C.x + 0.16, R.C.y + 0.25, 0.12)
       show(L.ab, k * smooth(b1, 6.4, 7.0), R.C.x - 0.2, R.C.y - 0.24, 0.2)
-    } else {
-      // COVAX : chargement, décollage, vol en arc vers la carte
-      const P = MAP_PANEL
-      const active = s >= S1
-      let arrived = 0
-      if (active) arrived = Math.max(0, Math.floor((b1 - LOAD - FLIGHT) / GAP) + 1)
-      ps.arrived = arrived
-      map.tick(t, ps, 12)
-      for (let j = 0; j < R.fly.length; j++) {
-        const f = R.fly[j]
-        // vol n ≡ j (mod 6) le plus récent
-        const tj = b1 - j * GAP
-        const n = j + 6 * Math.floor(tj / (6 * GAP))
-        const u = b1 - n * GAP // temps depuis le début du chargement de ce vol
-        const on = active && tj >= 0 && u >= 0 && u < LOAD + FLIGHT
-        f.g.visible = on
-        if (!on) continue
-        const [lon, lat] = COVAX_DEST[n % COVAX_DEST.length]
-        const tx = ((mapX(lon, P.mx, P.mw) / P.cw) - 0.5) * P.w + P.x
-        const ty = P.y + (0.5 - mapY(lat, P.my, P.mh) / P.ch) * P.h
-        const appear = smooth(u, 0, 0.25)
-        f.v.g.position.set(0, 0.1 - 0.1 * smooth(u, 0.25, 0.55), 0)
-        f.v.g.visible = u < 0.7
-        f.lid.rotation.x = -1.9 * (1 - smooth(u, 0.5, 0.78))
-        const p = easeInOut(seg(u, LOAD, LOAD + FLIGHT))
-        const q = 1 - p
-        // courbe de Bézier quadratique : pile → au-dessus → point de la carte
-        const cx = (R.launch.x + tx) / 2
-        const cy = Math.max(R.launch.y, ty) + 0.45
-        const cz = 0.25
-        f.g.position.set(q * q * R.launch.x + 2 * q * p * cx + p * p * tx, q * q * R.launch.y + 2 * q * p * cy + p * p * ty, q * q * R.launch.z + 2 * q * p * cz + p * p * (P.z + 0.06))
-        f.g.rotation.set(0.3 * bump(p, 0, 1), 0.5 * p, 0.2 * Math.sin(p * Math.PI))
-        f.g.scale.setScalar(appear * (1 - 0.8 * smooth(p, 0.55, 1)))
-      }
-    }
+    } else flyCovax(R, ps, s, b1, t)
   })
 
   return (
@@ -2178,6 +2189,36 @@ function drawConfidence(ctx, W, H) {
   }
 }
 
+/** Section (largeur, épaisseur) et couleur de confiance du ruban, par échantillon. */
+function ribbonSection(R, rb, eS, N, colK) {
+  for (let sI = 0; sI < rb.ns; sI++) {
+    const fi = sI / SPR
+    const i = Math.min(N - 2, Math.floor(fi))
+    const f = fi - i
+    const e = lerp(eS[i], eS[i + 1], f)
+    const end = sI === 0 || sI === rb.ns - 1
+    rb.sw[sI] = end ? 0.002 : lerp(0.0075, R.wF[sI], e)
+    rb.sh[sI] = end ? 0.002 : lerp(0.0075, R.hF[sI], e)
+    const ri = f < 0.5 ? i : i + 1
+    rb.sc[sI * 3] = lerp(R.neutral.r, R.confC[ri * 3], colK)
+    rb.sc[sI * 3 + 1] = lerp(R.neutral.g, R.confC[ri * 3 + 1], colK)
+    rb.sc[sI * 3 + 2] = lerp(R.neutral.b, R.confC[ri * 3 + 2], colK)
+  }
+}
+
+/** La galaxie des structures prédites apparaît mini-protéine par mini-protéine. */
+function growMinis(minis, b2) {
+  for (const mm of minis) {
+    for (let j = 0; j < mm.data.length; j++) {
+      const d = mm.data[j]
+      const a = smooth(b2, d.at, d.at + 0.8)
+      _m4.compose(d.p, d.q, _v.setScalar(Math.max(0.001, a * d.sc)))
+      mm.im.setMatrixAt(j, _m4)
+    }
+    mm.im.instanceMatrix.needsUpdate = true
+  }
+}
+
 function Protein({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildProtein(accent))
@@ -2247,19 +2288,7 @@ function Protein({ clock, accent }) {
     R.beads.visible = foldAll < 0.999
     // section et couleurs par échantillon
     const colK = smooth(b1, 4.2, 7.0)
-    for (let sI = 0; sI < rb.ns; sI++) {
-      const fi = sI / SPR
-      const i = Math.min(N - 2, Math.floor(fi))
-      const f = fi - i
-      const e = lerp(eS[i], eS[i + 1], f)
-      const end = sI === 0 || sI === rb.ns - 1
-      rb.sw[sI] = end ? 0.002 : lerp(0.0075, R.wF[sI], e)
-      rb.sh[sI] = end ? 0.002 : lerp(0.0075, R.hF[sI], e)
-      const ri = f < 0.5 ? i : i + 1
-      rb.sc[sI * 3] = lerp(R.neutral.r, R.confC[ri * 3], colK)
-      rb.sc[sI * 3 + 1] = lerp(R.neutral.g, R.confC[ri * 3 + 1], colK)
-      rb.sc[sI * 3 + 2] = lerp(R.neutral.b, R.confC[ri * 3 + 2], colK)
-    }
+    ribbonSection(R, rb, eS, N, colK)
     updateRibbon(rb, N, P, Gd)
 
     // rotation de la structure repliée
@@ -2278,15 +2307,7 @@ function Protein({ clock, accent }) {
     const gal = smooth(b2, 0, 1)
     R.galaxy.visible = b2 > 0
     R.spin.rotation.y = t * 0.05
-    for (const mm of R.minis) {
-      for (let j = 0; j < mm.data.length; j++) {
-        const d = mm.data[j]
-        const a = smooth(b2, d.at, d.at + 0.8)
-        _m4.compose(d.p, d.q, _v.setScalar(Math.max(0.001, a * d.sc)))
-        mm.im.setMatrixAt(j, _m4)
-      }
-      mm.im.instanceMatrix.needsUpdate = true
-    }
+    growMinis(R.minis, b2)
     R.dustMat.opacity = 0.85 * gal
 
     show(L.chain, k * smooth(s, 0.5, 1.5) * (1 - smooth(b1, 1.5, 2.3)), -0.3, 1.2, 0.15)
@@ -3463,6 +3484,24 @@ function buildBioreactor(accent) {
   return { own: K.own, root, vessel, stirrer, bubbles, cells, cellData, innerGlow, medium, motorLed, rotor, beltTex, vials, stream, plunger, capLed }
 }
 
+/** Place un flacon sur le convoyeur, le remplit puis le bouche ; renvoie le poste où il se trouve. */
+function placeVial(v, x, f, dwell, span) {
+  v.g.position.set(x, BELT_Y, 0.36)
+  v.g.scale.setScalar(0.4 * smooth(x, V_X0 - 0.001, V_X0 + 0.08) * (1 - smooth(x, V_X0 + span - 0.12, V_X0 + span - 0.02)))
+  const atFill = Math.abs(x - FILL_X) < 0.004 && f > 0.8
+  const atCap = Math.abs(x - CAP_X) < 0.004 && f > 0.8
+  let lvl = atFill ? dwell : 0
+  if (x > FILL_X + 0.004) lvl = 1
+  v.liquid.scale.y = Math.max(0.0001, 0.15 * lvl)
+  v.liquid.visible = lvl > 0.001
+  let cap = atCap ? smooth(dwell, 0.15, 0.6) : 0
+  if (x > CAP_X + 0.004) cap = 1
+  v.cap.visible = cap > 0
+  v.cap.position.y = 0.12 * (1 - cap)
+  if (atFill) return 'fill'
+  return atCap ? 'cap' : ''
+}
+
 function Bioreactor({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildBioreactor(accent))
@@ -3525,20 +3564,9 @@ function Bioreactor({ clock, accent }) {
     for (let j = 0; j < NVIAL; j++) {
       const v = R.vials[j]
       const x = V_X0 + ((((j * V_STEP + offset) % span) + span) % span)
-      v.g.position.set(x, BELT_Y, 0.36)
-      v.g.scale.setScalar(0.4 * smooth(x, V_X0 - 0.001, V_X0 + 0.08) * (1 - smooth(x, V_X0 + span - 0.12, V_X0 + span - 0.02)))
-      const atFill = Math.abs(x - FILL_X) < 0.004 && f > 0.8
-      const atCap = Math.abs(x - CAP_X) < 0.004 && f > 0.8
-      let lvl = atFill ? dwell : 0
-      if (x > FILL_X + 0.004) lvl = 1
-      if (atFill) filling = st.run
-      if (atCap) capping = st.run
-      v.liquid.scale.y = Math.max(0.0001, 0.15 * lvl)
-      v.liquid.visible = lvl > 0.001
-      let cap = atCap ? smooth(dwell, 0.15, 0.6) : 0
-      if (x > CAP_X + 0.004) cap = 1
-      v.cap.visible = cap > 0
-      v.cap.position.y = 0.12 * (1 - cap)
+      const at = placeVial(v, x, f, dwell, span)
+      if (at === 'fill') filling = st.run
+      if (at === 'cap') capping = st.run
     }
     R.stream.visible = filling > 0.5 && dwell < 0.9
     R.stream.scale.y = 0.13
@@ -3854,6 +3882,54 @@ function buildBrain(o, accent) {
 
 const _wp = new THREE.Vector3()
 
+/** Nœuds du réseau : position (chaos → couches), activité et « vu » par la loupe. */
+function drawNodes(R, ord, wave, t, dt, sweeping) {
+  for (let i = 0; i < R.NN; i++) {
+    for (let c = 0; c < 3; c++) R.cur[i * 3 + c] = lerp(R.chaos[i * 3 + c], R.order[i * 3 + c], ord) + (1 - ord) * 0.006 * Math.sin(t * 0.7 + R.phase[i] + c)
+    _wp.set(R.cur[i * 3], R.cur[i * 3 + 1], R.cur[i * 3 + 2]).applyMatrix4(R.brainG.matrixWorld)
+    const d = Math.hypot(_wp.x - R.lens.position.x, _wp.y - R.lens.position.y)
+    const rev = sweeping ? 1 - smooth(d, 0.085, 0.13) : 0
+    R.seen[i] = Math.max(R.seen[i] * Math.exp(-dt * 0.35), rev)
+    const flick = Math.pow(0.5 + 0.5 * Math.sin(t * R.rate[i] + R.phase[i]), 6)
+    const lw = Math.exp(-Math.pow((fract(wave - R.layer[i] / 4 + 0.5) - 0.5) * 5, 2))
+    R.act[i] = lerp(flick, lw, ord)
+    const sv = Math.max(R.seen[i], ord)
+    const bright = lerp(0.25 + 0.55 * flick, 0.35 + 0.65 * R.act[i], sv)
+    // ambre diffus (boîte noire) → turquoise lisible
+    _c.setRGB(lerp(0.85, 0.35, sv) * bright, lerp(0.55, 0.95, sv) * bright, lerp(0.75, 0.88, sv) * bright)
+    R.nodes.setColorAt(i, _c)
+    _m4.compose(_v.set(R.cur[i * 3], R.cur[i * 3 + 1], R.cur[i * 3 + 2]), _q.identity(), _v2.setScalar(0.009 + 0.006 * R.act[i] * sv))
+    R.nodes.setMatrixAt(i, _m4)
+  }
+  R.nodes.instanceMatrix.needsUpdate = true
+  R.nodes.instanceColor.needsUpdate = true
+}
+
+/** Liaisons du réseau : orientation, longueur et couleur selon l'activité. */
+function drawLinks(R, ord, wave) {
+  for (let e = 0; e < R.NE; e++) {
+    const a = R.edges[e * 2]
+    const b = R.edges[e * 2 + 1]
+    _v.set(R.cur[a * 3], R.cur[a * 3 + 1], R.cur[a * 3 + 2])
+    _v2.set(R.cur[b * 3], R.cur[b * 3 + 1], R.cur[b * 3 + 2])
+    _wp.subVectors(_v2, _v)
+    const len = _wp.length()
+    _wp.divideScalar(len || 1)
+    _q.setFromUnitVectors(Y_AXIS, _wp)
+    _v.add(_v2).multiplyScalar(0.5)
+    _m4.compose(_v, _q, _v2.set(0.0018, len, 0.0018))
+    R.links.setMatrixAt(e, _m4)
+    const sv = Math.min(Math.max(R.seen[a], ord), Math.max(R.seen[b], ord))
+    const fire = Math.min(R.act[a], R.act[b])
+    const flow = ord * Math.exp(-Math.pow((fract(wave - (R.layer[a] + 0.5) / 4 + 0.5) - 0.5) * 6, 2))
+    const br = lerp(0.1 + 0.25 * fire, 0.18 + 0.5 * fire + 0.6 * flow, sv)
+    _c.setRGB(lerp(0.7, 0.3, sv) * br, lerp(0.5, 0.9, sv) * br, lerp(0.7, 0.85, sv) * br)
+    R.links.setColorAt(e, _c)
+  }
+  R.links.instanceMatrix.needsUpdate = true
+  R.links.instanceColor.needsUpdate = true
+}
+
 function Brain({ o, clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildBrain(o, accent))
@@ -3930,46 +4006,8 @@ function Brain({ o, clock, accent }) {
       // nœuds : position (chaos → couches), activité, « vu » par la loupe
       const ord = easeInOut(seg(b2, 0.2, 2.8))
       const wave = fract(t * 0.45)
-      for (let i = 0; i < R.NN; i++) {
-        for (let c = 0; c < 3; c++) R.cur[i * 3 + c] = lerp(R.chaos[i * 3 + c], R.order[i * 3 + c], ord) + (1 - ord) * 0.006 * Math.sin(t * 0.7 + R.phase[i] + c)
-        _wp.set(R.cur[i * 3], R.cur[i * 3 + 1], R.cur[i * 3 + 2]).applyMatrix4(R.brainG.matrixWorld)
-        const d = Math.hypot(_wp.x - R.lens.position.x, _wp.y - R.lens.position.y)
-        const rev = sweeping ? 1 - smooth(d, 0.085, 0.13) : 0
-        R.seen[i] = Math.max(R.seen[i] * Math.exp(-dt * 0.35), rev)
-        const flick = Math.pow(0.5 + 0.5 * Math.sin(t * R.rate[i] + R.phase[i]), 6)
-        const lw = Math.exp(-Math.pow((fract(wave - R.layer[i] / 4 + 0.5) - 0.5) * 5, 2))
-        R.act[i] = lerp(flick, lw, ord)
-        const sv = Math.max(R.seen[i], ord)
-        const bright = lerp(0.25 + 0.55 * flick, 0.35 + 0.65 * R.act[i], sv)
-        // ambre diffus (boîte noire) → turquoise lisible
-        _c.setRGB(lerp(0.85, 0.35, sv) * bright, lerp(0.55, 0.95, sv) * bright, lerp(0.75, 0.88, sv) * bright)
-        R.nodes.setColorAt(i, _c)
-        _m4.compose(_v.set(R.cur[i * 3], R.cur[i * 3 + 1], R.cur[i * 3 + 2]), _q.identity(), _v2.setScalar(0.009 + 0.006 * R.act[i] * sv))
-        R.nodes.setMatrixAt(i, _m4)
-      }
-      R.nodes.instanceMatrix.needsUpdate = true
-      R.nodes.instanceColor.needsUpdate = true
-      for (let e = 0; e < R.NE; e++) {
-        const a = R.edges[e * 2]
-        const b = R.edges[e * 2 + 1]
-        _v.set(R.cur[a * 3], R.cur[a * 3 + 1], R.cur[a * 3 + 2])
-        _v2.set(R.cur[b * 3], R.cur[b * 3 + 1], R.cur[b * 3 + 2])
-        _wp.subVectors(_v2, _v)
-        const len = _wp.length()
-        _wp.divideScalar(len || 1)
-        _q.setFromUnitVectors(Y_AXIS, _wp)
-        _v.add(_v2).multiplyScalar(0.5)
-        _m4.compose(_v, _q, _v2.set(0.0018, len, 0.0018))
-        R.links.setMatrixAt(e, _m4)
-        const sv = Math.min(Math.max(R.seen[a], ord), Math.max(R.seen[b], ord))
-        const fire = Math.min(R.act[a], R.act[b])
-        const flow = ord * Math.exp(-Math.pow((fract(wave - (R.layer[a] + 0.5) / 4 + 0.5) - 0.5) * 6, 2))
-        const br = lerp(0.1 + 0.25 * fire, 0.18 + 0.5 * fire + 0.6 * flow, sv)
-        _c.setRGB(lerp(0.7, 0.3, sv) * br, lerp(0.5, 0.9, sv) * br, lerp(0.7, 0.85, sv) * br)
-        R.links.setColorAt(e, _c)
-      }
-      R.links.instanceMatrix.needsUpdate = true
-      R.links.instanceColor.needsUpdate = true
+      drawNodes(R, ord, wave, t, dt, sweeping)
+      drawLinks(R, ord, wave)
       const lp = R.lens.position
       show(L.box, k * frost, -0.05, 1.27, 0.15)
       show(L.audit, k * smooth(b1, 1.2, 2.0) * (1 - smooth(b2, 3.5, 4.5)), lp.x - 0.06, lp.y + 0.2, lp.z + 0.02)
