@@ -32,6 +32,26 @@ export const easeInOut = (t) => {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
 }
 /** Oscillation 0..1 de période p secondes. */
+/**
+ * Valeur d'une grandeur selon le temps `b` du récit : `idle` hors visite (b < 0, objet au repos),
+ * sinon celle du temps b ; une valeur omise reprend celle du temps précédent.
+ * Paramètres fixes (pas de tableau) : appelée à chaque image sans rien allouer.
+ */
+export function atBeat(b, idle, v0, v1 = v0, v2 = v1, v3 = v2) {
+  if (b < 0) return idle
+  if (b === 0) return v0
+  if (b === 1) return v1
+  if (b === 2) return v2
+  return v3
+}
+
+/** Rang de v parmi des seuils croissants : 0 sous le premier, 1 sous le second… limits.length au-delà. */
+export function band(v, limits) {
+  let i = 0
+  while (i < limits.length && v >= limits[i]) i++
+  return i
+}
+
 export const pulse = (t, p = 1) => 0.5 + 0.5 * Math.sin((t / p) * Math.PI * 2)
 
 /** Matériaux PBR réalistes (à créer dans un useMemo, et à libérer). */
