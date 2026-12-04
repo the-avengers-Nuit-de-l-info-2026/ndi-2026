@@ -857,17 +857,20 @@ function helixPart(K, i0, i1, seq, M, special, specialMats) {
     out.compose(pos, _q, ONE)
     return out
   }
+  const addSpecial = () => {
+  for (let h = 0; h < 2; h++) {
+    const o = new THREE.Mesh(M.capsule, specialMats[h])
+    place(h ? B : A, _m4).decompose(o.position, o.quaternion, o.scale)
+    g.add(o)
+  }
+  }
   let r = 0
   for (let i = i0; i <= i1; i++) {
     helixPt(i, 0, A)
     helixPt(i, 1, B)
     mid.addVectors(A, B).multiplyScalar(0.5)
     if (i === special) {
-      for (let h = 0; h < 2; h++) {
-        const o = new THREE.Mesh(M.capsule, specialMats[h])
-        place(h ? B : A, _m4).decompose(o.position, o.quaternion, o.scale)
-        g.add(o)
-      }
+      addSpecial()
       continue
     }
     rungs.setMatrixAt(r, place(A, _m4))
@@ -1912,9 +1915,8 @@ const _pw = new THREE.Vector3()
 const _g = new THREE.Vector3()
 
 /** P : positions des résidus (3N), Gd : guides de largeur (3N). Les largeurs/couleurs par échantillon sont déjà dans rb.sw/sh/sc. */
-function updateRibbon(rb, N, P, Gd) {
-  const { sp, ns } = rb
-  // 1. Catmull-Rom uniforme sur les résidus
+/** Spline de Catmull-Rom uniforme sur les résidus (SPR points par résidu). */
+function catmullRom(sp, P, N) {
   for (let i = 0; i < N - 1; i++) {
     const i0 = Math.max(0, i - 1) * 3
     const i1 = i * 3
@@ -1934,6 +1936,12 @@ function updateRibbon(rb, N, P, Gd) {
       }
     }
   }
+}
+
+function updateRibbon(rb, N, P, Gd) {
+  const { sp, ns } = rb
+  // 1. Catmull-Rom uniforme sur les résidus
+  catmullRom(sp, P, N)
   const last = (ns - 1) * 3
   sp[last] = P[(N - 1) * 3]
   sp[last + 1] = P[(N - 1) * 3 + 1]
@@ -4998,6 +5006,18 @@ function closestSample(dg, C) {
 }
 
 /** Préhension adaptative : flexion couplée jusqu'au premier contact, puis les phalanges suivantes se referment une à une. */
+/** Revient juste avant le contact, puis replie les phalanges suivantes jusqu'au contact. */
+function closeAfterContact(dg, a, jc, C) {
+  for (let j = 0; j < 3; j++) a[j] = Math.max(dg.open[j], a[j] - 0.01 * COUPLE[j])
+  for (let j = jc + 1; j < 3; j++) {
+    while (a[j] < dg.max[j]) {
+      a[j] += 0.01
+      setDigit(dg, a)
+      if (digitHit(dg, j, C) >= 0) break
+    }
+  }
+}
+
 function solveDigit(dg, C) {
   const a = dg.open.slice()
   let jc = -1
@@ -5011,17 +5031,7 @@ function solveDigit(dg, C) {
     jc = digitHit(dg, 0, C)
     if (!free) break
   }
-  if (jc >= 0) {
-    // revenir juste avant le contact
-    for (let j = 0; j < 3; j++) a[j] = Math.max(dg.open[j], a[j] - 0.01 * COUPLE[j])
-    for (let j = jc + 1; j < 3; j++) {
-      while (a[j] < dg.max[j]) {
-        a[j] += 0.01
-        setDigit(dg, a)
-        if (digitHit(dg, j, C) >= 0) break
-      }
-    }
-  }
+  if (jc >= 0) closeAfterContact(dg, a, jc, C)
   setDigit(dg, a)
   return a
 }
