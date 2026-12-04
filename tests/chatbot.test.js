@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CONFIDENCE_STOP, MAX_CHARS, MAX_REPLIES, MIN_REPLIES, buildVerdict, createInterrogation, verdictText } from '../src/chatbot/engine'
 import { FORBIDDEN, aside, isRespectful, isValidReply, leadObservation, localProvider, safeProvider } from '../src/chatbot/provider'
 import { ASIDES, EXIT_LINE, INTENTS, INTRO, PUNCHLINES, QUESTIONS, REACTIONS, STUBBORN, UNRELIABLE_NOTE, chooseQuestion, fill, pick } from '../src/chatbot/questions'
-import { WEIGHTS, analyse, assess, excerpt, flat, regularity, similarity, words } from '../src/chatbot/signals'
+import { WEIGHTS, analyse, assess, asWritten, excerpt, flat, regularity, similarity, words } from '../src/chatbot/signals'
 
 /* ---------- Outils ---------- */
 
@@ -111,6 +111,20 @@ describe('détective : outils de texte', () => {
     expect(excerpt('deux\n  lignes')).toBe('deux lignes')
   })
 
+  it('asWritten retrouve le passage tel que le visiteur l’a écrit', () => {
+    expect(asWritten('Bof, ÇA DÉPEND des jours', 'ca depend')).toBe('ÇA DÉPEND')
+    expect(asWritten('d’un côté, oui', "d'un cote")).toBe('d’un côté')
+    expect(asWritten('ca depend', 'ca depend')).toBe('ca depend') // écrit sans accent : cité sans accent
+    // accents décomposés (e + accent combinant) : le passage est rendu entier
+    expect(asWritten('cafe\u0301 froid', 'cafe')).toBe('café')
+    // un mot entier passe avant un morceau de mot
+    expect(asWritten('même moi, ça me fatigue', 'me')).toBe('me')
+    expect(asWritten('les neutres', 'neutre')).toBe('neutre')
+    // introuvable ou vide : l’extrait est rendu tel quel
+    expect(asWritten('rien à voir', 'un chiffre')).toBe('un chiffre')
+    expect(asWritten('texte', '')).toBe('')
+  })
+
   it('mesure la ressemblance de deux réponses', () => {
     expect(similarity('le tram en panne', 'le tram en panne')).toBe(1)
     expect(similarity('le tram en panne', 'une pizza froide')).toBe(0)
@@ -189,7 +203,7 @@ describe('détective : signaux de style', () => {
 
   it('formules types d’assistant', () => {
     expect(signal('formules', 'En tant qu’IA, je n’ai pas de nez.').v).toBe(1)
-    expect(signal('formules', 'Il est important de noter que tout va bien.').fact).toContain('il est important de noter')
+    expect(signal('formules', 'Il est important de noter que tout va bien.').fact).toBe('la formule « Il est important de noter »')
     expect(signal('formules', 'Je suis une intelligence artificielle.').v).toBe(1)
     expect(signal('formules', 'je ne suis pas une IA, promis')).toBeUndefined()
     expect(signal('formules', 'Oui.', Q.ia).v).toBe(0.5)
@@ -200,7 +214,11 @@ describe('détective : signaux de style', () => {
   it('prudence : refuser de trancher une question triviale', () => {
     expect(signal('prudence', 'Cela dépend des goûts.', Q.ananas).v).toBe(0.8)
     expect(signal('prudence', 'Cela dépend : d’un côté oui, de l’autre non.', Q.ananas).v).toBe(1)
-    expect(signal('prudence', 'ça dépend des jours', Q.agace).v).toBe(0.4)
+    expect(signal('prudence', 'ça dépend des jours', Q.agace)).toMatchObject({ v: 0.4, fact: 'un refus de trancher (« ça dépend »)' })
+    // la citation reprend ce que le visiteur a écrit, accents et apostrophes compris
+    expect(signal('prudence', 'Difficile à dire…', Q.ananas).fact).toBe('un refus de trancher (« Difficile à dire »)')
+    expect(signal('prudence', 'bof, d’un côté oui', Q.ananas).fact).toBe('un refus de trancher (« d’un côté »)')
+    expect(signal('prudence', 'Évidemment !', Q.lundi).fact).toBe('un avis tranché (« Évidemment »)')
     expect(signal('prudence', 'crime', Q.ananas)).toMatchObject({ v: -0.6, fact: 'un avis tranché (« crime »)' })
     expect(signal('prudence', 'ananas', Q.ananas).fact).toBe('un avis tranché en quelques mots')
     expect(signal('prudence', 'Le sucré relève le salé et la tomate apprécie ça depuis que le monde est monde, voilà mon avis', Q.ananas)).toBeUndefined()

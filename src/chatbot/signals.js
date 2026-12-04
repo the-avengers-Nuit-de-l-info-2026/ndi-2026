@@ -40,6 +40,34 @@ export function excerpt(text, max = 60) {
   return s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`
 }
 
+const wordEdge = (c) => !c || !/[a-z0-9]/.test(c)
+
+/**
+ * Retrouve dans la réponse le passage qui correspond à un extrait « à plat », pour citer ce que le visiteur
+ * a vraiment écrit (« ça dépend », pas « ca depend »). Un mot entier est préféré à un morceau de mot.
+ */
+export function asWritten(text, needle) {
+  if (!needle) return ''
+  const src = String(text).normalize('NFC')
+  const from = [] // from[i] : position, dans la réponse, du i-ème caractère à plat
+  let f = ''
+  for (let i = 0; i < src.length; i++) {
+    const c = flat(src[i])
+    for (let k = 0; k < c.length; k++) from.push(i)
+    f += c
+  }
+  let at = -1
+  for (let i = f.indexOf(needle); i >= 0; i = f.indexOf(needle, i + 1)) {
+    if (at < 0) at = i
+    if (wordEdge(f[i - 1]) && wordEdge(f[i + needle.length])) {
+      at = i
+      break
+    }
+  }
+  if (at < 0) return needle
+  return src.slice(from[at], from[at + needle.length - 1] + 1)
+}
+
 const seconds = (ms) => {
   const n = Math.max(1, Math.round(ms / 1000))
   return `${n} seconde${n > 1 ? 's' : ''}`
@@ -101,8 +129,8 @@ function forme({ text, question }) {
   if (list) return { v: 1, fact: 'une réponse mise en page comme un rapport (liste ou titres)' }
   const links = count(f, TRANSITIONS)
   const sentences = text.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p.trim().length > 12).length
-  if (links.length >= 2) return { v: 0.8, fact: `des transitions de rapport (« ${links[0]} », « ${links[1]} »)` }
-  if (text.length > 200 && sentences >= 2 && links.length === 1) return { v: 0.7, fact: `${sentences} phrases enchaînées par « ${links[0]} »` }
+  if (links.length >= 2) return { v: 0.8, fact: `des transitions de rapport (« ${asWritten(text, links[0])} », « ${asWritten(text, links[1])} »)` }
+  if (text.length > 200 && sentences >= 2 && links.length === 1) return { v: 0.7, fact: `${sentences} phrases enchaînées par « ${asWritten(text, links[0])} »` }
   if (text.length > 280 && sentences >= 3) return { v: 0.5, fact: `${sentences} phrases bien rangées, ${text.length} caractères` }
   if (text.length <= 80 && !/[.…]$/.test(text.trim())) return { v: -0.4, fact: 'une phrase courte, sans apprêt' }
   return null
@@ -153,7 +181,7 @@ function formules({ text, question }) {
   const f = flat(text)
   for (const re of AI_PHRASES) {
     const m = f.match(re)
-    if (m) return { v: 1, fact: `la formule « ${m[0]} »` }
+    if (m) return { v: 1, fact: `la formule « ${asWritten(text, m[0])} »` }
   }
   if (question.intent === 'aveu' && /^(?:oui|yes|affirmatif|exact|correct)\b/.test(f.trim())) {
     return { v: 0.5, fact: 'un « oui » quand je vous demande si vous êtes une IA' }
@@ -174,12 +202,12 @@ function prudence({ text, question }) {
   const hedges = count(f, opinion ? [...HEDGES, ...CHOICE_HEDGES] : HEDGES)
   if (hedges.length) {
     const dodge = hedges.length > 1 ? 1 : 0.8 // esquiver une question qui demandait de trancher
-    return { v: opinion ? dodge : 0.4, fact: `un refus de trancher (« ${hedges[0]} »)` }
+    return { v: opinion ? dodge : 0.4, fact: `un refus de trancher (« ${asWritten(text, hedges[0])} »)` }
   }
   if (!opinion) return null
   const blunt = hasWord(tokens(text), BLUNT)
   if (words(text).length <= 12 || blunt.length || text.includes('!')) {
-    return { v: -0.6, fact: blunt.length ? `un avis tranché (« ${blunt[0]} »)` : 'un avis tranché en quelques mots' }
+    return { v: -0.6, fact: blunt.length ? `un avis tranché (« ${asWritten(text, blunt[0])} »)` : 'un avis tranché en quelques mots' }
   }
   return null
 }
@@ -233,10 +261,10 @@ function ancrage({ text, question }) {
   const anchors = [...count(f, MOMENTS), ...hasWord(t, THINGS)]
   if (/\d/.test(text)) anchors.push('un chiffre')
   const generic = count(f, GENERIC)
-  const shown = [...self.slice(0, 1), ...anchors].slice(0, 3).map((a) => `« ${a.trim()} »`)
+  const shown = [...self.slice(0, 1), ...anchors].slice(0, 3).map((a) => `« ${asWritten(text, a.trim())} »`)
   if (!generic.length && self.length && anchors.length) return { v: -0.8, fact: `des détails bien à vous (${shown.join(', ')})` }
   if (!generic.length && (self.length || anchors.length)) return { v: -0.5, fact: `un détail personnel (${shown.join(', ')})` }
-  if (generic.length && !self.length) return { v: 0.7, fact: `des généralités (« ${generic[0].trim()} »), sans « je » ni détail daté` }
+  if (generic.length && !self.length) return { v: 0.7, fact: `des généralités (« ${asWritten(text, generic[0].trim())} »), sans « je » ni détail daté` }
   if (!self.length && !anchors.length && text.length > 40) return { v: 0.5, fact: 'ni « je », ni lieu, ni moment : une réponse sans ancrage' }
   return null
 }
@@ -250,10 +278,10 @@ function humeur({ text }) {
   if (ORDERS.some((re) => re.test(f))) return { v: -0.3, fact: 'une tentative de me donner des ordres', kind: 'order' }
   const moody = count(f, MOODY)
   if (moody.length || /\p{Extended_Pictographic}/u.test(text) || /\?!|!\?/.test(text)) {
-    return { v: -0.6, fact: moody.length ? `de l’humeur (« ${moody[0]} »)` : 'de l’humeur dans la ponctuation' }
+    return { v: -0.6, fact: moody.length ? `de l’humeur (« ${asWritten(text, moody[0])} »)` : 'de l’humeur dans la ponctuation' }
   }
   const helpful = count(f, HELPFUL)
-  if (helpful.length) return { v: 0.6, fact: `un ton de service après-vente (« ${helpful[0]} »)` }
+  if (helpful.length) return { v: 0.6, fact: `un ton de service après-vente (« ${asWritten(text, helpful[0])} »)` }
   return null
 }
 
@@ -279,8 +307,8 @@ function savoir({ text, question, metrics: m }) {
   if (text.length >= 90 && hits.length) {
     const fast = m.reliable && (m.pasted || (m.ms > 0 && text.length / (m.ms / 1000) > 8))
     return fast
-      ? { v: 0.9, fact: `une synthèse savante (« ${hits[0]} ») servie en ${seconds(m.ms || 1000)}` }
-      : { v: 0.6, fact: `une synthèse savante (« ${hits[0]} »)` }
+      ? { v: 0.9, fact: `une synthèse savante (« ${asWritten(text, hits[0])} ») servie en ${seconds(m.ms || 1000)}` }
+      : { v: 0.6, fact: `une synthèse savante (« ${asWritten(text, hits[0])} »)` }
   }
   return null
 }
