@@ -98,8 +98,11 @@ const TOE_OFF = 0.5
 const HEEL_UP = 0.2
 const LIFT = 0.09
 const qa = new THREE.Quaternion()
-const qb = new THREE.Quaternion()
 const qc = new THREE.Quaternion()
+// pool de quaternions temporaires pour l'animation procédurale (grandit une fois, puis réutilisé)
+const QPOOL = []
+let qi = 0
+const tmpQuat = () => QPOOL[qi++] ?? (QPOOL[qi - 1] = new THREE.Quaternion())
 
 /** Matériau d'hologramme : contour lumineux (Fresnel), lignes de balayage, léger scintillement. */
 export function holoMaterial(color) {
@@ -379,8 +382,14 @@ export default function Avatar({ look, motion, variant = 'visitor', holo = null 
       tmpQ.copy(tmpP).invert().multiply(tmpD).multiply(tmpP).multiply(b.userData.rest)
       b.quaternion.copy(tmpQ)
     }
-    const R = (ax, a) => qb.setFromAxisAngle(ax, a).clone()
-    const comp = (...qs) => qs.reduce((acc, q) => acc.multiply(q), new THREE.Quaternion())
+    // Quaternions temporaires pris dans un pool remis à zéro à chaque image : ~35 allocations
+    // par avatar et par image évitées (les valeurs ne servent que pendant cette image).
+    qi = 0
+    const R = (ax, a) => tmpQuat().setFromAxisAngle(ax, a)
+    const comp = (a, b, c) => {
+      const q = tmpQuat().copy(a).multiply(b)
+      return c ? q.multiply(c) : q
+    }
 
     // Bassin : il tourne avec la jambe qui avance et s'abaisse du côté de la jambe en l'air ;
     // les épaules tournent dans l'autre sens et la tête reste face au chemin.

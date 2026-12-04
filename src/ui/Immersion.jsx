@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { audio } from '../audio'
 import { useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
@@ -73,19 +73,21 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
     setTick((n) => n + 1)
   }
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.code === 'Space') {
-        e.preventDefault()
-        toggle()
-      }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') e.preventDefault()
-      if (e.key === 'ArrowRight' && ev < events.length - 1) pick(ev + 1)
-      if (e.key === 'ArrowLeft' && ev > 0) pick(ev - 1)
+  // gestionnaire clavier toujours à jour, mais abonné une seule fois (et non à chaque rendu)
+  const onKey = useEffectEvent((e) => {
+    if (e.code === 'Space') {
+      e.preventDefault()
+      toggle()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') e.preventDefault()
+    if (e.key === 'ArrowRight' && ev < events.length - 1) pick(ev + 1)
+    if (e.key === 'ArrowLeft' && ev > 0) pick(ev - 1)
   })
+  useEffect(() => {
+    const h = (e) => onKey(e)
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [])
 
   return (
     <div className={`imm imm--${era}`} style={{ '--accent': room.accent }} role="dialog" aria-modal="true" aria-label={`Voyage dans le temps : ${room.title}`}>

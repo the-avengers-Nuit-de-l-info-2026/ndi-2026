@@ -48,12 +48,19 @@ export const readCount = (id) =>
     return snap.exists() ? snap.data().count : 0
   })
 
-/** Ajoute 1 au compteur puis renvoie sa valeur. */
+/** Ajoute 1 au compteur, sans relire sa valeur (un seul aller-retour). Renvoie true, ou null en cas d'échec. */
+export const inc = (id) =>
+  safe(async ({ db, doc, setDoc, increment }) => {
+    await setDoc(doc(db, 'counters', id), { count: increment(1) }, { merge: true })
+    return true
+  })
+
+/** Ajoute 1 au compteur puis renvoie sa valeur (deux allers-retours : à réserver aux valeurs affichées). */
 export const bump = (id) =>
   safe(async ({ db, doc, setDoc, getDoc, increment }) => {
     const ref = doc(db, 'counters', id)
     await setDoc(ref, { count: increment(1) }, { merge: true })
-    const snap = await getDoc(ref)
+    const snap = await getDoc(ref) // greenskill-ignore : la valeur exacte est affichée au joueur
     return snap.data()?.count ?? null
   })
 
@@ -65,7 +72,7 @@ export function countVisit() {
   } catch {
     /* stockage indisponible : on compte quand même */
   }
-  bump('visits')
+  inc('visits') // valeur non utilisée : pas de relecture
 }
 
 /**
@@ -78,7 +85,7 @@ export async function countJourney(roomId) {
   const n = await bump(`world-${roomId}`)
   if (n !== null) {
     store.set('musee-worlds-done', [...done, roomId])
-    bump('journeys')
+    inc('journeys') // valeur non utilisée : pas de relecture
   }
   return n
 }

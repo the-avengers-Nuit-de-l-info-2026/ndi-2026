@@ -779,6 +779,10 @@ const fresh = () => ({
 
 const newClock = () => ({ active: false, t: 0, beat: 0, bt: 0, k: 0 })
 
+// ciel des mondes spatiaux, et futur du monde « aube » (lever de soleil)
+const SPACE_SKY = { past: ['#0b0a1a', '#3a2a4a'], present: ['#070a1c', '#2a3a5a'], future: ['#03040f', '#3a2a6a'] }
+const DAWN_FUTURE = ['#2a2350', '#ffb36b']
+
 export default function RoomWorld({ index }) {
   const room = ROOMS[index]
   const look = WORLDS[room.id] ?? WORLDS.ecole
@@ -803,6 +807,18 @@ export default function RoomWorld({ index }) {
   const spot = useRef()
   const spotTarget = useMemo(() => new THREE.Object3D(), [])
   const C = useMemo(() => ({ a: new THREE.Color(), b: new THREE.Color(), c: new THREE.Color() }), [])
+  // Palettes du ciel (passé → présent → futur) calculées une fois par monde, et non à chaque image :
+  // plus d'objets recréés ni de couleurs hexadécimales réanalysées 60 fois par seconde.
+  const skyPal = useMemo(() => {
+    const skies = look.extra === 'space' ? SPACE_SKY : ERA_SKY
+    const future = room.id === 'aube' ? DAWN_FUTURE : skies.future
+    const pal = (a, b, c) => [new THREE.Color(a), new THREE.Color(b), new THREE.Color(c)]
+    return {
+      top: pal(skies.past[0], skies.present[0], future[0]),
+      horizon: pal(skies.past[1], skies.present[1], future[1]),
+      sun: pal(ERA_SUN.past, ERA_SUN.present, ERA_SUN.future),
+    }
+  }, [look.extra, room.id])
   const eraSmooth = useRef(0)
 
   const skyUniforms = useMemo(
@@ -1166,16 +1182,13 @@ export default function RoomWorld({ index }) {
     const eraNow = ERA_INDEX[eraOf(sNow.year)]
     eraSmooth.current += (eraNow - eraSmooth.current) * (1 - Math.exp(-dt * 1.2))
     const e = eraSmooth.current
-    const mix3 = (arr, out) => {
+    const mix3 = (pal, out) => {
       const i = Math.min(1, Math.floor(e))
-      const f = e - i
-      return out.set(arr[i]).lerp(C.c.set(arr[i + 1]), f)
+      return out.copy(pal[i]).lerp(pal[i + 1], e - i)
     }
-    const skies = look.extra === 'space' ? { past: ['#0b0a1a', '#3a2a4a'], present: ['#070a1c', '#2a3a5a'], future: ['#03040f', '#3a2a6a'] } : ERA_SKY
-    const dawn = room.id === 'aube' ? { ...skies, future: ['#2a2350', '#ffb36b'] } : skies
-    mix3([dawn.past[0], dawn.present[0], dawn.future[0]], skyUniforms.uTop.value)
-    mix3([dawn.past[1], dawn.present[1], dawn.future[1]], skyUniforms.uHorizon.value)
-    mix3([ERA_SUN.past, ERA_SUN.present, ERA_SUN.future], skyUniforms.uSunColor.value)
+    mix3(skyPal.top, skyUniforms.uTop.value)
+    mix3(skyPal.horizon, skyUniforms.uHorizon.value)
+    mix3(skyPal.sun, skyUniforms.uSunColor.value)
     skyUniforms.uBottom.value.copy(skyUniforms.uHorizon.value).multiplyScalar(0.35)
     skyUniforms.uStars.value = look.extra === 'space' ? 1 : clamp(e - 1, 0, 1)
     skyUniforms.uSun.value = look.extra === 'space' ? 0.35 : room.id === 'aube' && e > 1.5 ? 1 : lerp(1, 0.35, clamp(e - 1, 0, 1))
