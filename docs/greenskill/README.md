@@ -65,6 +65,7 @@ node .claude/skills/greenskill-analyser/scripts/scan.mjs --rules
 | Allocations de l'animation d'un avatar | 17,5 Mo/min | 0,1 Mo/min (mesuré) |
 | CPU de ce chemin | 55 ms/min | 2,4 ms/min (mesuré) |
 | Requêtes Firestore par visite | 2 | 1 |
+| Poids des modèles 3D compressés | 14,00 Mo | 4,37 Mo (−69 %, rendu identique) |
 
 Détails, diffs et faux positifs : [rapport-musee.md](rapport-musee.md).
 

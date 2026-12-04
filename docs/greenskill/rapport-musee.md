@@ -10,14 +10,14 @@
 | 🟠 moyen | 23 | 16 |
 | 🟡 faible | 21 | 21 |
 
-Les 10 constats 🔴 restants : 4 modèles glb (action manuelle, voir plus bas) et 6 faux positifs vérifiés.
+Après compression des modèles (§6), le scanner tombe à 🔴 7 : 1 avatar volontairement non compressé et 6 faux positifs vérifiés.
 
 ## Constats confirmés (par impact décroissant)
 
 | # | Règle | Emplacement | Ressource | Fréquence | Gravité | Statut |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | GS-R3F-002/001 `.clone()` + `new Quaternion` par image | `src/world/Avatar.jsx:382-383` | MEM/CPU | par image × avatars | 🔴 | ✅ corrigé |
-| 2 | GS-ASSET-001 glb non compressés (14,6 Mo au total) | `public/models/*.glb` | NET/GPU/DISK | par visiteur | 🔴 | 📋 action manuelle |
+| 2 | GS-ASSET-001 glb non compressés (14,6 Mo au total) | `public/models/*.glb` | NET/GPU/DISK | par visiteur | 🔴 | ✅ corrigé (sauf avatars, voir §6) |
 | 3 | GS-R3F-004 palette du ciel recréée par image (objets + 12 couleurs hex réanalysées) | `src/world/RoomWorld.jsx:1245` | MEM/CPU | par image | 🟠 | ✅ corrigé |
 | 4 | GS-R3F-004 tableau de collisions recréé par image | `src/world/Player.jsx:219` | MEM | par image | 🟠 | ✅ corrigé |
 | 5 | GS-NET-002 relecture Firestore inutile après incrément | `src/services/backend.js:55` | NET | par visite / fin de monde | 🟠 | ✅ corrigé |
@@ -81,6 +81,25 @@ Quatre `useEffect` sans tableau de dépendances retiraient et réabonnaient l'é
 Remplacés par `useEffectEvent` (React 19.2+) : le gestionnaire lit toujours l'état courant, l'abonnement
 est fait une fois. Aucun écouteur de l'application n'utilise `stopPropagation`, donc l'ordre n'a pas d'effet.
 
+### 6. Modèles 3D : WebP + meshopt (`blender/compress_models.sh`)
+Textures converties en WebP (qualité 85), géométrie compressée et quantifiée (`EXT_meshopt_compression`,
+`KHR_mesh_quantization`) avec gltf-transform 4.5. drei `useGLTF` décode meshopt sans configuration.
+
+| Modèle | Avant | Après | Gain |
+| --- | --- | --- | --- |
+| `atrium.glb` | 7,71 Mo | 2,19 Mo | −72 % |
+| `guide.glb` | 3,65 Mo | 1,54 Mo | −58 % |
+| `pavilion.glb` | 2,20 Mo | 0,54 Mo | −75 % |
+| `wall_column.glb` | 0,42 Mo | 0,09 Mo | −78 % |
+| `arch_frame.glb` | 9,7 Ko | 6,7 Ko | −31 % |
+| **Total** | **14,00 Mo** | **4,37 Mo** | **−69 % (9,6 Mo de moins par visiteur)** |
+
+**Non compressés volontairement** : `avatar_male/female/hair.glb`. `makeShell()` (`src/world/Avatar.jsx`)
+décale les positions brutes le long des normales pour fabriquer les vêtements : une géométrie quantifiée
+changerait l'échelle de ce décalage. Ils n'ont pas de texture intégrée, donc WebP n'apporte rien (−0,4 %).
+**Vérification** : captures du build de production avant/après (hall, guide, socle, colonnes, vue depuis deux
+positions) : rendu identique à l'œil, aucune erreur JavaScript.
+
 ## Faux positifs écartés (tri par la skill)
 
 | Règle | Emplacement | Raison |
@@ -94,12 +113,7 @@ est fait une fois. Aucun écouteur de l'application n'utilise `stopPropagation`,
 
 ## Actions manuelles recommandées
 
-1. **Compresser les modèles** (premier poste réseau : 14,6 Mo de glb sans compression) :
-   ```bash
-   npx @gltf-transform/cli optimize public/models/atrium.glb public/models/atrium.glb --compress meshopt --texture-compress webp --texture-size 2048
-   ```
-   (idem `guide.glb`, `pavilion.glb`, `avatar_female.glb`), puis vérifier le rendu. Avec drei, `useGLTF`
-   décode meshopt sans changer le code. Gain habituel : −60 à −90 % du poids.
+1. **Relancer `blender/compress_models.sh` après chaque export Blender** : sinon les glb redeviennent lourds.
 2. **Textures du sol** en WebP (`public/textures/floor_*.jpg`, 1,5 Mo) : environ −30 %.
 3. **Cache HTTP** : ajouter dans `firebase.json` un en-tête `Cache-Control: public, max-age=31536000, immutable`
    pour `/assets/**` (fichiers versionnés par Vite) : un visiteur qui revient ne retélécharge rien.
