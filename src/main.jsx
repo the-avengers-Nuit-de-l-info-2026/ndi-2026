@@ -6,13 +6,12 @@ import App from './App.jsx'
 // Galerie des objets 3D, en développement uniquement : http://localhost:5173/?gallery
 // Planche de revue (8 objets à la fois), en développement uniquement : /?sheet=laptop,phone&beat=2
 const DEV_Q = import.meta.env.DEV ? new URLSearchParams(location.search) : null
-const Gallery = !DEV_Q
-  ? null
-  : DEV_Q.has('sheet')
-    ? lazy(() => import('./dev/PropSheet.jsx'))
-    : DEV_Q.has('gallery')
-      ? lazy(() => import('./dev/PropGallery.jsx'))
-      : null
+function devPage(q) {
+  if (q?.has('sheet')) return lazy(() => import('./dev/PropSheet.jsx'))
+  if (q?.has('gallery')) return lazy(() => import('./dev/PropGallery.jsx'))
+  return null
+}
+const Gallery = devPage(DEV_Q)
 
 // Raccourci de test, en développement uniquement : /?world=ia&step=0&beat=3 ouvre directement une étape d'un monde.
 const later = (ms, f) => setTimeout(f, ms)

@@ -91,6 +91,63 @@ function meanderTexture(repeat) {
 
 
 /** Frise peinte propre à chaque salle (comme les murs peints de la salle égyptienne). */
+/** Motif de frise de chaque salle, dessiné dans une case de 64 px commençant en x. */
+const FRIEZE_MOTIFS = {
+  waves(g, x) {
+    g.moveTo(x, 50)
+    g.bezierCurveTo(x + 16, 20, x + 48, 80, x + 64, 50)
+  },
+  sun(g, x) {
+    g.moveTo(x + 32, 18)
+    g.lineTo(x + 32, 78)
+    g.moveTo(x + 10, 30)
+    g.lineTo(x + 54, 66)
+    g.moveTo(x + 54, 30)
+    g.lineTo(x + 10, 66)
+  },
+  glyphs(g, x) {
+    g.rect(x + 14, 22, 12, 24)
+    g.rect(x + 36, 50, 14, 14)
+    g.moveTo(x + 30, 16)
+    g.lineTo(x + 56, 16)
+  },
+  leaves(g, x) {
+    g.ellipse(x + 32, 48, 10, 26, (x / 64) % 2 ? 0.6 : -0.6, 0, Math.PI * 2)
+  },
+  rings(g, x) {
+    g.arc(x + 32, 48, 18, 0, Math.PI * 2)
+    g.moveTo(x + 40, 48)
+    g.arc(x + 32, 48, 8, 0, Math.PI * 2)
+  },
+  books(g, x) {
+    g.rect(x + 12, 26, 10, 40)
+    g.rect(x + 26, 18, 10, 48)
+    g.rect(x + 40, 30, 10, 36)
+  },
+  orbits(g, x) {
+    g.ellipse(x + 32, 48, 26, 10, -0.5, 0, Math.PI * 2)
+    g.moveTo(x + 36, 48)
+    g.arc(x + 32, 48, 4, 0, Math.PI * 2)
+  },
+  cross(g, x) {
+    g.rect(x + 26, 20, 12, 56)
+    g.rect(x + 8, 38, 48, 12)
+  },
+  stars(g, x) {
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 4
+      g.moveTo(x + 32 + Math.cos(a) * 22, 48 + Math.sin(a) * 22)
+      g.lineTo(x + 32 - Math.cos(a) * 22, 48 - Math.sin(a) * 22)
+    }
+  },
+  // motif par défaut : arcades
+  arches(g, x) {
+    g.arc(x + 32, 82, 28, Math.PI, 0)
+    g.moveTo(x + 46, 82)
+    g.arc(x + 32, 82, 14, Math.PI, 0)
+  },
+}
+
 export function friezeTexture(accent, kind) {
   return canvasTexture(
     512,
@@ -105,51 +162,10 @@ export function friezeTexture(accent, kind) {
       g.strokeStyle = accent
       g.fillStyle = '#f1e2b8'
       g.lineWidth = 4
+      const motif = Object.hasOwn(FRIEZE_MOTIFS, kind) ? FRIEZE_MOTIFS[kind] : FRIEZE_MOTIFS.arches
       for (let x = 0; x < w; x += 64) {
         g.beginPath()
-        if (kind === 'waves') {
-          g.moveTo(x, 50)
-          g.bezierCurveTo(x + 16, 20, x + 48, 80, x + 64, 50)
-        } else if (kind === 'sun') {
-          g.moveTo(x + 32, 18)
-          g.lineTo(x + 32, 78)
-          g.moveTo(x + 10, 30)
-          g.lineTo(x + 54, 66)
-          g.moveTo(x + 54, 30)
-          g.lineTo(x + 10, 66)
-        } else if (kind === 'glyphs') {
-          g.rect(x + 14, 22, 12, 24)
-          g.rect(x + 36, 50, 14, 14)
-          g.moveTo(x + 30, 16)
-          g.lineTo(x + 56, 16)
-        } else if (kind === 'leaves') {
-          g.ellipse(x + 32, 48, 10, 26, ((x / 64) % 2 ? 0.6 : -0.6), 0, Math.PI * 2)
-        } else if (kind === 'rings') {
-          g.arc(x + 32, 48, 18, 0, Math.PI * 2)
-          g.moveTo(x + 40, 48)
-          g.arc(x + 32, 48, 8, 0, Math.PI * 2)
-        } else if (kind === 'books') {
-          g.rect(x + 12, 26, 10, 40)
-          g.rect(x + 26, 18, 10, 48)
-          g.rect(x + 40, 30, 10, 36)
-        } else if (kind === 'orbits') {
-          g.ellipse(x + 32, 48, 26, 10, -0.5, 0, Math.PI * 2)
-          g.moveTo(x + 36, 48)
-          g.arc(x + 32, 48, 4, 0, Math.PI * 2)
-        } else if (kind === 'cross') {
-          g.rect(x + 26, 20, 12, 56)
-          g.rect(x + 8, 38, 48, 12)
-        } else if (kind === 'stars') {
-          for (let k = 0; k < 4; k++) {
-            const a = (k * Math.PI) / 4
-            g.moveTo(x + 32 + Math.cos(a) * 22, 48 + Math.sin(a) * 22)
-            g.lineTo(x + 32 - Math.cos(a) * 22, 48 - Math.sin(a) * 22)
-          }
-        } else {
-          g.arc(x + 32, 82, 28, Math.PI, 0)
-          g.moveTo(x + 46, 82)
-          g.arc(x + 32, 82, 14, Math.PI, 0)
-        }
+        motif(g, x)
         g.stroke()
         g.beginPath()
         g.arc(x + 32, 12, 3, 0, Math.PI * 2)

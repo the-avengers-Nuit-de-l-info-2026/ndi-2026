@@ -70,139 +70,140 @@ function* walk(p) {
 
 // ──────────────── Masquage des commentaires et chaînes (positions conservées) ────────────────
 // Le code masqué garde la même longueur et les mêmes retours à la ligne : les index restent valides.
-function maskCLike(src) {
-  const out = src.split('')
-  const blank = (i) => {
-    if (out[i] !== '\n') out[i] = ' '
+const REGEX_AFTER = '(,=:[!&|?{};+-*%<>~^' // après ces caractères (ou en début de fichier), « / » ouvre une regex
+
+/** Masque d'un fichier : copie du source où commentaires et contenus de chaînes deviennent des espaces. */
+class Mask {
+  constructor(src) {
+    this.src = src
+    this.n = src.length
+    this.out = src.split('')
   }
-  const tpl = [] // pile des profondeurs d'accolades dans les ${ } des gabarits
-  let i = 0
-  let prevSig = '' // dernier caractère significatif (pour distinguer regex et division)
-  const n = src.length
-  const inTemplate = () => {
-    // masque le contenu d'un gabarit jusqu'à ` ou ${
-    while (i < n) {
-      const c = src[i]
-      if (c === '\\') {
-        blank(i)
-        blank(i + 1)
-        i += 2
-        continue
-      }
-      if (c === '`') {
-        i++
-        return
-      }
-      if (c === '$' && src[i + 1] === '{') {
-        tpl.push(0)
-        i += 2
-        return
-      }
-      blank(i)
-      i++
-    }
+  blank(i) {
+    if (this.out[i] !== '\n') this.out[i] = ' '
   }
-  while (i < n) {
-    const c = src[i]
-    const d = src[i + 1]
-    if (c === '/' && d === '/') {
-      while (i < n && src[i] !== '\n') blank(i++)
-      continue
+  blankRange(a, b) {
+    for (let k = a; k < b; k++) this.blank(k)
+  }
+  /** Masque jusqu'à la fin de la ligne (commentaire), renvoie la position du retour à la ligne. */
+  toLineEnd(i) {
+    const e = this.src.indexOf('\n', i)
+    const end = e < 0 ? this.n : e
+    this.blankRange(i, end)
+    return end
+  }
+  /** Masque le contenu d'une chaîne ouverte en i par `quote`, renvoie la position après la fermante. */
+  string(i, quote, multiline = false) {
+    const end = quote.length
+    let k = i + end
+    while (k < this.n && !this.src.startsWith(quote, k) && (multiline || this.src[k] !== '\n')) {
+      if (this.src[k] === '\\') this.blank(k++)
+      this.blank(k++)
     }
-    if (c === '/' && d === '*') {
-      blank(i++)
-      blank(i++)
-      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) blank(i++)
-      if (i < n) {
-        blank(i++)
-        blank(i++)
+    return k + end
+  }
+  text() {
+    return this.out.join('')
+  }
+}
+
+/** Masque JS/TS/C# : commentaires, chaînes, gabarits (avec leurs ${ } imbriqués) et regex. */
+class CMask extends Mask {
+  tpl = [] // pile des profondeurs d'accolades dans les ${ } des gabarits
+  prevSig = '' // dernier caractère significatif (pour distinguer regex et division)
+
+  blockComment(i) {
+    const e = this.src.indexOf('*/', i + 2)
+    const end = e < 0 ? this.n : e + 2
+    this.blankRange(i, end)
+    return end
+  }
+  /** Masque le contenu d'un gabarit à partir de i, jusqu'à ` ou ${ ; renvoie la position suivante. */
+  template(i) {
+    this.prevSig = 'x'
+    while (i < this.n) {
+      const c = this.src[i]
+      if (c === '`') return i + 1
+      if (c === '$' && this.src[i + 1] === '{') {
+        this.tpl.push(0)
+        return i + 2
       }
-      continue
+      if (c === '\\') this.blank(i++)
+      this.blank(i++)
     }
+    return i
+  }
+  /** Position du « / » fermant d'un littéral regex ouvert en i, ou -1 si ce n'en est pas un. */
+  regexEnd(i) {
+    let cls = false
+    for (let j = i + 1; j < this.n && this.src[j] !== '\n'; j++) {
+      const c = this.src[j]
+      if (c === '\\') j++
+      else if (c === '[') cls = true
+      else if (c === ']') cls = false
+      else if (c === '/' && !cls) return j
+    }
+    return -1
+  }
+  /** Suit les accolades dans un ${ } ; vrai si `c` ferme le ${ } courant (retour dans le gabarit). */
+  closesInterpolation(c) {
+    const t = this.tpl
+    if (!t.length) return false
+    if (c === '{') t[t.length - 1]++
+    else if (c === '}') {
+      if (t[t.length - 1] === 0) {
+        t.pop()
+        return true
+      }
+      t[t.length - 1]--
+    }
+    return false
+  }
+  /** Traite le code en i, renvoie la position suivante. */
+  step(i) {
+    const c = this.src[i]
+    const d = this.src[i + 1]
+    if (c === '/' && d === '/') return this.toLineEnd(i)
+    if (c === '/' && d === '*') return this.blockComment(i)
     if (c === '"' || c === "'") {
-      i++
       // une chaîne JS ne traverse pas une ligne : on s'arrête au retour (protège du texte JSX « l'histoire »)
-      while (i < n && src[i] !== c && src[i] !== '\n') {
-        if (src[i] === '\\') blank(i++)
-        blank(i++)
-      }
-      i++
-      prevSig = 'x'
-      continue
+      this.prevSig = 'x'
+      return this.string(i, c)
     }
-    if (c === '`') {
-      i++
-      inTemplate()
-      prevSig = 'x'
-      continue
-    }
-    if (c === '/' && (prevSig === '' || '(,=:[!&|?{};+-*%<>~^'.includes(prevSig))) {
-      // littéral d'expression régulière
-      let j = i + 1
-      let cls = false
-      while (j < n && src[j] !== '\n') {
-        if (src[j] === '\\') {
-          j += 2
-          continue
-        }
-        if (src[j] === '[') cls = true
-        else if (src[j] === ']') cls = false
-        else if (src[j] === '/' && !cls) break
-        j++
-      }
-      if (j < n && src[j] === '/') {
-        for (let k = i + 1; k < j; k++) blank(k)
-        i = j + 1
-        prevSig = 'x'
-        continue
+    if (c === '`') return this.template(i + 1)
+    if (c === '/' && REGEX_AFTER.includes(this.prevSig)) {
+      const j = this.regexEnd(i)
+      if (j >= 0) {
+        this.blankRange(i + 1, j)
+        this.prevSig = 'x'
+        return j + 1
       }
     }
-    if (tpl.length) {
-      if (c === '{') tpl[tpl.length - 1]++
-      else if (c === '}') {
-        if (tpl[tpl.length - 1] === 0) {
-          tpl.pop()
-          i++
-          inTemplate()
-          prevSig = 'x'
-          continue
-        }
-        tpl[tpl.length - 1]--
-      }
-    }
-    if (!/\s/.test(c)) prevSig = c
-    i++
+    if (this.closesInterpolation(c)) return this.template(i + 1)
+    if (!/\s/.test(c)) this.prevSig = c
+    return i + 1
   }
-  return out.join('')
+}
+
+// Le code masqué garde la même longueur et les mêmes retours à la ligne : les index restent valides.
+function maskCLike(src) {
+  const m = new CMask(src)
+  for (let i = 0; i < m.n; ) i = m.step(i)
+  return m.text()
 }
 
 function maskPython(src) {
-  const out = src.split('')
-  const blank = (i) => {
-    if (out[i] !== '\n') out[i] = ' '
-  }
+  const m = new Mask(src)
   let i = 0
-  const n = src.length
-  while (i < n) {
+  while (i < m.n) {
     const c = src[i]
-    if (c === '#') {
-      while (i < n && src[i] !== '\n') blank(i++)
-      continue
-    }
-    if (c === '"' || c === "'") {
+    if (c === '#') i = m.toLineEnd(i)
+    else if (c === '"' || c === "'") {
       const triple = src.startsWith(c.repeat(3), i)
-      const end = triple ? c.repeat(3) : c
-      i += end.length
-      while (i < n && !src.startsWith(end, i) && (triple || src[i] !== '\n')) {
-        if (src[i] === '\\') blank(i++)
-        blank(i++)
-      }
-      i += end.length
-      continue
-    }
-    i++
+      i = m.string(i, triple ? c.repeat(3) : c, triple)
+    } else i++
   }
-  return out.join('')
+  return m.text()
 }
 
 // ─────────────────────────────── Outils de position ───────────────────────────────
@@ -221,10 +222,12 @@ function lineIndex(src) {
   }
 }
 
+const CLOSING = { '(': ')', '{': '}', '[': ']' }
+
 /** Index de la parenthèse/accolade fermante correspondant à l'ouvrante en `open`. */
 function matchClose(m, open) {
   const o = m[open]
-  const cl = o === '(' ? ')' : o === '{' ? '}' : ']'
+  const cl = CLOSING[o]
   let depth = 0
   for (let i = open; i < m.length; i++) {
     if (m[i] === o) depth++
@@ -295,9 +298,13 @@ function pyLoopRegions(m) {
 }
 
 // ─────────────────────────────── Analyse d'un fichier de code ───────────────────────────────
-const THREE_ALLOC = /\bnew\s+(?:THREE\.)?(Vector[234]|Quaternion|Euler|Matrix[34]|Color|Box[23]|Sphere|Ray|Raycaster|Plane|Spherical|Object3D|Group|Mesh|\w*Geometry|\w*Material|\w*Texture)\s*\(/g
+const THREE_CLASSES = ['Vector[234]', 'Quaternion', 'Euler', 'Matrix[34]', 'Color', 'Box[23]', 'Sphere', 'Ray', 'Raycaster', 'Plane', 'Spherical', 'Object3D', 'Group', 'Mesh', String.raw`\w*Geometry`, String.raw`\w*Material`, String.raw`\w*Texture`]
+const THREE_ALLOC = new RegExp(String.raw`\bnew\s+(?:THREE\.)?(${THREE_CLASSES.join('|')})\s*\(`, 'g')
+// copies de tableaux/objets : méthodes qui renvoient un nouveau tableau, décomposition, Object.*, Array.from
+const ARRAY_COPIES = [/\.(?:map|filter|slice|concat|flatMap)\s*\(/g, /\[\s*\.\.\./g, /\{\s*\.\.\./g, /\b(?:Object\.(?:keys|values|entries)|Array\.from)\s*\(/g]
 
-function analyseCode(file, src, kind) {
+/** Contexte d'analyse d'un fichier : source masqué, régions et fonction d'ajout de constat (dédoublonné, ignorable). */
+function context(file, src, kind) {
   const findings = []
   const m = kind === 'py' ? maskPython(src) : maskCLike(src)
   const lineOf = lineIndex(src)
@@ -316,16 +323,19 @@ function analyseCode(file, src, kind) {
   const each = (re, fn) => {
     for (const x of m.matchAll(re)) fn(x)
   }
+  return { file, src, m, findings, add, each }
+}
 
-  if (kind === 'py') {
-    const loops = pyLoopRegions(m)
-    each(/\bbpy\.ops\.[\w.]+\s*\(/g, (x) => inside(loops, x.index) && add('GS-PY-001', x.index))
-    each(/\b(open|requests\.\w+|urlopen)\s*\(/g, (x) => inside(loops, x.index) && add('GS-PY-002', x.index))
-    each(/\b\w+\s*\+=\s*[^\n#]*?(["']|\bstr\s*\()/g, (x) => inside(loops, x.index) && add('GS-GEN-001', x.index))
-    each(/\bre\.compile\s*\(/g, (x) => inside(loops, x.index) && add('GS-GEN-004', x.index))
-    return findings
-  }
+function pythonRules({ m, add, each }) {
+  const loops = pyLoopRegions(m)
+  each(/\bbpy\.ops\.[\w.]+\s*\(/g, (x) => inside(loops, x.index) && add('GS-PY-001', x.index))
+  each(/\b(open|requests\.\w+|urlopen)\s*\(/g, (x) => inside(loops, x.index) && add('GS-PY-002', x.index))
+  each(/\b\w+\s*\+=[^\n#]*?(["']|\bstr\s*\()/g, (x) => inside(loops, x.index) && add('GS-GEN-001', x.index))
+  each(/\bre\.compile\s*\(/g, (x) => inside(loops, x.index) && add('GS-GEN-004', x.index))
+}
 
+/** Régions du code JS : boucles, rappels exécutés à chaque image, minuteurs. */
+function regions(m) {
   const loops = loopRegions(m)
   // régions « image par image » : useFrame, requestAnimationFrame, onBeforeRender
   const frames = callRegions(m, /\b(useFrame|requestAnimationFrame|setAnimationLoop)\s*\(/g)
@@ -334,21 +344,22 @@ function analyseCode(file, src, kind) {
     if (j > 0) frames.push([j, matchClose(m, j)])
   }
   const timers = callRegions(m, /\bsetInterval\s*\(/g)
-  const hot = (p) => inside(loops, p) || inside(frames, p)
+  return { loops, frames, timers, hot: (p) => inside(loops, p) || inside(frames, p) }
+}
 
-  // R3F / Three.js : allocations par image
+// R3F / Three.js : allocations par image
+function r3fRules({ add, each }, { frames }) {
   each(THREE_ALLOC, (x) => {
     if (!inside(frames, x.index)) return
     add(/Geometry|Material|Texture/.test(x[1]) ? 'GS-R3F-003' : 'GS-R3F-001', x.index, x[1])
   })
   each(/\.clone\s*\(\s*\)/g, (x) => inside(frames, x.index) && add('GS-R3F-002', x.index))
-  each(/(\.(map|filter|slice|concat|flatMap)\s*\(|\[\s*\.\.\.|\{\s*\.\.\.|\bObject\.(keys|values|entries)\s*\(|\bArray\.from\s*\()/g, (x) => {
-    if (inside(frames, x.index)) add('GS-R3F-004', x.index)
-  })
+  for (const re of ARRAY_COPIES) each(re, (x) => inside(frames, x.index) && add('GS-R3F-004', x.index))
   each(/(?<![.\w$])set[A-Z]\w*\s*\(/g, (x) => inside(frames, x.index) && add('GS-R3F-005', x.index))
   each(/<Canvas\b[^>]*>/g, (x) => !/\bdpr\s*=/.test(x[0]) && add('GS-R3F-006', x.index))
+}
 
-  // Réseau
+function networkRules({ m, add, each }, { loops, frames, timers }) {
   const NET = /\b(fetch|getDocs?|setDoc|addDoc|updateDoc|deleteDoc|runTransaction|axios(?:\.\w+)?|\w+Async)\s*\(/g
   each(NET, (x) => {
     if (inside(frames, x.index) || inside(timers, x.index)) add('GS-NET-003', x.index, x[1])
@@ -360,10 +371,11 @@ function analyseCode(file, src, kind) {
     const r = tail.search(/\bgetDoc\s*\(/)
     if (r >= 0) add('GS-NET-002', x.index + r, `${x[1]} puis getDoc`)
   })
+}
 
-  // Génériques
+function genericRules({ m, add, each }, { loops, hot }) {
   // le membre de droite s'arrête à « ) » : un `t += pas` dans l'en-tête d'un for ne déborde pas sur le corps
-  each(/\b\w+\s*\+=\s*[^;\n)]*?(["'`]|\bString\s*\(|\.toString\s*\(|\.ToString\s*\()/g, (x) => hot(x.index) && add('GS-GEN-001', x.index))
+  each(/\b\w+\s*\+=[^;\n)]*?(["'`]|\bString\s*\(|\.toString\s*\(|\.ToString\s*\()/g, (x) => hot(x.index) && add('GS-GEN-001', x.index))
   each(/\.(includes|indexOf|find|findIndex|some)\s*\(/g, (x) => {
     // dans une boucle ET pas la boucle elle-même
     if (loops.some(([a, b]) => x.index > a && x.index < b && x.index > a + 1)) add('GS-GEN-002', x.index, x[1])
@@ -374,8 +386,22 @@ function analyseCode(file, src, kind) {
     const close = matchClose(m, x.index + x[0].length - 1)
     if (/^\s*\.map\s*\(/.test(m.slice(close + 1, close + 40))) add('GS-GEN-005', x.index)
   })
+}
 
-  // React / cycle de vie
+/** Vrai si l'appel useEffect [a, b] a une virgule au premier niveau, donc un tableau de dépendances. */
+function hasDeps(m, a, b) {
+  let depth = 0
+  for (let i = a; i <= b; i++) {
+    const c = m[i]
+    if ('([{'.includes(c)) depth++
+    else if (')]}'.includes(c)) depth--
+    else if (c === ',' && depth === 1) return true
+  }
+  return false
+}
+
+// React / cycle de vie
+function reactRules({ m, src, add, each }) {
   for (const x of m.matchAll(/\baddEventListener\s*\(\s*(["'])/g)) {
     const q = x.index + x[0].length - 1
     const name = src.slice(q + 1, src.indexOf(x[1], q + 1))
@@ -387,31 +413,34 @@ function analyseCode(file, src, kind) {
   const nSet = (m.match(/\bsetInterval\s*\(/g) || []).length
   const nClear = (m.match(/\bclearInterval\s*\(/g) || []).length
   if (nSet > nClear) each(/\bsetInterval\s*\(/g, (x) => add('GS-REACT-002', x.index, `${nSet} setInterval / ${nClear} clearInterval`))
-  for (const [a, b] of callRegions(m, /\buseEffect\s*\(/g)) {
-    // virgule au premier niveau = tableau de dépendances présent
-    let depth = 0
-    let comma = false
-    for (let i = a; i <= b; i++) {
-      const c = m[i]
-      if ('([{'.includes(c)) depth++
-      else if (')]}'.includes(c)) depth--
-      else if (c === ',' && depth === 1) comma = true
-    }
-    if (!comma) add('GS-REACT-003', a)
-  }
+  for (const [a, b] of callRegions(m, /\buseEffect\s*\(/g)) if (!hasDeps(m, a, b)) add('GS-REACT-003', a)
+}
 
-  // Node
-  const isCli = /(^|[\\/])(scripts?|blender|tools?|bin)[\\/]/.test(file)
-  each(/\b(?:fs\.)?(readFileSync|writeFileSync|readdirSync|statSync|existsSync|appendFileSync)\s*\(/g, (x) => {
-    if (!isCli) add('GS-NODE-001', x.index, x[1])
-  })
+// Node : E/S synchrones, tolérées dans les scripts en ligne de commande
+function nodeRules({ file, add, each }) {
+  if (/(^|[\\/])(scripts?|blender|tools?|bin)[\\/]/.test(file)) return
+  each(/\b(?:fs\.)?(readFileSync|writeFileSync|readdirSync|statSync|existsSync|appendFileSync)\s*\(/g, (x) => add('GS-NODE-001', x.index, x[1]))
+}
 
-  // C#
-  if (kind === 'cs') {
-    each(/\bnew\s+HttpClient\s*\(/g, (x) => add('GS-CS-001', x.index))
-    each(/\.(ToList|ToArray|Count)\s*\(\s*\)/g, (x) => inside(loops, x.index) && add('GS-CS-002', x.index))
+function csharpRules({ add, each }, { loops }) {
+  each(/\bnew\s+HttpClient\s*\(/g, (x) => add('GS-CS-001', x.index))
+  each(/\.(ToList|ToArray|Count)\s*\(\s*\)/g, (x) => inside(loops, x.index) && add('GS-CS-002', x.index))
+}
+
+function analyseCode(file, src, kind) {
+  const ctx = context(file, src, kind)
+  if (kind === 'py') {
+    pythonRules(ctx)
+    return ctx.findings
   }
-  return findings
+  const r = regions(ctx.m)
+  r3fRules(ctx, r)
+  networkRules(ctx, r)
+  genericRules(ctx, r)
+  reactRules(ctx)
+  nodeRules(ctx)
+  if (kind === 'cs') csharpRules(ctx, r)
+  return ctx.findings
 }
 
 // ─────────────────────────────── Ressources (assets) ───────────────────────────────
@@ -501,7 +530,8 @@ function main() {
   for (const f of res.findings) {
     const loc = f.line ? `${f.file}:${f.line}` : f.file
     console.log(`${icon[f.sev]} ${f.id} [${f.res}] ${loc}`)
-    console.log(`   ${f.title}${f.note ? ` (${f.note})` : ''}`)
+    const note = f.note ? ` (${f.note})` : ''
+    console.log(`   ${f.title}${note}`)
     console.log(`   > ${f.snippet}`)
     console.log(`   → ${f.hint}  (voir references/${f.ref})\n`)
   }

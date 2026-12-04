@@ -794,7 +794,9 @@ export default function RoomWorld({ index }) {
   const { camera, scene } = useThree()
   const S = useRef(fresh())
   // débogage (développement uniquement) : caméra et état du récit lisibles depuis la console
-  if (import.meta.env.DEV) window.__rw = { camera, S, cam: () => camera.position.toArray().map((v) => +v.toFixed(2)) }
+  useEffect(() => {
+    if (import.meta.env.DEV) window.__rw = { camera, S, cam: () => camera.position.toArray().map((v) => +v.toFixed(2)) }
+  }, [camera])
   const [active, setActive] = useState(-1)
   const [beatNow, setBeatNow] = useState(0)
   const clocks = useMemo(() => layout.stations.map(newClock), [layout])
