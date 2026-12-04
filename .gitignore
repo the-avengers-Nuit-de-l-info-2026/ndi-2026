@@ -31,10 +31,11 @@ server/.cache
 firebase-debug.log
 env_import
 
-# Outils locaux (sauf les skills, commandes et permissions partagées de l'équipe)
+# Outils locaux (sauf les skills, commandes, agents et permissions partagées de l'équipe)
 .claude/*
 !.claude/skills/
 !.claude/commands/
+!.claude/agents/
 !.claude/settings.json
 
 # Tests

@@ -11,10 +11,19 @@
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(gh api repos/the-avengers-Nuit-de-l-info-2026/ndi-2026/*)",
+      "Bash(gh api -f event=COMMENT -F body=@* repos/the-avengers-Nuit-de-l-info-2026/ndi-2026/pulls/*/reviews --jq .html_url)"
     ],
     "ask": [
-      "Edit(./.claude/skills/greenskill-analyser/**)"
+      "Edit(./.claude/skills/greenskill-analyser/**)",
+      "Bash(gh api repos/* -X *)",
+      "Bash(gh api repos/* --method *)",
+      "Bash(gh api repos/* -f *)",
+      "Bash(gh api repos/* -F *)",
+      "Bash(gh api repos/* --field *)",
+      "Bash(gh api repos/* --raw-field *)",
+      "Bash(gh api repos/* --input *)"
     ],
     "deny": [
       "Read(./.env)",
@@ -23,7 +32,9 @@
       "Edit(./.env)",
       "Bash(cat .env)",
       "Bash(git add .env:*)",
-      "Edit(./.github/workflows/call-tps-challenge.yml)"
+      "Edit(./.github/workflows/call-tps-challenge.yml)",
+      "Bash(gh api *event=APPROVE*)",
+      "Bash(gh api *event=REQUEST_CHANGES*)"
     ]
   }
 }
