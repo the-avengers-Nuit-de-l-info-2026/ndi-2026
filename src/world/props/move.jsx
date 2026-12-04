@@ -379,6 +379,32 @@ function carSilhouette(g, W, H, lit) {
   }
 }
 
+/** Vague d'énergie dans les cellules de la batterie (intensité x des rayons X). */
+function cellWave(m, st, dt, x) {
+  let i = 0
+  const t = tick(st, dt)
+  for (let y = 0; y < CELL.ny; y++)
+    for (let a = 0; a < CELL.nx; a++)
+      for (let bb = 0; bb < CELL.nz; bb++) {
+        const w = Math.pow(0.5 + 0.5 * Math.sin(t * 5 - a * 0.55 - Math.abs(bb - CELL.nz / 2) * 0.18 - y), 3)
+        st.c.copy(st.lo).lerp(st.hi, (0.15 + 0.85 * w) * x)
+        m.setColorAt(i++, st.c)
+      }
+  m.instanceColor.needsUpdate = true
+}
+
+/** Silhouettes qui apparaissent une à une (1 voiture sur 5). */
+function popSilhouettes(sils, s) {
+  for (let i = 0; i < 5; i++) {
+    const k = backOut(smooth(s, 0.2 + i * 0.22, 0.75 + i * 0.22))
+    const g = sils[i]
+    if (g) {
+      g.scale.setScalar(Math.max(k, 0.0001))
+      g.visible = k > 0.001
+    }
+  }
+}
+
 function Car({ clock, accent }) {
   const R = useRes(() => {
     const body = paramGeo(
@@ -508,28 +534,12 @@ function Car({ clock, accent }) {
     // vague d'énergie dans les cellules
     const m = cells.current
     if (m && x > 0.02) {
-      let i = 0
-      const t = tick(st, dt)
-      for (let y = 0; y < CELL.ny; y++)
-        for (let a = 0; a < CELL.nx; a++)
-          for (let bb = 0; bb < CELL.nz; bb++) {
-            const w = Math.pow(0.5 + 0.5 * Math.sin(t * 5 - a * 0.55 - Math.abs(bb - CELL.nz / 2) * 0.18 - y), 3)
-            st.c.copy(st.lo).lerp(st.hi, (0.15 + 0.85 * w) * x)
-            m.setColorAt(i++, st.c)
-          }
-      m.instanceColor.needsUpdate = true
+      cellWave(m, st, dt, x)
     }
     // silhouettes : 1 sur 5
     st.sil = b >= 2 ? st.sil + dt : Math.max(0, st.sil - dt * 3)
     const s = st.sil
-    for (let i = 0; i < 5; i++) {
-      const k = backOut(smooth(s, 0.2 + i * 0.22, 0.75 + i * 0.22))
-      const g = sils.current[i]
-      if (g) {
-        g.scale.setScalar(Math.max(k, 0.0001))
-        g.visible = k > 0.001
-      }
-    }
+    popSilhouettes(sils.current, s)
     const l = smooth(s, 1.9, 2.5)
     lit.current.scale.setScalar(Math.max(0.0001, l * (1 + 0.04 * Math.sin(clock.t * 4))))
     R.litM.opacity = l
@@ -622,6 +632,51 @@ function maglevCarGeo(L, W, H, nl, Htip, hump) {
   )
 }
 
+/** Livrée d'aujourd'hui (un flanc) : bande bleue sur le nez, fenêtres et portes. */
+function liveryClassic(g, U, V, m, nl, winEnd, emissive) {
+  // bande bleue qui remonte sur le nez
+  if (!emissive) {
+    g.fillStyle = '#21508e'
+    g.beginPath()
+    g.moveTo(0, V(m(0.13)))
+    g.lineTo(U(1 - nl * 0.98), V(m(0.13)))
+    g.quadraticCurveTo(U(1 - nl * 0.55), V(m(0.14)), U(1 - nl * 0.3), V(m(0.36)))
+    g.lineTo(U(1 - nl * 0.36), V(m(0.38)))
+    g.quadraticCurveTo(U(1 - nl * 0.62), V(m(0.18)), U(1 - nl * 0.98), V(m(0.175)))
+    g.lineTo(0, V(m(0.175)))
+    g.closePath()
+    g.fill()
+  }
+  // fenêtres
+  for (let u = 0.07; u < winEnd; u += 0.034) {
+    g.fillStyle = emissive ? 'rgba(255,214,160,0.55)' : '#1b232d'
+    roundRect(g, U(u), Math.min(V(m(0.27)), V(m(0.325))), U(0.02), Math.abs(V(0.325) - V(0.27)), 6)
+    g.fill()
+  }
+  if (!emissive) {
+    g.strokeStyle = 'rgba(120,128,138,0.7)'
+    g.lineWidth = 2
+    for (const u of [0.035, winEnd + 0.005]) g.strokeRect(U(u), Math.min(V(m(0.09)), V(m(0.34))), U(0.018), Math.abs(V(0.34) - V(0.09)))
+  }
+}
+
+/** Livrée de demain (un flanc) : bandeau vitré continu et filet lumineux. */
+function liveryFuture(g, U, V, m, nl, winEnd, emissive, accent) {
+  // bandeau vitré continu et filet lumineux
+  g.fillStyle = emissive ? 'rgba(255,220,170,0.35)' : '#161c24'
+  g.beginPath()
+  g.moveTo(U(0.04), V(m(0.27)))
+  g.lineTo(U(winEnd), V(m(0.27)))
+  g.quadraticCurveTo(U(1 - nl * 0.6), V(m(0.3)), U(1 - nl * 0.42), V(m(0.42)))
+  g.lineTo(U(1 - nl * 0.47), V(m(0.44)))
+  g.quadraticCurveTo(U(1 - nl * 0.72), V(m(0.36)), U(winEnd), V(m(0.36)))
+  g.lineTo(U(0.04), V(m(0.36)))
+  g.closePath()
+  g.fill()
+  g.fillStyle = emissive ? accent : '#8a96a6'
+  g.fillRect(0, Math.min(V(m(0.2)), V(m(0.212))), U(1 - nl * 0.15), Math.abs(V(0.212) - V(0.2)))
+}
+
 function drawLivery(g, W, H, { fut, accent, nl, emissive }) {
   const V = (v) => (1 - v) * H
   const U = (u) => u * W
@@ -637,46 +692,8 @@ function drawLivery(g, W, H, { fut, accent, nl, emissive }) {
   }
   for (const side of [0, 1]) {
     const m = (v) => (side ? 1 - v : v)
-    if (!fut) {
-      // bande bleue qui remonte sur le nez
-      if (!emissive) {
-        g.fillStyle = '#21508e'
-        g.beginPath()
-        g.moveTo(0, V(m(0.13)))
-        g.lineTo(U(1 - nl * 0.98), V(m(0.13)))
-        g.quadraticCurveTo(U(1 - nl * 0.55), V(m(0.14)), U(1 - nl * 0.3), V(m(0.36)))
-        g.lineTo(U(1 - nl * 0.36), V(m(0.38)))
-        g.quadraticCurveTo(U(1 - nl * 0.62), V(m(0.18)), U(1 - nl * 0.98), V(m(0.175)))
-        g.lineTo(0, V(m(0.175)))
-        g.closePath()
-        g.fill()
-      }
-      // fenêtres
-      for (let u = 0.07; u < winEnd; u += 0.034) {
-        g.fillStyle = emissive ? 'rgba(255,214,160,0.55)' : '#1b232d'
-        roundRect(g, U(u), Math.min(V(m(0.27)), V(m(0.325))), U(0.02), Math.abs(V(0.325) - V(0.27)), 6)
-        g.fill()
-      }
-      if (!emissive) {
-        g.strokeStyle = 'rgba(120,128,138,0.7)'
-        g.lineWidth = 2
-        for (const u of [0.035, winEnd + 0.005]) g.strokeRect(U(u), Math.min(V(m(0.09)), V(m(0.34))), U(0.018), Math.abs(V(0.34) - V(0.09)))
-      }
-    } else {
-      // bandeau vitré continu et filet lumineux
-      g.fillStyle = emissive ? 'rgba(255,220,170,0.35)' : '#161c24'
-      g.beginPath()
-      g.moveTo(U(0.04), V(m(0.27)))
-      g.lineTo(U(winEnd), V(m(0.27)))
-      g.quadraticCurveTo(U(1 - nl * 0.6), V(m(0.3)), U(1 - nl * 0.42), V(m(0.42)))
-      g.lineTo(U(1 - nl * 0.47), V(m(0.44)))
-      g.quadraticCurveTo(U(1 - nl * 0.72), V(m(0.36)), U(winEnd), V(m(0.36)))
-      g.lineTo(U(0.04), V(m(0.36)))
-      g.closePath()
-      g.fill()
-      g.fillStyle = emissive ? accent : '#8a96a6'
-      g.fillRect(0, Math.min(V(m(0.2)), V(m(0.212))), U(1 - nl * 0.15), Math.abs(V(0.212) - V(0.2)))
-    }
+    if (fut) liveryFuture(g, U, V, m, nl, winEnd, emissive, accent)
+    else liveryClassic(g, U, V, m, nl, winEnd, emissive)
   }
 }
 
@@ -1646,6 +1663,32 @@ function Rotor({ refp, R, d = 0.11, blades = 5 }) {
   )
 }
 
+/** Horloge du vol : calée sur le temps du récit au temps 1, puis le vol en cours se termine seul. */
+function advanceFlight(st, b, bt, dt, END) {
+  if (b === 1) {
+    if (bt < 0.3 && st.ft >= END) st.ft = 0
+    st.ft = Math.max(st.ft, bt)
+  } else if (st.ft > 0 && st.ft < END) st.ft += dt
+}
+
+/** Rotation des rotors (sens alterné). */
+function spinRotors(rotors, spin, dt) {
+  for (let i = 0; i < rotors.length; i++) {
+    const rt = rotors[i]
+    if (rt) rt.rotation.z += spin * dt * (i % 2 ? -1 : 1)
+  }
+}
+
+/** Souffle des rotors au ras de la plateforme (bouffées émises selon la hauteur). */
+function rotorWash(st, puffs, low, dt) {
+  st.acc += dt * 40 * (1 - low / 0.22)
+  while (st.acc > 1) {
+    st.acc -= 1
+    const a = st.r() * TAU, rr = 0.12 + st.r() * 0.1
+    puffs.spawn(PAD.x + Math.cos(a) * rr, PAD.top + 0.02, PAD.z + Math.sin(a) * rr, Math.cos(a) * 0.4, 0.04, Math.sin(a) * 0.4, 1.1, 0.14)
+  }
+}
+
 function Evtol({ clock, accent }) {
   const R = useRes(() => {
     const cab = paramGeo(
@@ -1754,10 +1797,7 @@ function Evtol({ clock, accent }) {
     const bt = clock.bt
     const t = tick(st, dt)
     const END = 9.2
-    if (b === 1) {
-      if (bt < 0.3 && st.ft >= END) st.ft = 0
-      st.ft = Math.max(st.ft, bt)
-    } else if (st.ft > 0 && st.ft < END) st.ft += dt
+    advanceFlight(st, b, bt, dt, END)
     const ft = Math.min(st.ft, END)
     const flying = st.ft > 0 && st.ft < END
     const climb = smooth(ft, 1.0, 2.6) * (1 - smooth(ft, 7.5, 9.0))
@@ -1769,21 +1809,11 @@ function Evtol({ clock, accent }) {
     const tilt = (Math.PI / 2) * (1 - smooth(ft, 2.5, 3.5) * (1 - smooth(ft, 6.6, 7.5)))
     for (const n of tilts.current) if (n) n.rotation.x = -tilt
     st.spin = damp(st.spin, flying && ft > 0.2 ? 48 : 0, flying ? 1.6 : 0.8, dt)
-    for (let i = 0; i < rotors.current.length; i++) {
-      const rt = rotors.current[i]
-      if (rt) rt.rotation.z += st.spin * dt * (i % 2 ? -1 : 1)
-    }
+    spinRotors(rotors.current, st.spin, dt)
     R.blurM.opacity = 0.2 * smooth(st.spin, 10, 35)
     // souffle des rotors au ras de la plateforme
     const low = g.position.y - H
-    if (st.spin > 15 && low < 0.22) {
-      st.acc += dt * 40 * (1 - low / 0.22)
-      while (st.acc > 1) {
-        st.acc -= 1
-        const a = st.r() * TAU, rr = 0.12 + st.r() * 0.1
-        puffs.spawn(PAD.x + Math.cos(a) * rr, PAD.top + 0.02, PAD.z + Math.sin(a) * rr, Math.cos(a) * 0.4, 0.04, Math.sin(a) * 0.4, 1.1, 0.14)
-      }
-    }
+    if (st.spin > 15 && low < 0.22) rotorWash(st, puffs, low, dt)
     puffs.update(dt, state.camera)
     let led = flying ? 1.5 + 1.5 * pulse(t, 0.6) : 1.2
     if (b === -1) led = 0.6
