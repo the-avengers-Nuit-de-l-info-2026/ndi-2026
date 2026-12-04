@@ -79,6 +79,16 @@ describe('prNumber', () => {
     expect(prNumber(`${URL}#pullrequestreview-42`)).toBeNull()
   })
 
+  it('ne lit pas la sortie d’erreur : une création refusée y cite une PR déjà ouverte', () => {
+    const exists = `a pull request for branch "feat/x" into branch "main" already exists:\n${URL}`
+    expect(prNumber({ stdout: '', stderr: exists })).toBeNull()
+    expect(prNumber({ stdout: '', stderr: `${URL}\n` })).toBeNull()
+    // même si le message arrive sur la sortie standard ou dans une réponse sans champ stdout
+    expect(prNumber(exists)).toBeNull()
+    expect(prNumber({ output: `${URL}\n`, stderr: exists })).toBe(18)
+    expect(prNumber({ stderr: exists })).toBeNull()
+  })
+
   it('renvoie null sans numéro', () => {
     expect(prNumber('gh: Validation Failed (HTTP 422)')).toBeNull()
     expect(prNumber(undefined)).toBeNull()
@@ -105,6 +115,16 @@ describe('run', () => {
   it('ne boucle pas quand la revue est publiée', () => {
     const post = `gh api -f event=COMMENT -F body=@review.md ${REPO}/pulls/18/reviews --jq .html_url`
     expect(run(payload(post, `${URL}#pullrequestreview-42\n`), marker)).toBe('')
+    expect(fs.existsSync(marker)).toBe(false)
+  })
+
+  it('ne relit pas une PR déjà ouverte quand gh pr create échoue', () => {
+    const input = JSON.stringify({
+      tool_name: 'Bash',
+      tool_input: { command: 'gh pr create --fill' },
+      tool_response: { stdout: '', stderr: `a pull request for branch "feat/x" into branch "main" already exists:\n${URL}` },
+    })
+    expect(run(input, marker)).toBe('')
     expect(fs.existsSync(marker)).toBe(false)
   })
 
