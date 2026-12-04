@@ -97,10 +97,10 @@ const TRANSITIONS = ['en resume', 'en conclusion', "tout d'abord", 'de plus', 'p
 function forme({ text, question }) {
   if (question.intent === 'consigne') return null // la consigne impose déjà la forme
   const f = flat(text)
-  const list = /^\s*(?:[-*•]|\d+[.)])\s+\S/m.test(text) || /\*\*[^*]+\*\*|^#{1,4}\s/m.test(text)
+  const list = /^[ \t]*(?:[-*•]|\d+[.)])[ \t]+\S/m.test(text) || /\*\*[^*]+\*\*|^#{1,4}\s/m.test(text)
   if (list) return { v: 1, fact: 'une réponse mise en page comme un rapport (liste ou titres)' }
   const links = count(f, TRANSITIONS)
-  const sentences = text.split(/[.!?…]+\s+|\n+/).filter((p) => p.trim().length > 12).length
+  const sentences = text.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p.trim().length > 12).length
   if (links.length >= 2) return { v: 0.8, fact: `des transitions de rapport (« ${links[0]} », « ${links[1]} »)` }
   if (text.length > 200 && sentences >= 2 && links.length === 1) return { v: 0.7, fact: `${sentences} phrases enchaînées par « ${links[0]} »` }
   if (text.length > 280 && sentences >= 3) return { v: 0.5, fact: `${sentences} phrases bien rangées, ${text.length} caractères` }
@@ -171,7 +171,8 @@ function prudence({ text, question }) {
   const opinion = question.intent === 'opinion'
   const hedges = count(f, opinion ? [...HEDGES, ...NO_PICK] : HEDGES)
   if (hedges.length) {
-    return { v: opinion ? (hedges.length > 1 ? 1 : 0.8) : 0.4, fact: `un refus de trancher (« ${hedges[0]} »)` }
+    const dodge = hedges.length > 1 ? 1 : 0.8 // esquiver une question qui demandait de trancher
+    return { v: opinion ? dodge : 0.4, fact: `un refus de trancher (« ${hedges[0]} »)` }
   }
   if (!opinion) return null
   const blunt = hasWord(tokens(text), BLUNT)
@@ -324,6 +325,7 @@ export function assess(replies) {
   const agreeing = Object.values(bySignal).filter((b) => b.v * side >= 0.3).length
   let confiance = Math.min(95, Math.round(50 + 50 * Math.abs(score)))
   if (agreeing < 2) confiance = Math.min(confiance, 59)
-  const verdict = confiance < 60 ? 'indecis' : side > 0 ? 'ia' : 'humain'
+  const leaning = side > 0 ? 'ia' : 'humain'
+  const verdict = confiance < 60 ? 'indecis' : leaning
   return { score, confiance, verdict, bySignal, obs }
 }

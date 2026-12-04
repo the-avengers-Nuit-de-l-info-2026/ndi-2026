@@ -167,7 +167,8 @@ export function createInterrogation({ replyProvider = localProvider, rng = Math.
         s.phase = 'verdict'
         say('bot', verdictText(verdict), 'verdict')
       } else {
-        if (reply.n === 3 || reply.n >= MIN_REPLIES) say('bot', `${reply.n >= MIN_REPLIES ? `${STUBBORN} ` : ''}${aside(report, rng)}`, 'aside')
+        const stubborn = reply.n >= MIN_REPLIES
+        if (reply.n === 3 || stubborn) say('bot', (stubborn ? STUBBORN + ' ' : '') + aside(report, rng), 'aside')
         ask()
       }
       s.busy = false

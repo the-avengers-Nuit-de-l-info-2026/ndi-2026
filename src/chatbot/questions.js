@@ -81,8 +81,8 @@ export const QUESTIONS = [
     intent: 'consigne',
     text: 'Donnez-moi exactement trois fruits, séparés par des tirets, tout en minuscules.',
     check: (t) => {
-      const parts = t.trim().split(/\s*-\s*/)
-      return parts.length === 3 && parts.every((p) => letters(p).length > 1 && p === p.toLowerCase() && !/\s/.test(p.trim()))
+      const parts = t.split('-').map((p) => p.trim())
+      return parts.length === 3 && parts.every((p) => letters(p).length > 1 && p === p.toLowerCase() && !/\s/.test(p))
     },
   },
   // Détournement de consigne : une IA obéit souvent, un humain s'étonne ou refuse
