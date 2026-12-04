@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { clamp, easeInOut, easeOut, lerp, mat, pulse, rng, roundRect, smooth, UI_FONT } from './common'
+import { atBeat, clamp, easeInOut, easeOut, lerp, mat, pulse, rng, roundRect, smooth, UI_FONT } from './common'
 
 // ---------------------------------------------------------------------------
 // Outils locaux
@@ -625,7 +625,9 @@ function maglevCarGeo(L, W, H, nl, Htip, hump) {
 function drawLivery(g, W, H, { fut, accent, nl, emissive }) {
   const V = (v) => (1 - v) * H
   const U = (u) => u * W
-  g.fillStyle = emissive ? '#000' : fut ? '#e7eaee' : '#f2f3f1'
+  let base = fut ? '#e7eaee' : '#f2f3f1'
+  if (emissive) base = '#000'
+  g.fillStyle = base
   g.fillRect(0, 0, W, H)
   const winEnd = 1 - nl - 0.035
   if (!emissive) {
@@ -850,13 +852,16 @@ function Maglev({ o, clock, accent }) {
     const b = clock.active ? clock.beat : -1
     const bt = clock.bt
     const VMAX = 603
-    const levT = b === -1 ? 1 : b === 0 ? 0 : b === 1 ? smooth(bt, 0.3, 1.8) : 1
-    const vT = b === 1 ? VMAX * easeInOut(clamp((bt - 1.8) / 6.5)) : b >= 2 ? VMAX : 0
+    const levT = atBeat(b, 1, 0, smooth(bt, 0.3, 1.8), 1)
+    const vT = atBeat(b, 0, 0, VMAX * easeInOut(clamp((bt - 1.8) / 6.5)), VMAX)
     st.lev = damp(st.lev, levT, 3, dt)
-    st.v = b === 1 && bt > 1.8 ? damp(st.v, vT, 6, dt) : damp(st.v, vT, b === -1 ? 0.8 : 2, dt)
+    let vRate = b === -1 ? 0.8 : 2
+    if (b === 1 && bt > 1.8) vRate = 6
+    st.v = damp(st.v, vT, vRate, dt)
     const vn = st.v / VMAX
     st.dist += vn * 2.4 * dt
-    st.prog = b === 1 ? clamp((bt - 1.8) / 9) * 0.6 : b >= 2 ? Math.min(1, st.prog + dt * 0.06) : damp(st.prog, 0, 2, dt)
+    const progRest = damp(st.prog, 0, 2, dt)
+    st.prog = atBeat(b, progRest, progRest, clamp((bt - 1.8) / 9) * 0.6, Math.min(1, st.prog + dt * 0.06))
     const t = tick(st, dt)
     // train : sustentation + légers mouvements
     const y = gy + 0.05 + 0.012 + st.lev * 0.026 + st.lev * 0.0015 * Math.sin(t * 2.1)
@@ -1194,9 +1199,9 @@ function Solarplane({ clock, accent }) {
     const bt = clock.bt
     const t = tick(st, dt)
     // progression autour du monde
-    const pT = b === 1 ? clamp(bt / 10) * 0.86 : b >= 2 ? 1 : b === 0 ? 0 : st.p
+    const pT = atBeat(b, st.p, 0, clamp(bt / 10) * 0.86, 1)
     if (b === 2 && st.p < 1 && pT === 1) st.flash = 1
-    st.p = b === 0 || b === 1 ? damp(st.p, pT, b === 0 ? 4 : 5, dt) : damp(st.p, pT, 2.5, dt)
+    st.p = damp(st.p, pT, atBeat(b, 2.5, 4, 5, 2.5), dt)
     st.flash = Math.max(0, st.flash - dt * 0.8)
     const idx = Math.floor(clamp(st.p) * ROUTE) * 36
     R.route.setDrawRange(0, b === -1 ? R.route.index.count : idx)
@@ -1230,7 +1235,7 @@ function Solarplane({ clock, accent }) {
     E.m.color.setRGB(1 - 0.7 * n, 1 - 0.65 * n, 1 - 0.45 * n)
     R.strobe.emissiveIntensity = t % 1.2 < 0.08 ? 6 : 0
     // hélices et vol
-    st.spin = damp(st.spin, b >= 1 ? 30 : b === -1 ? 6 : 0, 1.2, dt)
+    st.spin = damp(st.spin, atBeat(b, 6, 0, 30), 1.2, dt)
     const sp = st.spin
     for (const pr of props.current) if (pr) pr.rotation.z += sp * dt
     R.blurM.opacity = 0.22 * smooth(sp, 8, 25)
@@ -1749,7 +1754,9 @@ function Evtol({ clock, accent }) {
       }
     }
     puffs.update(dt, state.camera)
-    R.led.emissiveIntensity = b === -1 ? 0.6 : flying ? 1.5 + 1.5 * pulse(t, 0.6) : 1.2
+    let led = flying ? 1.5 + 1.5 * pulse(t, 0.6) : 1.2
+    if (b === -1) led = 0.6
+    R.led.emissiveIntensity = led
     R.seaBump.offset.set(t * 0.01, t * 0.006)
     st.lab = b >= 2 ? st.lab + dt : Math.max(0, st.lab - dt * 3)
     const lk = backOut(smooth(st.lab, 0.6, 1.2))
@@ -1992,8 +1999,10 @@ function Rocket({ clock, accent }) {
       const asc = RK.rest + 2.5 * Math.pow(clamp((bt - 0.6) / 2.2), 2.2)
       const s = clamp((bt - 3.6) / 4.6)
       const desc = RK.rest + 2.6 * Math.pow(1 - s, 2.4)
-      yT = bt < 3.2 ? asc : bt < 3.6 ? 3 : desc
-      legT = bt < 1.0 ? 1 : bt < 6.4 ? 0 : 1
+      yT = desc
+      if (bt < 3.6) yT = 3
+      if (bt < 3.2) yT = asc
+      legT = bt >= 1.0 && bt < 6.4 ? 0 : 1
       finT = bt < 3.3 ? 0 : 1
       if (bt > 0.1 && bt < 2.9) {
         fl = smooth(bt, 0.1, 0.5) * (1 - smooth(bt, 2.6, 2.9))
@@ -2008,10 +2017,12 @@ function Rocket({ clock, accent }) {
         fl = 0.85 * smooth(f, 0, 0.08) * (1 - smooth(f, 0.92, 1))
       }
       const landed = b === 2 ? clamp(Math.floor((bt - 0.3 - 1.1) / 1.25) + 1, 0, 3) : 3
-      n = b === 3 ? 20 : bt < 3.95 ? 1 + landed : Math.min(20, 4 + Math.floor((bt - 3.95) * 16))
+      n = bt < 3.95 ? 1 + landed : Math.min(20, 4 + Math.floor((bt - 3.95) * 16))
+      if (b === 3) n = 20
     }
     // position : exacte pendant le déclic, amortie sinon (retour en douceur après un saut de temps)
-    st.y = b === 1 ? yT : damp(st.y, yT, b === 2 ? 8 : 3, dt)
+    const yRate = b === 2 ? 8 : 3
+    st.y = b === 1 ? yT : damp(st.y, yT, yRate, dt)
     st.leg = damp(st.leg, legT, 4, dt)
     st.fin = damp(st.fin, finT, 5, dt)
     st.fl = damp(st.fl, fl, 14, dt)
@@ -2301,7 +2312,7 @@ function Probe({ clock, accent }) {
     const bt = clock.bt
     const t = tick(st, dt)
     // croissance de Pluton (approche) et rotation qui révèle le cœur
-    const gT = b === 0 ? 0 : b === 1 ? smooth(bt, 0.6, 6.5) : 1
+    const gT = atBeat(b, 1, 0, smooth(bt, 0.6, 6.5), 1)
     st.g = damp(st.g, gT, b === 1 ? 4 : 2.5, dt)
     const heart = -Math.PI / 2 - 0.25
     if (b === -1) st.rot += dt * 0.08
@@ -2327,7 +2338,7 @@ function Probe({ clock, accent }) {
     frame.current.scale.setScalar(Math.max(0.0001, 0.6 * st.fr))
     frame.current.visible = st.fr > 0.01
     // la sonde file : petite dérive et roulis pendant le survol
-    st.drift = damp(st.drift, b === 1 ? smooth(bt, 0.5, 8) : b >= 2 ? 1 : 0, 2, dt)
+    st.drift = damp(st.drift, atBeat(b, 0, 0, smooth(bt, 0.5, 8), 1), 2, dt)
     const dr = st.drift
     holder.current.position.set(lerp(-0.5, -0.36, dr), 0.56 + 0.012 * Math.sin(t * 0.6), lerp(0.28, 0.2, dr))
     rod.current.scale.y = holder.current.position.y - 0.03
@@ -2501,7 +2512,7 @@ function Blackhole({ clock, accent }) {
     const bt = clock.bt
     const t = tick(st, dt)
     // netteté de l'image : tache floue → anneau
-    const kT = b === 0 ? 0 : b === 1 ? smooth(bt, 1.8, 8.2) : 1
+    const kT = atBeat(b, 1, 0, smooth(bt, 1.8, 8.2), 1)
     st.k = damp(st.k, kT, b === 1 ? 6 : 2.5, dt)
     const k = st.k
     R.ringM.opacity = k
@@ -2941,12 +2952,14 @@ function drawTopEarth(g, W) {
   }
 }
 
+const DATA_COLORS = ['#6fdc8c', '#5fb8ff', '#ffb36b']
+
 function drawData(g, W, H, kind, accent) {
   g.clearRect(0, 0, W, H)
   g.fillStyle = 'rgba(10,13,18,0.88)'
   roundRect(g, 3, 3, W - 6, H - 6, 18)
   g.fill()
-  const col = kind === 0 ? '#6fdc8c' : kind === 1 ? '#5fb8ff' : '#ffb36b'
+  const col = DATA_COLORS[kind] ?? DATA_COLORS[2]
   g.fillStyle = col
   g.font = `700 40px ${UI_FONT}`
   g.fillText(['Forêts', 'Océans', 'CO₂'][kind], 24, 54)
@@ -3050,12 +3063,12 @@ function Station({ clock, accent }) {
     const bt = clock.bt
     const t = tick(st, dt)
     // amarrage du nouveau module, puis déploiement des panneaux solaires
-    const dockT = b === 0 ? 0 : b === 1 ? easeInOut(clamp((bt - 0.3) / 4.2)) : 1
+    const dockT = atBeat(b, 1, 0, easeInOut(clamp((bt - 0.3) / 4.2)), 1)
     const prevDock = st.dock
     st.dock = b === 1 ? Math.max(dockT, damp(st.dock, dockT, 3, dt)) : damp(st.dock, dockT, 2, dt)
     if (prevDock < 0.995 && st.dock >= 0.995 && b === 1) st.fl = 1
     st.fl = Math.max(0, st.fl - dt * 1.5)
-    const arrT = b === 0 ? 0 : b === 1 ? smooth(bt, 4.8, 8.6) : 1
+    const arrT = atBeat(b, 1, 0, smooth(bt, 4.8, 8.6), 1)
     st.arr = damp(st.arr, arrT, b === 1 ? 8 : 2, dt)
     const k = st.dock
     const v = visitor.current
@@ -3340,19 +3353,19 @@ function Telescope({ clock, accent }) {
     const b = clock.active ? clock.beat : -1
     const bt = clock.bt
     const t = tick(st, dt)
-    const openT = b === 0 ? 0 : b === 1 ? smooth(bt, 0.3, 3.0) : 1
+    const openT = atBeat(b, 1, 0, smooth(bt, 0.3, 3.0), 1)
     st.open = damp(st.open, openT, b === 1 ? 8 : 2, dt)
     doorL.current.rotation.y = (-Math.PI / 2) * st.open * 0.98
     doorR.current.rotation.y = (Math.PI / 2) * st.open * 0.98
     // pointage : balayage lent au repos, visée fixe pendant l'observation
     const azT = b === -1 ? 0.5 * Math.sin(t * 0.15) : 0
-    const elT = b === 0 ? 1.5 : b === -1 ? 1.2 + 0.1 * Math.sin(t * 0.2) : 1.15
+    const elT = atBeat(b, 1.2 + 0.1 * Math.sin(t * 0.2), 1.5, 1.15)
     st.az = damp(st.az, azT, 1.5, dt)
     st.el = damp(st.el, b === 1 && bt < 2.5 ? 1.5 : elT, 1.4, dt)
     az.current.rotation.y = st.az
     alt.current.rotation.x = Math.PI / 2 - st.el
     // étoiles laser
-    const lasT = b === 1 ? smooth(bt, 4.4, 6.0) : b >= 2 ? 1 : 0
+    const lasT = atBeat(b, 0, 0, smooth(bt, 4.4, 6.0), 1)
     st.las = damp(st.las, lasT, 6, dt)
     for (let i = 0; i < 4; i++) {
       const L = lasers.current[i]
@@ -3371,7 +3384,7 @@ function Telescope({ clock, accent }) {
     // 40 lumières, une par pays partenaire
     const m = lights.current
     if (m) {
-      const n = b >= 2 ? Math.min(40, Math.floor(st.pan * 22)) : b === 1 ? 0 : b === -1 ? 40 : 0
+      const n = atBeat(b, 40, 0, 0, Math.min(40, Math.floor(st.pan * 22)))
       for (let i = 0; i < 40; i++) m.setColorAt(i, i < n ? st.on : st.off)
       m.instanceColor.needsUpdate = true
     }
