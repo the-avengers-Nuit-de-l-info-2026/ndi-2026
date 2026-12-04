@@ -15,6 +15,20 @@ npx @gltf-transform/cli optimize in.glb out.glb --compress meshopt --texture-com
 Côté code (drei) : `useGLTF(url, true, true)` active les décodeurs Draco et meshopt.
 Vérifier le rendu après compression (normales, UV, animations) avant de remplacer le fichier.
 
+**Avant de proposer `optimize`, lire le code qui consomme le modèle.** Ses étapes par défaut ne sont pas neutres :
+
+| Étape par défaut | Casse quand le code… | Parade |
+| --- | --- | --- |
+| `join`, `flatten` | cherche des maillages ou nœuds **par nom** (`getObjectByName`, `traverse` + `o.name`) | `--join false --flatten false` |
+| `simplify` | a besoin de la géométrie exacte (retire des sommets : changement visible) | `--simplify false` |
+| `prune` (attributs) | pose des textures **à l'exécution** alors que le glb n'en a pas : `TEXCOORD_0` est jugé inutile et supprimé | `--prune-attributes false` |
+| quantification (`meshopt`) | lit ou modifie les **positions brutes** (décalage le long des normales, calculs en mètres) | ne pas quantifier : script sans perte |
+
+Dans ce projet : `public/models/avatar_*.glb` cumule les quatre cas (`makeShell()`, coiffures par nom, textures
+posées dans `Avatar.jsx`). **Ne jamais leur appliquer `optimize`** : utiliser `node blender/compress_avatars.mjs`
+(retire les attributs jamais lus, meshopt sans perte sur float32, vérification bit à bit avant écriture).
+`blender/compress_models.sh` l'appelle déjà.
+
 ## GS-ASSET-002 · Image lourde
 - Format : JPEG/PNG → **WebP** (−25 à −35 %) ou **AVIF** (−50 %).
 - Dimensions : ne pas livrer une 4096 px pour un affichage en 512 px.

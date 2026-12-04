@@ -804,6 +804,8 @@ export default function RoomWorld({ index }) {
   const [active, setActive] = useState(-1)
   const [beatNow, setBeatNow] = useState(0)
   const clocks = useMemo(() => layout.stations.map(newClock), [layout])
+  // années des étapes : un seul tableau par salle, pas un nouveau à chaque mise à jour de l'interface
+  const stationYears = useMemo(() => layout.stations.map((st) => st.y), [layout])
   const guide = useRef()
   const motion = useRef({ speed: 0, talk: 0, gesture: false, lookYaw: 0 })
   const cam = useRef({ px: layout.START.x, py: 1.8, pz: layout.START.z + 9, lx: 0, ly: 1.6, lz: layout.START.z - 4 })
@@ -1253,7 +1255,7 @@ export default function RoomWorld({ index }) {
           year: sNow.year,
           era: eraOf(sNow.year),
           title: layout.stations[Math.min(Math.max(k, 0), layout.n - 1)]?.t,
-          years: layout.stations.map((st) => st.y),
+          years: stationYears,
         },
       })
     }
