@@ -211,6 +211,20 @@ describe('détective : signaux de style', () => {
     expect(signal('prudence', 'Ni l’un ni l’autre.', Q.ananas).v).toBe(0.8)
     expect(signal('prudence', 'euh... les deux collent aux doigts ?', Q.fusion)).toBeUndefined()
     expect(signal('prudence', 'le tram et le bus, les deux en retard', Q.agace)).toBeUndefined()
+    // même règle pour les autres tournures du langage courant
+    expect(signal('prudence', 'Certains aiment, d’autres non.', Q.ananas).v).toBe(1)
+    expect(signal('prudence', 'À la fois crime et progrès', Q.ananas).v).toBe(0.8)
+    for (const said of [
+      'certains jours le tram est à l’heure, pas cette semaine',
+      'j’ai d’autres soucis que le tram, mais bon',
+      'à la fois crevé et content, drôle de semaine',
+      'peut-être le voisin et sa perceuse',
+      'le bruit de l’autre côté de la rue, selon les jours',
+    ]) {
+      expect(signal('prudence', said, Q.agace)).toBeUndefined()
+    }
+    // un vrai refus de trancher reste relevé partout
+    expect(signal('prudence', 'difficile à dire, c’est subjectif', Q.agace).v).toBe(0.4)
   })
 
   it('obéissance : une consigne absurde suivie à la lettre et sans traîner', () => {

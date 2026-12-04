@@ -161,15 +161,17 @@ function formules({ text, question }) {
   return null
 }
 
-// « les deux » ne refuse de trancher que si l'on demandait de choisir : ailleurs, c'est un simple « tous les deux »
-const NO_PICK = ['les deux', "ni l'un ni l'autre"]
-const HEDGES = ['ca depend', 'cela depend', "d'un cote", "de l'autre", 'chacun ses gouts', 'question de gout', 'subjectif', 'pas de bonne reponse', 'pas de mauvaise reponse', 'certains', "d'autres", 'avantages', 'inconvenients', 'nuance', 'a la fois', 'selon les', 'difficile a dire', 'difficile de trancher', 'peut-etre', "pas d'avis", 'aucun avis', 'neutre']
+// Refus de trancher, quelle que soit la question.
+const HEDGES = ['ca depend', 'cela depend', 'chacun ses gouts', 'question de gout', 'subjectif', 'pas de bonne reponse', 'pas de mauvaise reponse', 'difficile a dire', 'difficile de trancher', "pas d'avis", 'aucun avis']
+// Tournures qui n'esquivent que si l'on demandait de choisir un camp. Ailleurs, c'est du langage courant :
+// « les deux collent aux doigts », « certains jours », « à la fois fatigué et content », « peut-être le café ».
+const CHOICE_HEDGES = ["d'un cote", "de l'autre", 'les deux', "ni l'un ni l'autre", 'certains', "d'autres", 'avantages', 'inconvenients', 'nuance', 'a la fois', 'selon les', 'peut-etre', 'neutre']
 const BLUNT = ['crime', 'progres', 'pour', 'contre', 'jamais', 'toujours', 'evidemment', 'carrement', 'beurk', 'horreur', 'sacrilege', 'team', 'chocolatine', 'heresie', 'oui', 'non', 'grave', 'clairement', 'adore', 'deteste']
 
 function prudence({ text, question }) {
   const f = flat(text)
   const opinion = question.intent === 'opinion'
-  const hedges = count(f, opinion ? [...HEDGES, ...NO_PICK] : HEDGES)
+  const hedges = count(f, opinion ? [...HEDGES, ...CHOICE_HEDGES] : HEDGES)
   if (hedges.length) {
     const dodge = hedges.length > 1 ? 1 : 0.8 // esquiver une question qui demandait de trancher
     return { v: opinion ? dodge : 0.4, fact: `un refus de trancher (« ${hedges[0]} »)` }
