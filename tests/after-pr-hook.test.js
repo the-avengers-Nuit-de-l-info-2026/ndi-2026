@@ -71,6 +71,14 @@ describe('prNumber', () => {
     expect(prNumber({ stdout: '{"number":21}', stderr: '' })).toBe(21)
   })
 
+  it('lit un nombre seul, comme le renvoie `--jq .number`', () => {
+    expect(prNumber('18\n')).toBe(18)
+    expect(prNumber({ stdout: ' 18 \n', stderr: '' })).toBe(18)
+    // un nombre perdu dans du texte n'est pas un numéro de PR
+    expect(prNumber('18 files changed')).toBeNull()
+    expect(prNumber('')).toBeNull()
+  })
+
   it('préfère l’adresse de la PR à un numéro cité plus loin', () => {
     expect(prNumber(`{"html_url":"${URL}","number":18,"body":"suite de la PR 14, \\"number\\": 14"}`)).toBe(18)
   })
@@ -110,6 +118,13 @@ describe('run', () => {
     expect(run(payload('gh pr create --fill', URL.replace('/18', '/19')), marker)).toContain('/review-pr 19 ')
     expect(alreadyReviewed(19, marker)).toBe(true)
     expect(alreadyReviewed(1, marker)).toBe(false)
+  })
+
+  it('demande la revue quand la création n’affiche que le numéro', () => {
+    const create = `gh api ${REPO}/pulls -f title=x -f head=feat/x -f base=main --jq .number`
+    expect(run(payload(create, '18\n'), marker)).toContain('/review-pr 18 ')
+    // un nombre seul ne suffit pas : il faut une commande de création
+    expect(run(payload('git rev-list --count HEAD', '25\n'), marker)).toBe('')
   })
 
   it('ne boucle pas quand la revue est publiée', () => {

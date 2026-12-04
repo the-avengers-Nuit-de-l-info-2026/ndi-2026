@@ -24,14 +24,15 @@ export function createsPr(command) {
   return GH_API.test(command) && PULLS.test(command) && WRITES.test(command) && !READS.test(command)
 }
 
-/** Numéro de la PR lu dans la sortie standard : `…/pull/<n>` d'abord, sinon `"number": <n>`. */
+/** Numéro de la PR lu dans la sortie standard : `…/pull/<n>`, sinon `"number": <n>`, sinon un nombre seul. */
 export function prNumber(response) {
   // La sortie d'erreur est écartée : un échec (« a pull request … already exists ») y cite une PR déjà ouverte.
   const { stdout } = response ?? {}
   const text = typeof response === 'string' ? response : (stdout ?? JSON.stringify({ ...response, stderr: undefined }))
   if (/a pull request for branch .* already exists/.test(text)) return null
   // `…/pull/12#pullrequestreview-…` est l'adresse d'une revue, pas celle d'une PR créée.
-  const found = /\/pull\/(\d+)(?![\d#])/.exec(text) ?? /\\?"number\\?"\s*:\s*(\d+)/.exec(text)
+  const found =
+    /\/pull\/(\d+)(?![\d#])/.exec(text) ?? /\\?"number\\?"\s*:\s*(\d+)/.exec(text) ?? /^\s*(\d+)\s*$/.exec(text)
   return found ? Number(found[1]) : null
 }
 
