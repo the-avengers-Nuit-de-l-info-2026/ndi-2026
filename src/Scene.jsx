@@ -79,7 +79,7 @@ function Column(props) {
 function Hall({ quality }) {
   const wallTex = useMemo(() => sandstoneTexture([HALL_LEN / 4, 0.66]), [])
   // sol : marbre Poly Haven (CC0) ; le damier généré sert de repli si les fichiers manquent
-  const [floorTex, floorNor] = useTexture(['/textures/floor_diff.jpg', '/textures/floor_nor.jpg'], ([d, n]) => {
+  const [floorTex, floorNor] = useTexture(['/textures/floor_diff.webp', '/textures/floor_nor.webp'], ([d, n]) => {
     for (const t of [d, n]) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping
       t.repeat.set(HALL_W * 2 / 2.5, HALL_LEN / 2.5)
