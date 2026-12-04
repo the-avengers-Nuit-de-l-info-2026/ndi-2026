@@ -1302,8 +1302,6 @@ const HOPE = [
 const SDG = ['#e5243b', '#dda63a', '#4c9f38', '#c5192d', '#ff3a21', '#26bde2', '#fcc30b', '#a21942', '#fd6925', '#dd1367', '#fd9d24', '#bf8b2e', '#3f7e44', '#0a97d9', '#56c02b', '#00689d', '#19486a']
 
 let PROTECT_CANVAS = null
-/** Texture « haute mer » : R = limite des eaux nationales, G = ordre de propagation (0 = eaux nationales), B = aires protégées. */
-/** Remplit les pixels de la texture « haute mer » (R = eaux nationales, G = propagation, B = aires protégées). */
 /** Ordre de propagation (0–255) d'un point de la haute mer : distance angulaire à la graine la plus proche. */
 function seedOrder(lon, lat, seeds, v) {
   llv(lon, lat, 1, v)
@@ -1312,6 +1310,7 @@ function seedOrder(lon, lat, seeds, v) {
   return Math.round(clamp(Math.acos(clamp(best, -1, 1)) / 0.95, 0.06, 1) * 255)
 }
 
+/** Remplit les pixels de la texture « haute mer » (R = eaux nationales, G = propagation, B = aires protégées). */
 function protectPixels(d, B, O, M, W, H, seeds) {
   const v = new THREE.Vector3()
   for (let y = 0; y < H; y++) {
@@ -1325,8 +1324,10 @@ function protectPixels(d, B, O, M, W, H, seeds) {
       d[i + 2] = inBuf ? 0 : M[i + 2]
       d[i + 3] = 255
     }
+  }
 }
 
+/** Texture « haute mer » : R = limite des eaux nationales, G = ordre de propagation (0 = eaux nationales), B = aires protégées. */
 function protectCanvas() {
   if (PROTECT_CANVAS) return PROTECT_CANVAS
   const W = 1024
@@ -1400,7 +1401,6 @@ function protectCanvas() {
     [-135, 15], [-125, -30], [-35, 30], [-15, -25], [75, -25], [165, 25], [-100, -55], [40, -55], [150, -45], [0, 86], [-160, -10], [95, -45],
   ].map(([lo, la]) => llv(lo, la, 1))
   protectPixels(d, B, O, M, W, H, seeds)
-  }
   gx.putImageData(img, 0, 0)
   PROTECT_CANVAS = out
   return PROTECT_CANVAS
