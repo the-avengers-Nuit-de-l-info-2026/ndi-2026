@@ -318,11 +318,14 @@ export default function Player() {
       target = { px: gp.x - dir * 0.35, py: 1.45, pz: gp.z, lx: gp.x + dir * 3, ly: 1.4, lz: gp.z }
       p.speed = 0
     } else if (m === 'title') {
+      // sur écran large, le menu occupe la gauche : on décale le cadre pour que les deux
+      // personnages se tiennent dans la moitié libre, à droite
+      const side = camera.aspect > 1.15 ? -1.3 : 0
       target = {
-        px: -0.2 + Math.sin(t * 0.25) * 0.25,
+        px: -0.2 + side + Math.sin(t * 0.25) * 0.25,
         py: 1.55,
         pz: 7.2 + TITLE_SHIFT,
-        lx: 0.05,
+        lx: 0.05 + side,
         ly: 1.4,
         lz: 3.6 + TITLE_SHIFT,
       }
