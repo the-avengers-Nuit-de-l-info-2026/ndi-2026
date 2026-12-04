@@ -21,11 +21,6 @@ import { UI_FONT, clamp, easeInOut, easeOut, lerp, mat, rng, roundRect, smooth }
 const TAU = Math.PI * 2
 const DEG = Math.PI / 180
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt))
-const easeBack = (t) => {
-  t = clamp(t)
-  const c = 1.7
-  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2)
-}
 /** Progression linéaire 0..1 de la fenêtre [t0, t1] (s) du temps `b` ; 1 si ce temps est passé, 0 au repos. */
 const win = (c, b, t0, t1) => (!c.active ? 0 : c.beat !== b ? (c.beat > b ? 1 : 0) : clamp((c.bt - t0) / (t1 - t0)))
 const wrapPi = (a) => a - TAU * Math.floor((a + Math.PI) / TAU)
@@ -128,31 +123,7 @@ function prop(build) {
 
 // ── matériaux ───────────────────────────────────────────────────────────────────────────────────
 const std = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra })
-const additive = (color, opacity = 1, extra = {}) =>
-  new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, ...extra })
 
-/** Balancement des feuillages (instances) dans le vertex shader, piloté par K.uniforms.uTime. */
-function addSway(material, K, amp = 0.02) {
-  material.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = K.uniforms.uTime
-    sh.vertexShader =
-      'uniform float uTime;\n' +
-      sh.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          vec3 ip = instanceMatrix[3].xyz;
-        #else
-          vec3 ip = vec3(0.0);
-        #endif
-        float sw = sin(uTime * 1.5 + ip.x * 9.0 + ip.z * 7.0) + 0.5 * sin(uTime * 2.6 + ip.z * 13.0 + ip.y * 5.0);
-        transformed.x += sw * ${amp.toFixed(4)} * (position.y + 1.0);
-        transformed.z += cos(uTime * 1.2 + ip.x * 5.0 + ip.y * 3.0) * ${(amp * 0.6).toFixed(4)} * (position.y + 1.0);`,
-      )
-  }
-  material.customProgramCacheKey = () => 'sway' + amp
-  return material
-}
 
 // ── canvas, étiquettes, écrans ───────────────────────────────────────────────────────────────────
 function makeCanvas(w, h) {
@@ -419,39 +390,6 @@ void main() {
   gl_FragColor = vec4(uColor * f * uI, 1.0);
   #include <colorspace_fragment>
 }`
-/** Plasma : volume additif tourbillonnant (fusion). */
-const PLASMA_VS = /* glsl */ `
-varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vV;
-void main() {
-  vUv = uv;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vN = normalize(normalMatrix * normal);
-  vV = normalize(-mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`
-const PLASMA_FS = /* glsl */ `
-uniform float uTime;
-uniform float uI;
-uniform float uTwist;
-uniform float uRep;
-uniform vec3 uA;
-uniform vec3 uB;
-varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vV;
-void main() {
-  float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-  float s1 = sin((vUv.x * uRep + vUv.y * uTwist) * 6.2832 - uTime * 3.2);
-  float s2 = sin((vUv.x * uRep * 2.3 - vUv.y * uTwist * 0.7) * 6.2832 + uTime * 1.9);
-  float s3 = sin((vUv.x * uRep * 5.1 + vUv.y * 3.0) * 6.2832 - uTime * 5.0);
-  float swirl = clamp(0.55 + 0.25 * s1 + 0.15 * s2 + 0.1 * s3, 0.0, 1.0);
-  float body = 0.3 + 0.7 * pow(f, 1.4);
-  vec3 col = mix(uA, uB, swirl) * (0.35 + swirl * 0.9) * body;
-  gl_FragColor = vec4(col * uI, 1.0);
-  #include <colorspace_fragment>
-}`
 function shader(K, vs, fs, uniforms, extra = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { uTime: K.uniforms.uTime, ...uniforms },
@@ -464,8 +402,6 @@ function shader(K, vs, fs, uniforms, extra = {}) {
   })
 }
 const rimMaterial = (K, color, i = 1, pow = 2.5) => shader(K, RIM_VS, RIM_FS, { uColor: { value: new THREE.Color(color) }, uI: { value: i }, uPow: { value: pow } })
-const plasmaMaterial = (K, a, b, { rep = 3, twist = 1 } = {}) =>
-  shader(K, PLASMA_VS, PLASMA_FS, { uI: { value: 0 }, uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uRep: { value: rep }, uTwist: { value: twist } }, { side: THREE.DoubleSide })
 function flowMaterial(K, color, { span = 0.3, speed = 0.3, dash = 0.3, i = 1 } = {}) {
   return shader(K, FLOW_VS, FLOW_FS, {
     uP: { value: 0 },
@@ -522,188 +458,7 @@ function glowPoints(K, parent, items, { kind = 0, color = '#ffffff', size = 0.02
   return mesh
 }
 
-// ── géométries organiques ───────────────────────────────────────────────────────────────────────
-/** Touffe de feuilles (rayon ~1) : feuilles en losange pliées, normales « sphériques », AO par sommet. */
-function leafClumpGeo(seed = 1, n = 12, L = 0.62, W = 0.34) {
-  const r = rng(seed)
-  const P = []
-  const N = []
-  const C = []
-  const c = new THREE.Vector3()
-  const d = new THREE.Vector3()
-  const a = new THREE.Vector3()
-  const s = new THREE.Vector3()
-  const t = new THREE.Vector3()
-  const pts = [0, 1, 2, 3].map(() => new THREE.Vector3())
-  const e1 = new THREE.Vector3()
-  const e2 = new THREE.Vector3()
-  for (let i = 0; i < n; i++) {
-    const u = r() * 2 - 1
-    const th = r() * TAU
-    const rr = 0.42 + 0.5 * Math.sqrt(r())
-    const sq = Math.sqrt(1 - u * u)
-    d.set(sq * Math.cos(th), u, sq * Math.sin(th))
-    c.copy(d).multiplyScalar(rr)
-    t.set(r() - 0.5, r() - 0.5, r() - 0.5)
-    a.crossVectors(d, t).normalize()
-    s.crossVectors(d, a).normalize()
-    const l = L * (0.75 + r() * 0.5)
-    const w = W * (0.75 + r() * 0.5)
-    pts[0].copy(c).addScaledVector(a, -l / 2)
-    pts[2].copy(c).addScaledVector(a, l / 2).addScaledVector(d, -0.1 * l)
-    pts[1].copy(c).addScaledVector(s, -w / 2).addScaledVector(a, -0.06 * l).addScaledVector(d, -0.14 * w)
-    pts[3].copy(c).addScaledVector(s, w / 2).addScaledVector(a, -0.06 * l).addScaledVector(d, -0.14 * w)
-    const shade = 0.8 + r() * 0.28
-    for (const [i0, i1, i2] of [
-      [0, 1, 2],
-      [0, 2, 3],
-    ]) {
-      e1.subVectors(pts[i1], pts[i0])
-      e2.subVectors(pts[i2], pts[i0])
-      e1.cross(e2)
-      const tri = e1.dot(d) >= 0 ? [i0, i1, i2] : [i0, i2, i1]
-      for (const k of tri) {
-        const p = pts[k]
-        P.push(p.x, p.y, p.z)
-        t.copy(p).normalize().multiplyScalar(0.7).addScaledVector(d, 0.3).normalize()
-        N.push(t.x, t.y, t.z)
-        const ao = shade * (0.72 + 0.28 * clamp((p.y + 1) / 2))
-        C.push(ao, ao, ao)
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3))
-  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3))
-  return g
-}
-const leafMaterial = (K, amp = 0.012) =>
-  addSway(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.78, metalness: 0, side: THREE.DoubleSide }), K, amp)
 
-/** Tronc unitaire (hauteur 1) légèrement courbé, avec quelques charpentières. */
-function trunkGeo(seed = 1, { branches = 3, r0 = 0.05, r1 = 0.02, bend = 0.035, crown = 0.5 } = {}) {
-  const r = rng(seed)
-  const parts = []
-  const main = new THREE.CylinderGeometry(r1, r0, 1, 6, 4, true)
-  main.translate(0, 0.5, 0)
-  const p = main.attributes.position
-  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + bend * Math.sin(p.getY(i) * 2.6))
-  parts.push(main)
-  for (let b = 0; b < branches; b++) {
-    const len = 0.22 + r() * 0.16
-    const br = new THREE.CylinderGeometry(r1 * 0.4, r1 * 0.85, len, 5, 1, true)
-    br.translate(0, len / 2, 0)
-    br.rotateZ(0.55 + r() * 0.4)
-    br.rotateY(r() * TAU)
-    const y = crown + r() * (0.85 - crown)
-    br.translate(bend * Math.sin(y * 2.6), y, 0)
-    parts.push(br)
-  }
-  const g = mergeGeometries(parts)
-  parts.forEach((x) => x.dispose())
-  return g
-}
-/** Points de houppier [x, y, z, taille] dans l'arbre unitaire (hauteur 1). */
-function crownPts(kind, r) {
-  const out = []
-  const shell = (cx, cy, cz, rx, ry, n, size, inner = 0.55) => {
-    for (let i = 0; i < n; i++) {
-      const u = r() * 2 - 1
-      const th = r() * TAU
-      const k = inner + (1 - inner) * Math.sqrt(r())
-      const sq = Math.sqrt(1 - u * u)
-      out.push([cx + rx * k * sq * Math.cos(th), cy + ry * k * u, cz + rx * k * sq * Math.sin(th), size * (0.8 + r() * 0.45)])
-    }
-  }
-  if (kind === 'conifer') {
-    for (let l = 0; l < 6; l++) {
-      const y = 0.2 + l * 0.135
-      const rad = 0.25 * (1 - l / 6.4) + 0.02
-      const n = 6 - Math.floor(l / 2)
-      for (let i = 0; i < n; i++) {
-        const th = (i / n) * TAU + r() * 0.7 + l
-        out.push([Math.cos(th) * rad * 0.8, y, Math.sin(th) * rad * 0.8, 0.13 * (1 - l / 10)])
-      }
-    }
-    out.push([0, 1.0, 0, 0.06])
-  } else if (kind === 'column') shell(0, 0.62, 0, 0.14, 0.36, 10, 0.14)
-  else if (kind === 'shrub') shell(0, 0.42, 0, 0.42, 0.3, 7, 0.27, 0.3)
-  else if (kind === 'young') shell(0, 0.7, 0, 0.24, 0.2, 6, 0.17)
-  else if (kind === 'wide') {
-    shell(0, 0.7, 0, 0.42, 0.22, 13, 0.17)
-    shell(0, 0.86, 0, 0.22, 0.1, 3, 0.15)
-  } else {
-    shell(0, 0.66, 0, 0.32, 0.27, 11, 0.17)
-    shell(0, 0.82, 0, 0.17, 0.11, 3, 0.15)
-  }
-  return out
-}
-/** Plantation d'arbres instanciés (troncs + touffes) avec croissance par arbre. */
-class Forest {
-  constructor(K, parent, { trunk, bark, leaf, leafMat }) {
-    Object.assign(this, { K, parent, trunk, bark, leaf, leafMat })
-    this.trees = []
-    this.clumps = []
-  }
-  add(t) {
-    const r = rng(t.seed ?? this.trees.length * 7 + 3)
-    t.i0 = this.clumps.length
-    t.rot = t.rot ?? r() * TAU
-    t.cos = Math.cos(t.rot)
-    t.sin = Math.sin(t.rot)
-    t.w = t.w ?? t.h * 0.9
-    t.trunkW = t.trunkW ?? 1
-    for (const [x, y, z, s] of crownPts(t.kind, r)) {
-      const col = new THREE.Color().copy(t.color).offsetHSL((r() - 0.5) * 0.035, (r() - 0.5) * 0.1, (r() - 0.5) * 0.07)
-      this.clumps.push({ x, y, z, s, col, t })
-    }
-    t.i1 = this.clumps.length
-    t.k = -1
-    this.trees.push(t)
-    return t
-  }
-  finish() {
-    const { K, parent } = this
-    this.trunks = K.inst(this.trunk, this.bark, this.trees.length, parent)
-    this.leaves = K.inst(this.leaf, this.leafMat, this.clumps.length, parent)
-    this.leaves.castShadow = false
-    this.clumps.forEach((c, i) => this.leaves.setColorAt(i, c.col))
-    this.leaves.instanceColor.needsUpdate = true
-    return this
-  }
-  /** g(t, i) → croissance 0..1 de chaque arbre ; ne recalcule que les arbres qui changent. */
-  grow(g) {
-    let dirty = false
-    const { trees, clumps } = this
-    for (let i = 0; i < trees.length; i++) {
-      const t = trees[i]
-      const k = g(t, i)
-      if (Math.abs(k - t.k) < 1e-4) continue
-      t.k = k
-      dirty = true
-      const h = Math.max(1e-4, t.h * k)
-      const w = Math.max(1e-4, t.w * k * (0.65 + 0.35 * k))
-      _q.setFromAxisAngle(_Y, t.rot)
-      const tw = t.kind === 'shrub' ? 0.25 : t.trunkW
-      _m.compose(_p.set(t.x, t.y, t.z), _q, _s.set(h * tw * (0.6 + 0.4 * k), h, h * tw * (0.6 + 0.4 * k)))
-      this.trunks.setMatrixAt(i, _m)
-      for (let j = t.i0; j < t.i1; j++) {
-        const c = clumps[j]
-        const lx = c.x * w
-        const lz = c.z * w
-        _p.set(t.x + lx * t.cos + lz * t.sin, t.y + c.y * h, t.z - lx * t.sin + lz * t.cos)
-        const sc = Math.max(1e-4, c.s * (h * 0.55 + w * 0.45) * (0.4 + 0.6 * k))
-        _m.compose(_p, _q, _s.set(sc, sc * 0.9, sc))
-        this.leaves.setMatrixAt(j, _m)
-      }
-    }
-    if (dirty) {
-      this.trunks.instanceMatrix.needsUpdate = true
-      this.leaves.instanceMatrix.needsUpdate = true
-    }
-  }
-}
 /** Poisson unitaire (longueur ~2,5, tête vers +x) avec couleurs par sommet (dos sombre). */
 function fishGeo() {
   const body = new THREE.SphereGeometry(1, 10, 7)
@@ -727,51 +482,6 @@ function fishGeo() {
   }
   const g = mergeGeometries(parts)
   parts.forEach((x) => x.dispose())
-  return g
-}
-/** Oiseau : corps + deux ailes (ailes articulées par instance). */
-function birdGeos() {
-  const body = new THREE.SphereGeometry(1, 8, 5)
-  body.scale(1, 0.28, 0.3)
-  const wing = (side) => {
-    const g = new THREE.BufferGeometry()
-    const z = side
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0.35, 0, 0, -0.3, 0, 0, -0.55, 0, 1.15 * z, 0.05, 0, 1.45 * z, 0.35, 0, 0, -0.55, 0, 1.15 * z], 3))
-    g.computeVertexNormals()
-    return g
-  }
-  return { body, left: wing(-1), right: wing(1) }
-}
-/** Silhouette humaine de maquette d'architecte (hauteur 1, sans visage). */
-function personGeo({ seated = false } = {}) {
-  const parts = []
-  const cyl = (rt, rb, h, x, y, z, rz = 0, rx = 0) => {
-    const g = new THREE.CylinderGeometry(rt, rb, h, 7)
-    g.rotateZ(rz)
-    g.rotateX(rx)
-    g.translate(x, y, z)
-    parts.push(g)
-  }
-  if (seated) {
-    cyl(0.06, 0.05, 0.42, -0.07, 0.42, 0.16, 0, Math.PI / 2)
-    cyl(0.06, 0.05, 0.42, 0.07, 0.42, 0.16, 0, Math.PI / 2)
-    cyl(0.05, 0.04, 0.4, -0.07, 0.2, 0.36)
-    cyl(0.05, 0.04, 0.4, 0.07, 0.2, 0.36)
-    cyl(0.12, 0.13, 0.4, 0, 0.62, 0)
-  } else {
-    cyl(0.055, 0.045, 0.5, -0.065, 0.25, 0)
-    cyl(0.055, 0.045, 0.5, 0.065, 0.25, 0)
-    cyl(0.125, 0.105, 0.4, 0, 0.7, 0)
-  }
-  const y0 = seated ? 0.62 : 0.7
-  cyl(0.034, 0.03, 0.36, -0.155, y0, 0, 0.12)
-  cyl(0.034, 0.03, 0.36, 0.155, y0, 0, -0.12)
-  const head = new THREE.SphereGeometry(0.078, 12, 9)
-  head.translate(0, y0 + 0.28, 0)
-  parts.push(head)
-  const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)))
-  parts.forEach((x) => x.dispose())
-  g.scale(1, 1, 0.8)
   return g
 }
 

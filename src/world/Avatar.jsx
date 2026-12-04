@@ -179,7 +179,7 @@ function inPlace(clip) {
 
 const CLIP_WALK_SPEED = 1.45 // m/s de la marche capturée
 
-function ClipDriver({ rig, motion, isGuide }) {
+function ClipDriver({ rig, motion }) {
   const { animations } = useGLTF(ANIM_URL)
   const ctl = useMemo(() => {
     const mixer = new THREE.AnimationMixer(rig.obj)
@@ -484,7 +484,7 @@ export default function Avatar({ look, motion, variant = 'visitor', holo = null 
       <primitive object={rig.obj} />
       {clips && (
         <Suspense fallback={null}>
-          <ClipDriver rig={rig} motion={motion} isGuide={isGuide} />
+          <ClipDriver rig={rig} motion={motion} />
         </Suspense>
       )}
       {/* les accessoires du jeu suivent la tête */}

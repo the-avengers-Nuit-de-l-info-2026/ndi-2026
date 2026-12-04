@@ -47,7 +47,7 @@ export const portalFragment = /* glsl */ `
 `
 
 /** Ouverture en arche (rectangle + demi-cercle), dans le plan XY, base en y = 0. */
-export function archShape(w, h, seg = 32) {
+export function archShape(w, h) {
   const s = new THREE.Shape()
   s.moveTo(-w, 0)
   s.lineTo(-w, h)

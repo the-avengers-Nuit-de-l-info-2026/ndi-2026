@@ -4459,7 +4459,7 @@ function pageTopGeo(side) {
   return g
 }
 
-function Book({ clock, accent }) {
+function Book({ clock }) {
   const R = useRes(() => {
     const pageL = canvasTex(512, 680, (g, w, h) => drawPage(g, w, h, true))
     const pageR = canvasTex(512, 680, (g, w, h) => drawPage(g, w, h, false))

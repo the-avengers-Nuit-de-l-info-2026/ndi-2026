@@ -2,11 +2,9 @@ import { Suspense, lazy, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   Environment,
-  Float,
   Lightformer,
   MeshReflectorMaterial,
   Sparkles,
-  useGLTF,
   useTexture,
 } from '@react-three/drei'
 import * as THREE from 'three'
@@ -223,33 +221,7 @@ function Hall({ quality }) {
 
 /* ---------- Objets exposés ---------- */
 
-function Shape({ shape }) {
-  switch (shape) {
-    case 'knot':
-      return <torusKnotGeometry args={[0.42, 0.13, 160, 24]} />
-    case 'icosa':
-      return <icosahedronGeometry args={[0.6, 1]} />
-    case 'torus':
-      return <torusGeometry args={[0.5, 0.18, 24, 64]} />
-    case 'octa':
-      return <octahedronGeometry args={[0.7]} />
-    case 'dodeca':
-      return <dodecahedronGeometry args={[0.6]} />
-    case 'box':
-      return <boxGeometry args={[0.8, 0.8, 0.8]} />
-    case 'cone':
-      return <coneGeometry args={[0.5, 1.1, 32]} />
-    case 'cyl':
-      return <cylinderGeometry args={[0.38, 0.38, 1, 32]} />
-    default:
-      return <sphereGeometry args={[0.6, 48, 48]} />
-  }
-}
 
-function Model({ url }) {
-  const { scene } = useGLTF(url)
-  return <primitive object={scene} />
-}
 
 function Exhibit({ room, index }) {
   const spin = useRef()

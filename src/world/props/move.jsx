@@ -2698,7 +2698,7 @@ const SHIELD = {
   back: [[-0.53, 0], [0.53, 0], [0.42, -0.14], [-0.42, -0.14]],
 }
 
-function Jwst({ clock, accent }) {
+function Jwst({ clock }) {
   const Y_S = 0.34
   const R = useRes(() => {
     const flat = (pts) => {
