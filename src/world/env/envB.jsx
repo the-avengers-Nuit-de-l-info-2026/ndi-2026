@@ -2580,27 +2580,29 @@ function boscoTower(ctx, R, x, z, w, floors, fh, key, tile, greens) {
   const h = floors * fh
   ctx.bld({ x, z, w, d: w, h, key, tile, roof: '#5a5650', parapet: 1.0, parapetColor: '#4a4642' })
   ctx.block(x, z, w + 6, w + 6, 0, 0)
+  // balcon planté d'un étage, sur une face
+  const balcony = (f, y, side) => {
+  const ry = (side * Math.PI) / 2
+  const slot = (f + side) % 2
+  const off = (slot ? 0.24 : -0.24) * w
+  const bw = w * 0.44
+  const [bx, bz] = loc(x, z, ry, off, w / 2 + 1.35)
+  kit.box('struct', bx, y - 0.3, bz, bw, 0.3, 2.7, { ry, color: '#d6d2ca' })
+  const [qx, qz] = loc(x, z, ry, off, w / 2 + 2.35)
+  kit.box('struct', qx, y, qz, bw, 0.85, 0.7, { ry, color: '#5e5852' })
+  for (let t = 0; t < 2; t++) {
+    if (t && R() > ctx.dens) continue
+    const [tx, tz] = loc(x, z, ry, off + (t - 0.5) * bw * 0.55, w / 2 + 2.3)
+    ctx.tree('small:far', tx, tz, { y: y + 0.85, force: true, noShadow: true, s: 1.0 + R() * 0.7, c: pick(R, greens) })
+  }
+  if (R() < ctx.dens) {
+    const [sx, sz] = loc(x, z, ry, off + (R() - 0.5) * bw * 0.8, w / 2 + 2.55)
+    ctx.tree('shrub:far', sx, sz, { y: y + 0.3, force: true, noShadow: true, s: 0.8 + R() * 0.5, c: pick(R, greens) })
+  }
+  }
   for (let f = 1; f < floors; f++) {
     const y = f * fh
-    for (let side = 0; side < 4; side++) {
-      const ry = (side * Math.PI) / 2
-      const slot = (f + side) % 2
-      const off = (slot ? 0.24 : -0.24) * w
-      const bw = w * 0.44
-      const [bx, bz] = loc(x, z, ry, off, w / 2 + 1.35)
-      kit.box('struct', bx, y - 0.3, bz, bw, 0.3, 2.7, { ry, color: '#d6d2ca' })
-      const [qx, qz] = loc(x, z, ry, off, w / 2 + 2.35)
-      kit.box('struct', qx, y, qz, bw, 0.85, 0.7, { ry, color: '#5e5852' })
-      for (let t = 0; t < 2; t++) {
-        if (t && R() > ctx.dens) continue
-        const [tx, tz] = loc(x, z, ry, off + (t - 0.5) * bw * 0.55, w / 2 + 2.3)
-        ctx.tree('small:far', tx, tz, { y: y + 0.85, force: true, noShadow: true, s: 1.0 + R() * 0.7, c: pick(R, greens) })
-      }
-      if (R() < ctx.dens) {
-        const [sx, sz] = loc(x, z, ry, off + (R() - 0.5) * bw * 0.8, w / 2 + 2.55)
-        ctx.tree('shrub:far', sx, sz, { y: y + 0.3, force: true, noShadow: true, s: 0.8 + R() * 0.5, c: pick(R, greens) })
-      }
-    }
+    for (let side = 0; side < 4; side++) balcony(f, y, side)
   }
   return h
 }

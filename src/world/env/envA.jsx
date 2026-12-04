@@ -953,14 +953,16 @@ function vehicleGeo(kind) {
       K.box(k, s * w * 0.38, y, zb, w * 0.18, 0.12, 0.05, { c: '#b32018', e: E.red })
     })
   }
-  if (kind === 'sedan' || kind === 'hatch') {
+  const car = () => {
     const L = kind === 'sedan' ? 4.5 : 3.9
     const W = 1.75
     K.box(k, 0, 0.28, 0, W, 0.66, L, { c: body, tw: 0.97, td: 0.97 })
     K.box(k, 0, 0.94, kind === 'sedan' ? -0.15 : -0.35, W * 0.9, 0.56, kind === 'sedan' ? 2.5 : 2.3, { c: glass, tw: 0.86, td: kind === 'sedan' ? 0.62 : 0.78, sz: kind === 'sedan' ? 0 : -0.2, tc: body })
     wheels([-0.78, 0.78], [-L * 0.32, L * 0.32])
     lights(W, 0.62, L / 2, -L / 2 - 0.03)
-  } else if (kind === 'ev') {
+  }
+  if (kind === 'sedan' || kind === 'hatch') car()
+  else if (kind === 'ev') {
     const L = 4.7
     const W = 1.88
     K.box(k, 0, 0.3, 0, W, 0.62, L, { c: body, tw: 0.97, td: 0.96 })
@@ -1512,6 +1514,20 @@ function waterTower(K, x, z) {
 }
 
 /** Pavillon d'apprentissage ouvert (futur) : poteaux bois, toiture végétale, lumière chaude. */
+/** Étal d'un pavillon : comptoir et bancs, ou étagère de livres. */
+function stall(K, cx, cz, ry, counter) {
+  if (counter) {
+    K.box('solid', cx, 0.14, cz, 1.8, 0.62, 0.8, { ry, c: '#d3b48a' })
+    for (const o of [-0.7, 0.7]) {
+      const [sx, sz] = loc(cx, cz, ry, 0, o)
+      K.box('solid', sx, 0.14, sz, 1.6, 0.31, 0.32, { ry, c: '#5d4a3a' })
+    }
+    return
+  }
+  K.box('solid', cx, 0.14, cz, 1.6, 1.3, 0.4, { ry, c: '#8a6a4a' })
+  for (let k = 0; k < 3; k++) K.box('solid', cx, 0.3 + k * 0.38, cz, 1.5, 0.26, 0.42, { ry, c: ['#7a2e24', '#2f4a6a', '#c9a24b'][k] })
+}
+
 function pavilion(K, x, z, w, d, ry) {
   const h = 3.6
   const nx = Math.max(2, Math.round(w / 4))
@@ -1527,16 +1543,7 @@ function pavilion(K, x, z, w, d, ry) {
     for (let j = 0; j < nz; j++) {
       const [cx, cz] = loc(x, z, ry, ((i + 0.5) / nx - 0.5) * w, ((j + 0.5) / nz - 0.5) * d)
       K.box('solid', cx, h - 0.06, cz, 1.4, 0.05, 1.4, { ry, c: '#fff4e0', e: E.warm })
-      if ((i + j) % 2 === 0) {
-        K.box('solid', cx, 0.14, cz, 1.8, 0.62, 0.8, { ry, c: '#d3b48a' })
-        for (const o of [-0.7, 0.7]) {
-          const [sx, sz] = loc(cx, cz, ry, 0, o)
-          K.box('solid', sx, 0.14, sz, 1.6, 0.31, 0.32, { ry, c: '#5d4a3a' })
-        }
-      } else {
-        K.box('solid', cx, 0.14, cz, 1.6, 1.3, 0.4, { ry, c: '#8a6a4a' })
-        for (let k = 0; k < 3; k++) K.box('solid', cx, 0.3 + k * 0.38, cz, 1.5, 0.26, 0.42, { ry, c: ['#7a2e24', '#2f4a6a', '#c9a24b'][k] })
-      }
+      stall(K, cx, cz, ry, (i + j) % 2 === 0)
     }
   const [gx, gz] = loc(x, z, ry, -w / 2 + 0.3, 0)
   K.box('glass', gx, 0.14, gz, 0.05, h - 0.2, d * 0.5, { ry, c: '#c8dcea' })
