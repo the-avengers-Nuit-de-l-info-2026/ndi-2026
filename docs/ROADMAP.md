@@ -44,15 +44,15 @@ ils sont corrigés par E8.
 | # | Épopée | Branche | Statut | Tâches | Estimation |
 | --- | --- | --- | --- | --- | --- |
 | E0 | Cette feuille de route | `docs/executable-roadmap` | 🟡 en attente du GO | 1 | fait |
-| E1 | SonarQube Cloud : Fiabilité D → A, 7 tests sans assertion, avertissements du lint | `fix/sonar-reliability` | 🟢 prête | 13 | 4 h 15 |
+| E1 | SonarQube Cloud : Fiabilité D → A, 7 tests sans assertion, avertissements du lint | `fix/sonar-reliability` | 🟢 prête | 13 | 4 h 55 |
 | E1b | SonarQube Cloud : Sécurité C → A (une ligne de `ci.yml`) | `ci/npm-ci-ignore-scripts` | 🟠 prête, **accord et fusion humains** | 1 | 15 min |
-| E2 | Détective hors ligne : finition du verdict et transcriptions | `fix/chatbot-verdict-reasons` | 🟢 prête (le moteur est déjà sur `main`) | 6 | 1 h 45 |
-| E3 | Accessibilité de tout le musée | `feat/a11y-museum` | 🟢 prête | 16 (lot A) + 5 (lot B) | 6 h + 1 h 45 |
+| E2 | Détective hors ligne : finition du verdict et transcriptions | `fix/chatbot-verdict-reasons` | 🟢 prête (le moteur est déjà sur `main`) | 6 | 2 h 05 |
+| E3 | Accessibilité de tout le musée | `feat/a11y-museum` | 🟢 prête | 16 (lot A) + 5 (lot B) | 6 h 30 + 1 h 45 |
 | E4 | Détective : essai avec un vrai modèle | `feat/chatbot-llm` | 🔴 bloquée : fournisseur et clé | 3 | 1 h |
 | E5 | Intégration Brandak et note explicative | `style/brandak-integration` | 🔴 bloquée : lien du pack | 6 | 3 h |
 | E6 | Mini-jeu Pingu en HTML | `feat/pingu-game` | 🔴 bloquée : défi encore ouvert ? | 8 | 4 h |
 | E7 | Fichier d'appel TPS | `ci/tps-call-file` | 🔴 bloquée : inscription ; **fait à la main** | 0 pour Claude | 30 min humain |
-| E8 | Passe finale : `/defi-check`, preuves, README, journal Kaizen | `docs/final-proofs` | ⚪ en dernier | 7 | 1 h 30 |
+| E8 | Passe finale : `/defi-check`, preuves, README, journal Kaizen | `docs/final-proofs` | ⚪ en dernier | 7 | 1 h 35 |
 
 ### Chemin critique
 
@@ -71,14 +71,14 @@ flowchart LR
 **E0 → E1 → E2 → E3 → E8 → déploiement.** E1b avance en parallèle et n'attend qu'une fusion humaine.
 E4 à E7 ne sont pas sur le chemin : rien n'est commencé, rien n'est simulé tant qu'ils sont bloqués.
 
-Durée du chemin critique, en tâches de 30 minutes au plus (hors temps de CI et de relecture) : **13 h 30**
-(E1 4 h 15, E2 1 h 45, E3 lot A 6 h, E8 1 h 30). Si le temps manque, on coupe dans cet ordre, sans toucher au reste :
+Durée du plan, en comptant chaque tâche à sa borne haute (hors temps de CI et de relecture) : **16 h 50**
+(E1 4 h 55, E2 2 h 05, E3 8 h 15, E8 1 h 35). Si le temps manque, on coupe dans cet ordre, sans toucher au reste :
 
-1. le lot lint d'E1 (tâches 1.8 à 1.12, 2 h 05) : aucun point de défi n'en dépend ;
-2. le lot B d'E3 (1 h 45) : constats mineurs ;
+1. le lot B d'E3 (1 h 45) : constats mineurs ;
+2. le lot lint d'E1 (tâches 1.8 à 1.12, 2 h 05) : aucun point de défi n'en dépend ;
 3. les tâches 2.1 et 2.2 d'E2 (55 min) : le verdict a déjà 3 raisons citées.
 
-Chemin court : **10 h 30**.
+Chemin court, les trois coupes faites : **12 h 05**.
 
 Ordre imposé par les fichiers partagés : E1 et E2 touchent toutes deux `src/ui/Detective.jsx`, E2 et E3 touchent
 `src/ui/Menus.jsx` et `src/index.css`. Chaque épopée repart donc de `main` **après** la fusion de la précédente.
@@ -161,7 +161,7 @@ majuscules ; défilement du fil au clavier ; une assertion par test de la règle
   de `RoomWorld` comparée avant et après dans la sortie de `npm run build`.
 - La note Sonar ne se lit qu'après fusion (analyse de `main`). Si elle n'est pas A, une PR de reprise suit.
 
-**Dépendances.** Aucune. **Estimation : 4 h 15** (Sonar 2 h 40, lint 2 h 05 ; arrêt du lot lint à 2 h 30).
+**Dépendances.** Aucune. **Estimation : 4 h 55** (Sonar 2 h 40, lint 2 h 05, consignation 10 min ; arrêt du lot lint à 2 h 30).
 
 ---
 
@@ -233,7 +233,7 @@ gêner la saisie de la lettre « m » ; contrat `replyProvider` ; accès depuis 
 **Risques.** Changer la construction des raisons déplace les verdicts des tests existants : les tests de bornes
 (5, 8, 95 %) ne doivent pas bouger, seuls les textes attendus changent. Les transcriptions deviennent fausses si
 un gabarit change : le test 2.5 le signale.
-**Dépendances.** E1 fusionnée (tâche 1.6, même fichier d'interface). **Estimation : 1 h 45.**
+**Dépendances.** E1 fusionnée (tâche 1.6, même fichier d'interface). **Estimation : 2 h 05.**
 
 Les essais avec de vraies personnes et une vraie IA (plan de la fiche) restent à faire **par l'équipe**, sur le
 site en ligne, après déploiement.
@@ -348,7 +348,7 @@ lecteur d'écran (NVDA, VoiceOver, TalkBack) : à faire par l'équipe.
 
 **Dépendances.** E2 fusionnée (`Menus.jsx`, `index.css`). Changement de structure prévu : `TextMuseum` quitte
 `src/App.jsx` pour `src/ui/TextMuseum.jsx`, et un module `src/ui/a11y.js` apparaît.
-**Estimation : lot A 6 h, lot B 1 h 45.**
+**Estimation : lot A 6 h 30, lot B 1 h 45.**
 
 ---
 
@@ -442,7 +442,7 @@ Ce que Claude peut faire **après** le premier scan lancé par le workflow, et s
 - [ ] Lint, couverture et build verts ; la PR ne touche que de la documentation.
 
 **Risque.** Écrire une preuve qui n'existe pas : une case n'est cochée que si le lien s'ouvre.
-**Dépendances.** E1, E2 et E3 fusionnées. **Estimation : 1 h 30.**
+**Dépendances.** E1, E2 et E3 fusionnées. **Estimation : 1 h 35.**
 
 ---
 
