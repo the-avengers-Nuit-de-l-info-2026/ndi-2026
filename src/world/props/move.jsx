@@ -1017,6 +1017,48 @@ const LAND = [
 ]
 
 /** Terre équirectangulaire (lon −180 → 180). night : lumières des villes seules. */
+/** Lumières des villes, la nuit (dans les terres). */
+function cityLights(g, r, W, H) {
+  for (let i = 0; i < 900; i++) {
+    const x = r() * W, y = H * (0.18 + r() * 0.5)
+    g.fillStyle = `rgba(255,${190 + r() * 50},${110 + r() * 60},${0.3 + r() * 0.6})`
+    g.fillRect(x, y, 1.5 + r() * 2, 1.5 + r() * 2)
+  }
+}
+
+/** Taches de végétation et de déserts, le jour. */
+function landPatches(g, r, W, H) {
+  for (let i = 0; i < 260; i++) {
+    const x = r() * W, y = r() * H
+    const lat = 90 - (y / H) * 180
+    const dry = Math.abs(lat) > 12 && Math.abs(lat) < 35
+    g.fillStyle = dry ? `rgba(196,170,120,${0.25 + r() * 0.3})` : `rgba(${60 + r() * 30},${95 + r() * 30},${55 + r() * 20},${0.3 + r() * 0.3})`
+    g.beginPath()
+    g.arc(x, y, 6 + r() * 26, 0, TAU)
+    g.fill()
+  }
+}
+
+/** Calottes polaires et nuages légers. */
+function polesAndClouds(g, r, W, H, Y) {
+  g.fillStyle = '#e9eef2'
+  g.fillRect(0, Y(-72), W, H - Y(-72))
+  g.beginPath()
+  for (let x = 0; x <= W; x += 16) g.lineTo(x, Y(-70 + 3 * Math.sin(x * 0.05)))
+  g.lineTo(W, H)
+  g.lineTo(0, H)
+  g.fill()
+  g.fillStyle = 'rgba(235,240,245,0.9)'
+  g.fillRect(0, 0, W, Y(82))
+  // nuages légers
+  for (let i = 0; i < 120; i++) {
+    g.fillStyle = `rgba(255,255,255,${0.05 + r() * 0.12})`
+    g.beginPath()
+    g.ellipse(r() * W, r() * H, 10 + r() * 40, 3 + r() * 8, 0, 0, TAU)
+    g.fill()
+  }
+}
+
 function drawEarth(g, W, H, night = false) {
   const X = (lon) => ((lon + 180) / 360) * W
   const Y = (lat) => ((90 - lat) / 180) * H
@@ -1039,43 +1081,16 @@ function drawEarth(g, W, H, night = false) {
   }
   if (night) {
     g.clip()
-    for (let i = 0; i < 900; i++) {
-      const x = r() * W, y = H * (0.18 + r() * 0.5)
-      g.fillStyle = `rgba(255,${190 + r() * 50},${110 + r() * 60},${0.3 + r() * 0.6})`
-      g.fillRect(x, y, 1.5 + r() * 2, 1.5 + r() * 2)
-    }
+    cityLights(g, r, W, H)
   } else {
     g.fillStyle = '#6f7556'
     g.fill()
     g.clip()
-    for (let i = 0; i < 260; i++) {
-      const x = r() * W, y = r() * H
-      const lat = 90 - (y / H) * 180
-      const dry = Math.abs(lat) > 12 && Math.abs(lat) < 35
-      g.fillStyle = dry ? `rgba(196,170,120,${0.25 + r() * 0.3})` : `rgba(${60 + r() * 30},${95 + r() * 30},${55 + r() * 20},${0.3 + r() * 0.3})`
-      g.beginPath()
-      g.arc(x, y, 6 + r() * 26, 0, TAU)
-      g.fill()
-    }
+    landPatches(g, r, W, H)
   }
   g.restore()
   if (!night) {
-    g.fillStyle = '#e9eef2'
-    g.fillRect(0, Y(-72), W, H - Y(-72))
-    g.beginPath()
-    for (let x = 0; x <= W; x += 16) g.lineTo(x, Y(-70 + 3 * Math.sin(x * 0.05)))
-    g.lineTo(W, H)
-    g.lineTo(0, H)
-    g.fill()
-    g.fillStyle = 'rgba(235,240,245,0.9)'
-    g.fillRect(0, 0, W, Y(82))
-    // nuages légers
-    for (let i = 0; i < 120; i++) {
-      g.fillStyle = `rgba(255,255,255,${0.05 + r() * 0.12})`
-      g.beginPath()
-      g.ellipse(r() * W, r() * H, 10 + r() * 40, 3 + r() * 8, 0, 0, TAU)
-      g.fill()
-    }
+    polesAndClouds(g, r, W, H, Y)
   }
 }
 
@@ -1107,6 +1122,18 @@ function Propeller({ refp, d = 0.075, blades = 2, R }) {
       <mesh geometry={R.disc} material={R.blurM} scale={[d * 0.5, d * 0.5, 1]} />
     </group>
   )
+}
+
+/** Angle du soleil pendant le tour du monde (temps 1) : jour, nuit, puis aube. */
+function sunAngle(bt) {
+  if (bt < 5.2) return lerp(0.8, Math.PI + 0.2, easeInOut(bt / 5.2))
+  if (bt < 8.6) return Math.PI + 0.2
+  return lerp(-0.25, 0.8, easeOut((bt - 8.6) / 2))
+}
+
+/** Fait tourner les hélices montées. */
+function spinProps(list, dz) {
+  for (const pr of list) if (pr) pr.rotation.z += dz
 }
 
 function Solarplane({ clock, accent }) {
@@ -1216,14 +1243,8 @@ function Solarplane({ clock, accent }) {
     head.current.scale.setScalar(0.007 * (1 + 0.3 * Math.sin(t * 8)))
     R.routeM.emissiveIntensity = 2.2 + st.flash * 6
     // jour / nuit : le soleil traverse le ciel, puis la nuit, puis l'aube
-    let sa = 0.8, nt = 0
-    if (b === 1) {
-      if (bt < 5.2) sa = lerp(0.8, Math.PI + 0.2, easeInOut(bt / 5.2))
-      else if (bt < 8.6) sa = Math.PI + 0.2
-      else sa = lerp(-0.25, 0.8, easeOut((bt - 8.6) / 2))
-      nt = smooth(bt, 4.4, 5.6) * (1 - smooth(bt, 8.2, 9.4))
-    }
-    st.sunA = b === 1 ? sa : damp(st.sunA, 0.8, 2, dt)
+    const nt = b === 1 ? smooth(bt, 4.4, 5.6) * (1 - smooth(bt, 8.2, 9.4)) : 0
+    st.sunA = b === 1 ? sunAngle(bt) : damp(st.sunA, 0.8, 2, dt)
     st.night = damp(st.night, nt, 4, dt)
     const n = st.night
     sun.current.position.set(-0.95 * Math.cos(st.sunA), 0.55 + 0.95 * Math.sin(st.sunA), -0.6)
@@ -1237,7 +1258,7 @@ function Solarplane({ clock, accent }) {
     // hélices et vol
     st.spin = damp(st.spin, atBeat(b, 6, 0, 30), 1.2, dt)
     const sp = st.spin
-    for (const pr of props.current) if (pr) pr.rotation.z += sp * dt
+    spinProps(props.current, sp * dt)
     R.blurM.opacity = 0.22 * smooth(sp, 8, 25)
     const fly = b >= 1 || b === -1 ? 1 : 0
     plane.current.rotation.z = fly * 0.04 * Math.sin(t * 0.45)
@@ -1316,6 +1337,32 @@ const FUS_HW = [[-0.27, 0.007], [-0.18, 0.017], [-0.07, 0.04], [0.0, 0.054], [0.
 
 const H0 = 0.04 + 0.043 // piste + train (maquette à 0,85)
 
+/** Avancement du tour de piste : vol au temps 1, fin du tour ensuite, puis remise à zéro. */
+function flightProgress(u, b, bt, dt) {
+  let v = u
+  if (b === 1) v = Math.max(v, smooth(bt, 1.6, 9.2) * 0.9999)
+  else if (v > 0 && v < 0.9999) v = Math.min(0.9999, v + dt * 0.13)
+  if (b !== 1 && v >= 0.9999) v = 0
+  if (b === 1 && bt < 0.2 && v >= 0.9999) v = 0
+  return v
+}
+
+/** Marquages d'un bout de piste : seuil et numéro. */
+function runwayEnd(g, W, H, end) {
+  for (let k = 0; k < 8; k++) {
+    const y = 40 + k * 29
+    g.fillRect(end ? W - 70 : 20, y, 50, 14)
+  }
+  g.save()
+  g.translate(end ? W - 150 : 150, H / 2)
+  g.rotate(end ? -Math.PI / 2 : Math.PI / 2)
+  g.font = `700 80px ${UI_FONT}`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(end ? '27' : '09', 0, 0)
+  g.restore()
+}
+
 function Plane({ clock }) {
   const R = useRes(() => {
     const fus = paramGeo(
@@ -1354,20 +1401,7 @@ function Plane({ clock }) {
       g.fillRect(0, 14, W, 6)
       g.fillRect(0, H - 20, W, 6)
       for (let x = 260; x < W - 260; x += 90) g.fillRect(x, H / 2 - 3, 50, 6)
-      for (const end of [0, 1]) {
-        for (let k = 0; k < 8; k++) {
-          const y = 40 + k * 29
-          g.fillRect(end ? W - 70 : 20, y, 50, 14)
-        }
-        g.save()
-        g.translate(end ? W - 150 : 150, H / 2)
-        g.rotate(end ? -Math.PI / 2 : Math.PI / 2)
-        g.font = `700 80px ${UI_FONT}`
-        g.textAlign = 'center'
-        g.textBaseline = 'middle'
-        g.fillText(end ? '27' : '09', 0, 0)
-        g.restore()
-      }
+      for (const end of [0, 1]) runwayEnd(g, W, H, end)
     })
     const batTex = canvasTex(128, 64, (g, W, H) => {
       g.fillStyle = '#0a1210'
@@ -1497,10 +1531,7 @@ function Plane({ clock }) {
     const bt = clock.bt
     const t = tick(st, dt)
     // vol : un tour de piste complet, qui se termine toujours à l'arrêt
-    if (b === 1) st.u = Math.max(st.u, smooth(bt, 1.6, 9.2) * 0.9999)
-    else if (st.u > 0 && st.u < 0.9999) st.u = Math.min(0.9999, st.u + dt * 0.13)
-    if (b !== 1 && st.u >= 0.9999) st.u = 0
-    if (b === 1 && bt < 0.2 && st.u >= 0.9999) st.u = 0
+    st.u = flightProgress(st.u, b, bt, dt)
     const u = clamp(st.u, 0, 0.9999)
     curve.getPointAt(u, st.p)
     curve.getTangentAt(u, st.t1)
@@ -2421,6 +2452,17 @@ const EHT = [[-22.6, -68.4], [-23.4, -67.2], [20.4, -156.2], [19.3, -155.0], [19
 const BH_C = new THREE.Vector3(0, 1.02, -0.05)
 const BH_E = new THREE.Vector3(0, 0.28, 0.25)
 
+/** Trois paquets de données filent de l'antenne vers le centre de calcul. */
+function placePackets(pk, o, w, C, a, t, i) {
+  for (let j = 0; j < 3; j++) {
+    const f = (t * 0.6 + j / 3 + i * 0.13) % 1
+    o.position.set(lerp(w.x, C.x, f), lerp(w.y, C.y, f), lerp(w.z, C.z, f))
+    o.scale.setScalar(0.007 * a * Math.sin(Math.PI * f))
+    o.updateMatrix()
+    pk.setMatrixAt(i * 3 + j, o.matrix)
+  }
+}
+
 function Blackhole({ clock, accent }) {
   const C = BH_C
   const P = 0.98 // taille de l'image (m)
@@ -2555,13 +2597,7 @@ function Blackhole({ clock, accent }) {
       col[q + 3] = a * 0.5
       col[q + 4] = a * 0.3
       col[q + 5] = a * 0.1
-      for (let j = 0; j < 3; j++) {
-        const f = (t * 0.6 + j / 3 + i * 0.13) % 1
-        st.o.position.set(lerp(st.w.x, C.x, f), lerp(st.w.y, C.y, f), lerp(st.w.z, C.z, f))
-        st.o.scale.setScalar(0.007 * a * Math.sin(Math.PI * f))
-        st.o.updateMatrix()
-        pk.setMatrixAt(i * 3 + j, st.o.matrix)
-      }
+      placePackets(pk, st.o, st.w, C, a, t, i)
     }
     R.lineGeo.attributes.position.needsUpdate = true
     R.lineGeo.attributes.color.needsUpdate = true
