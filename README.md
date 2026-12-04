@@ -1,8 +1,20 @@
 # Musée de l'Avenir · Nuit de l'Info 2026
 
-Visite 3D d'un musée des réussites de l'Humanité (2006-2046) : React, Three.js, GSAP, guide parlant.
-Chaque salle a son **portail** : on y entre et le guide Aurélien fait traverser le monde de la salle, du passé
-au futur imaginé, avec des hologrammes des personnes qui ont fait ces innovations.
+Visite 3D d'un musée des grandes avancées de 2006 à 2046 : intelligence artificielle, médecine, climat, énergie,
+espace… Réalisé avec React, Three.js et GSAP, et commenté par un guide qui parle.
+Chaque salle a son **portail** : on y entre, et le guide Aurélien fait traverser le monde de la salle, du passé
+au futur imaginé.
+
+- **Un récit en quatre temps à chaque étape** :
+  - *Avant* : le problème ;
+  - *Le déclic* : l'innovation ;
+  - *Et alors ?* : l'impact, avec un chiffre ;
+  - *Les personnes* : qui l'a fait.
+- **De vrais objets animés** sur chaque socle : GPU d'ImageNet, partie de go d'AlphaGo, CRISPR, vaccin à ARNm,
+  repliement des protéines, fusion, satellites…
+- **De vraies personnes**, avec leurs portraits sous licence libre et crédités. Aucune citation n'est inventée.
+  Les personnages du futur sont fictifs et toujours signalés comme tels.
+- **Un guide réaliste** : synchronisation des lèvres, regard, gestes et marche pieds posés au sol.
 
 **En ligne : https://nuitdinfo-fce77.web.app**
 
@@ -72,4 +84,9 @@ Mobile : joystick à gauche, glisser à droite pour regarder.
 
 ## Crédits
 
-Personnages : Quaternius (CC0). Textures : Poly Haven (CC0). Musique et bruitages générés dans le navigateur.
+- Guide : Microsoft Rocketbox (licence MIT, voir `public/models/LICENSE-rocketbox.txt`).
+- Visiteurs : Quaternius (CC0).
+- Textures : Poly Haven (CC0).
+- Portraits : Wikimedia Commons (CC BY, CC BY-SA ou domaine public). Chaque auteur et sa licence sont listés dans
+  `src/data/photos.js` et dans les crédits du jeu.
+- Musique et bruitages : générés dans le navigateur.

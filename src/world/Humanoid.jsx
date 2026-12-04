@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import Avatar from './Avatar'
+import GuideModel from './GuideModel'
 import { Safe } from './Models'
 
 // Personnage humanoïde procédural (aucun fichier à charger) : jambes et bras articulés,
@@ -131,11 +132,14 @@ export function Accessory({ kind }) {
 
 /** Personnage Quaternius ; si ses fichiers manquent, le personnage généré par le code prend le relais. */
 export default function Humanoid(props) {
-  return (
+  const basic = (
     <Safe fallback={<ProceduralHumanoid {...props} />}>
       <Avatar {...props} />
     </Safe>
   )
+  // le guide est un personnage réaliste (Rocketbox) ; en attendant son chargement, ou s'il manque, l'avatar habituel
+  if (props.variant === 'guide' && !props.holo) return <Safe fallback={basic}>{<GuideModel {...props} />}</Safe>
+  return basic
 }
 
 function ProceduralHumanoid({ look, motion, variant = 'visitor' }) {

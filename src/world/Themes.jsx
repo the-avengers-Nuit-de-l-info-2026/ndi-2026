@@ -779,7 +779,7 @@ function PersonHolo({ index, side }) {
 
 /* ------------------------------------------------------------------ Assemblage */
 
-export const THEMES = { ecole: Ecole, ocean: Ocean, soleil: Soleil, ciel: Ciel, langues: Langues, medecine: Medecine, foret: Foret, mains: Mains, etoiles: Etoiles, aube: Aube }
+export const THEMES = { ecole: Ecole, ocean: Ocean, soleil: Soleil, ciel: Ciel, ia: Langues, medecine: Medecine, foret: Foret, mains: Mains, etoiles: Etoiles, aube: Aube }
 
 export function ThemeStage({ room, index }) {
   const Theme = THEMES[room.id]

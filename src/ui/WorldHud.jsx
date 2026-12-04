@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { audio } from '../audio'
 import { countJourney } from '../services/backend'
-import { useGame } from '../store'
+import { useGame, useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
+import { tourOf } from '../data/tour'
 import { ERA_LABEL, PRESENT, Y0, Y1, eraOf } from '../data/timeline'
 import { exitPortal } from '../world/actions'
 import { world } from '../world/state'
@@ -19,6 +20,99 @@ const send = (cmd) => {
   }
 }
 
+/** Texte du temps en cours : les mots déjà prononcés par le guide s'allument. */
+function Spoken({ text }) {
+  const sub = useGame((s) => s.subtitle)
+  const p = sub && sub.text === text ? sub.p : 1
+  const words = useMemo(() => {
+    let acc = 0
+    return text.split(' ').map((w) => {
+      const at = acc / text.length
+      acc += w.length + 1
+      return { w, at }
+    })
+  }, [text])
+  return (
+    <p className="doc__text">
+      {words.map(({ w, at }, i) => (
+        <span key={i} className={at <= p ? 'is-said' : ''}>
+          {w}{' '}
+        </span>
+      ))}
+    </p>
+  )
+}
+
+/** Carte documentaire de l'étape : chapitre, année, titre, les quatre temps. */
+function StoryCard({ st, k, n, beat, showText }) {
+  const b = Math.min(beat, st.beats.length - 1)
+  return (
+    <section className={`doc doc--${st.era}`} key={k} aria-label={`Étape ${k + 1} sur ${n}`}>
+      <header className="doc__head">
+        <span className="doc__chap">
+          Étape {k + 1}/{n}
+        </span>
+        <span className={`imm__era imm__era--${st.era}`}>{st.era === 'future' ? 'Futur imaginé' : ERA_LABEL[st.era]}</span>
+      </header>
+      <div className="doc__year">{st.y}</div>
+      <h3 className="doc__title">{st.t}</h3>
+      <nav className="doc__beats" aria-label="Les temps de l’étape">
+        {st.beats.map((x, i) => (
+          <button key={x.kind} className={i === b ? 'is-on' : i < b ? 'is-done' : ''} onClick={() => send({ beat: i })}>
+            <i>{i + 1}</i> {x.label}
+          </button>
+        ))}
+      </nav>
+      {showText && <Spoken text={st.beats[b].text} key={`${k}-${b}`} />}
+    </section>
+  )
+}
+
+/** Le chiffre qui marque, puis les personnes (photo réelle ou personnage imaginé). */
+function SideCards({ st, beat }) {
+  return (
+    <aside className="doc__side">
+      {beat >= 2 && (
+        <div className="doc__stat" key={`s-${st.y}`}>
+          <strong>{st.stat[0]}</strong>
+          <span>{st.stat[1]}</span>
+        </div>
+      )}
+      {beat >= 3 &&
+        st.people.map((p, i) => (
+          <article className={`doc__person ${p.fiction ? 'is-fiction' : ''}`} key={p.name} style={{ animationDelay: `${0.15 + i * 0.15}s` }}>
+            {p.photo ? (
+              <img src={p.photo.src} alt={`Portrait de ${p.name}`} loading="lazy" />
+            ) : (
+              <span className="doc__ph" aria-hidden="true">
+                {p.name
+                  .split(/\s+/)
+                  .filter((w) => !/^(dr|pr)$/i.test(w))
+                  .slice(0, 2)
+                  .map((w) => w[0])
+                  .join('')}
+              </span>
+            )}
+            <div>
+              <strong>{p.name}</strong>
+              <small>{p.role}</small>
+              {p.award && <em>★ {p.award}</em>}
+              {p.fiction ? (
+                <b className="doc__badge">Personnage imaginé</b>
+              ) : (
+                p.photo && (
+                  <a className="doc__credit" href={p.photo.url} target="_blank" rel="noreferrer">
+                    Photo : {p.photo.credit}
+                  </a>
+                )
+              )}
+            </div>
+          </article>
+        ))}
+    </aside>
+  )
+}
+
 /** Interface pendant la visite du monde d'une salle. */
 export function WorldHud() {
   const i = useGame((s) => s.portal)
@@ -29,6 +123,8 @@ export function WorldHud() {
   const isDone = tour?.phase === 'done'
   const roomId = room?.id
   const [finishers, setFinishers] = useState(null)
+  const steps = useMemo(() => (room ? tourOf(room).steps : []), [room])
+  const subsOn = useSettings((s) => s.subtitles)
 
   // fin du voyage : on l'enregistre (une fois par navigateur) et on affiche le total
   useEffect(() => {
@@ -78,9 +174,12 @@ export function WorldHud() {
   const years = tour?.years ?? []
   const done = tour?.phase === 'done'
   const k = tour?.k ?? -1
+  const beat = tour?.beat ?? 0
+  const atStation = (tour?.phase === 'talk' || tour?.phase === 'linger') && k >= 0 && k < steps.length
+  const st = atStation ? steps[k] : null
 
   return (
-    <div className={`wh wh--${era}`} style={{ '--accent': room.accent }}>
+    <div className={`wh wh--${era} ${atStation ? 'wh--doc' : ''}`} style={{ '--accent': room.accent }}>
       <header className="wh__top">
         <div className="wh__title">
           <small>Monde de la salle {i + 1} · voyage dans le temps</small>
@@ -94,12 +193,16 @@ export function WorldHud() {
         </div>
       </header>
 
-      <div className="wh__year" aria-live="off">
-        <span>{year}</span>
-        {tour?.phase === 'walk' && <small>Le temps avance…</small>}
-      </div>
+      {!st && (
+        <div className="wh__year" aria-live="off">
+          <span>{year}</span>
+          {tour?.phase === 'walk' && <small>Le temps avance…</small>}
+        </div>
+      )}
 
-      <Subtitles />
+      {st && <StoryCard st={st} k={k} n={steps.length} beat={beat} showText={subsOn} />}
+      {st && <SideCards st={st} beat={beat} />}
+      {!st && <Subtitles />}
 
       {done && !overlay && (
         <section className="wh__end" role="dialog" aria-label="Fin du voyage">

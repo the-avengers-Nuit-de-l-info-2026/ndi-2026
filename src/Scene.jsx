@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   Environment,
@@ -16,10 +16,14 @@ import Player from './world/Player'
 import Guide from './world/Guide'
 import { ThemeStage } from './world/Themes'
 import { Gate } from './world/Gate'
-import RoomWorld from './world/RoomWorld'
 import { RoomDecor, canvasTexture, sandstoneTexture } from './world/Decor'
 import { ArchFrame, Atrium, GlbColumn, Pavilion } from './world/Models'
 import { HALL_CENTER_Z, HALL_LEN, HALL_W, N, ROOM_LEN, WALL_H, exhibitPos, TITLE_SHIFT, world } from './world/state'
+
+// Les mondes (objets, décors, récit) forment un paquet à part : le musée s'affiche vite,
+// et ce paquet se charge en arrière-plan pendant la visite.
+const loadWorld = () => import('./world/RoomWorld')
+const RoomWorld = lazy(loadWorld)
 
 const GOLD = '#b8923f'
 
@@ -392,6 +396,11 @@ function HotspotProjector() {
 export default function Scene() {
   const quality = useSettings((s) => s.quality)
   const portal = useGame((s) => s.portal)
+  // Précharge les mondes quand le navigateur est libre, pour qu'un portail s'ouvre sans attente.
+  useEffect(() => {
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 2500))
+    idle(() => loadWorld())
+  }, [])
   const dpr = quality === 'low' ? 1 : quality === 'medium' ? [1, 1.25] : [1, 1.75]
   const sparkles = quality === 'low' ? 30 : quality === 'medium' ? 80 : 140
   return (

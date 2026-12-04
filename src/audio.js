@@ -299,8 +299,17 @@ class AudioEngine {
   /** Niveau sonore de la voix (0..1), pour animer la bouche du guide. */
   level() {
     if (!this.speaking) return 0
-    if (this.usingBrowserVoice || !this.analyser) return 0.35 + 0.35 * Math.sin(performance.now() / 70)
-    const buf = new Uint8Array(this.analyser.fftSize)
+    if (this.usingBrowserVoice || !this.analyser) {
+      // voix du navigateur : pas d'accès au son, on simule des syllabes (calées sur les mots quand le navigateur les signale)
+      const now = performance.now() / 1000
+      const w = this.word
+      if (w && now - w.at > w.dur + 0.12) return 0.06 // petite pause entre deux mots
+      const x = (now - (w ? w.at : 0)) / 0.17
+      const syl = Math.abs(Math.sin(x * Math.PI))
+      const jitter = 0.75 + 0.25 * Math.sin(now * 13.7) * Math.sin(now * 7.3)
+      return 0.12 + 0.6 * syl * jitter
+    }
+    const buf = (this.levelBuf ??= new Uint8Array(this.analyser.fftSize))
     this.analyser.getByteTimeDomainData(buf)
     let sum = 0
     for (let i = 0; i < buf.length; i++) {
@@ -384,9 +393,14 @@ class AudioEngine {
         if (token !== this.token) return clearInterval(est)
         if (!boundary) onProgress?.(Math.min(0.97, (performance.now() - t0) / 1000 / (text.length / 14)))
       }, 150)
+      this.word = null
       u.onboundary = (e) => {
         boundary = true
         onProgress?.(e.charIndex / text.length)
+        if (e.name === 'word' || e.name === undefined) {
+          const len = e.charLength || (text.slice(e.charIndex).match(/^\S+/)?.[0].length ?? 4)
+          this.word = { at: performance.now() / 1000, dur: Math.max(0.12, len / 13) }
+        }
       }
       u.onend = () => {
         clearInterval(est)

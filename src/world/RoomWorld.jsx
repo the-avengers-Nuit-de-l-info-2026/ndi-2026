@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Sparkles } from '@react-three/drei'
 import * as THREE from 'three'
@@ -6,12 +6,13 @@ import { audio } from '../audio'
 import { useGame, useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
 import { ERA_INDEX, ERA_SKY, ERA_SUN, WORLDS, tourOf } from '../data/tour'
-import { ERA_LABEL, Y0, Y1, eraOf } from '../data/timeline'
+import { ERA_LABEL, Y1, eraOf } from '../data/timeline'
 import Humanoid, { GUIDE_LOOK } from './Humanoid'
-import { THEMES } from './Themes'
+import { PROPS } from './props'
 import { canvasTexture } from './Decor'
 import { archShape, portalFragment, portalVertex } from './Gate'
 import { world } from './state'
+import { ENVIRONMENTS } from './env'
 
 // Le monde d'une salle : on y entre par le portail, et Aurélien nous fait traverser le temps
 // le long d'un chemin lumineux — le passé, notre présent, puis un futur imaginé — station par station.
@@ -52,58 +53,6 @@ function wrapLines(g, text, maxW) {
 
 const ERA_INK = { past: '#ffcf96', present: '#bfe9ff', future: '#ffd37a' }
 
-function signTexture(step) {
-  return canvasTexture(1024, 560, (g, w, h) => {
-    g.clearRect(0, 0, w, h)
-    const ink = ERA_INK[step.era]
-    const bg = g.createLinearGradient(0, 0, 0, h)
-    bg.addColorStop(0, 'rgba(10,8,14,0.82)')
-    bg.addColorStop(1, 'rgba(10,8,14,0.55)')
-    g.fillStyle = bg
-    g.beginPath()
-    g.roundRect(6, 6, w - 12, h - 12, 36)
-    g.fill()
-    g.strokeStyle = ink
-    g.lineWidth = 5
-    g.stroke()
-    g.textAlign = 'center'
-    g.fillStyle = ink
-    g.font = '600 40px Outfit, "Segoe UI", sans-serif'
-    g.fillText(step.eraLabel.toUpperCase(), w / 2, 78)
-    g.fillStyle = '#ffffff'
-    g.font = '600 200px Cinzel, Georgia, serif'
-    g.fillText(String(step.y), w / 2, 270)
-    g.font = '500 50px Outfit, "Segoe UI", sans-serif'
-    g.fillStyle = '#f1e6cf'
-    wrapLines(g, step.t, w - 120)
-      .slice(0, 3)
-      .forEach((l, i) => g.fillText(l, w / 2, 370 + i * 62))
-  })
-}
-
-function plateTexture(person, role) {
-  return canvasTexture(768, 220, (g, w, h) => {
-    const col = person.fiction ? '#ffd37a' : '#7ee0ff'
-    g.fillStyle = 'rgba(8,10,18,0.78)'
-    g.beginPath()
-    g.roundRect(4, 4, w - 8, h - 8, 28)
-    g.fill()
-    g.strokeStyle = col
-    g.lineWidth = 4
-    g.stroke()
-    g.textAlign = 'center'
-    g.fillStyle = '#ffffff'
-    g.font = '600 62px Outfit, "Segoe UI", sans-serif'
-    g.fillText(person.name, w / 2, 82, w - 40)
-    g.fillStyle = '#e8e2d4'
-    g.font = '400 38px Outfit, "Segoe UI", sans-serif'
-    g.fillText(role, w / 2, 135, w - 40)
-    g.fillStyle = col
-    g.font = '600 30px Outfit, "Segoe UI", sans-serif'
-    g.fillText(person.fiction ? 'PERSONNAGE IMAGINAIRE' : 'PERSONNE RÉELLE', w / 2, 186)
-  })
-}
-
 function archLabel(text, sub, era) {
   return canvasTexture(1024, 240, (g, w, h) => {
     const ink = ERA_INK[era]
@@ -122,24 +71,35 @@ function archLabel(text, sub, era) {
   })
 }
 
-function gridTexture(line, bg) {
+/** Sol discret : grain de pierre ou de béton, joints à peine visibles (pas de quadrillage de jeu vidéo). */
+function gridTexture(line, bg, seed = 1) {
   return canvasTexture(
-    256,
-    256,
+    512,
+    512,
     (g, w, h) => {
+      const R = rng(seed)
       g.fillStyle = bg
       g.fillRect(0, 0, w, h)
+      // taches et grain
+      for (let i = 0; i < 1400; i++) {
+        const v = R()
+        g.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.03 + R() * 0.05})` : `rgba(255,255,255,${0.02 + R() * 0.04})`
+        const r = 1 + R() * (i < 60 ? 40 : 4)
+        g.beginPath()
+        g.arc(R() * w, R() * h, r, 0, Math.PI * 2)
+        g.fill()
+      }
+      // joints des dalles
       g.strokeStyle = line
-      g.lineWidth = 3
+      g.globalAlpha = 0.5
+      g.lineWidth = 2
       g.strokeRect(0, 0, w, h)
-      g.globalAlpha = 0.35
-      g.lineWidth = 1
+      g.globalAlpha = 0.25
       g.beginPath()
       g.moveTo(w / 2, 0)
       g.lineTo(w / 2, h)
-      g.moveTo(0, h / 2)
-      g.lineTo(w, h / 2)
       g.stroke()
+      g.globalAlpha = 1
     },
     [1, 1],
   )
@@ -197,19 +157,26 @@ function useLayout(room) {
       const at = (r, f, y = 0) => p.clone().addScaledVector(right, r).addScaledVector(tan, f).setY(y)
       const cam = at(1.5, -6.4, 1.85)
       const look = at(2.3, 0.9, 1.75)
-      return {
-        ...step,
-        k,
-        u,
-        p,
-        tan,
-        right,
-        pedestal: at(2.5, 1.1),
-        holo: at(4.5, -0.1),
-        plat: at(2.6, 0.4),
-        cam,
-        look,
-      }
+      const pedestal = at(2.5, 1.1)
+      const holo = at(4.6, -0.3)
+      const faceYaw = Math.atan2(cam.x - pedestal.x, cam.z - pedestal.z)
+      const holoYaw = Math.atan2(cam.x - holo.x, cam.z - holo.z)
+      // plans de caméra des quatre temps : guide, gros plan sur l'objet, plan large, portraits
+      // la carte de l'étape occupe la gauche de l'écran : on décale les sujets vers la droite du cadre
+      const camRight = (a) => V(Math.cos(a), 0, -Math.sin(a))
+      const aObj = faceYaw + 0.3
+      const aHolo = holoYaw - 0.15
+      const dirObj = V(Math.sin(aObj), 0, Math.cos(aObj))
+      const dirHolo = V(Math.sin(aHolo), 0, Math.cos(aHolo))
+      // look : cadrage écran large (sujet décalé à droite, la carte du récit est à gauche)
+      // center : le sujet lui-même, visé sur écran vertical où la carte est en bas
+      const shots = [
+        { pos: at(1.0, -3.1, 1.62), look: at(0.4, 0.9, 1.42), center: at(0.3, 0.2, 1.3) },
+        { pos: pedestal.clone().addScaledVector(dirObj, 2.7).setY(1.58), look: pedestal.clone().addScaledVector(camRight(aObj), -0.42).setY(1.12), center: pedestal.clone().setY(1.0), dolly: dirObj },
+        { pos: at(-0.7, -7.8, 2.75), look: at(2.1, 1.0, 1.15), center: at(2.1, 1.0, 1.0) },
+        { pos: holo.clone().addScaledVector(dirHolo, 3.4).setY(1.62), look: holo.clone().addScaledVector(camRight(aHolo), -0.5).setY(1.45), center: holo.clone().setY(1.35) },
+      ]
+      return { ...step, k, u, p, tan, right, pedestal, holo, plat: at(2.6, 0.4), cam, look, faceYaw, holoYaw, shots }
     })
 
     // bandes d'époque le long du chemin (le chemin descend vers -z)
@@ -417,192 +384,19 @@ function Decor({ room, layout, look }) {
       {d.turbines.map((t, i) => (
         <Turbine key={i} {...t} />
       ))}
-      <Extra room={room} layout={layout} kind={look.extra} />
     </group>
   )
 }
 
-/** Décor propre à chaque salle. */
-function Extra({ room, layout, kind }) {
-  const group = useRef()
-  const R = useMemo(() => rng(room.year), [room.year])
+/** Mer du monde de l'océan (le chemin devient un ponton). */
+function Water({ layout }) {
   const zMid = (layout.START.z + layout.END.z) / 2
   const len = layout.START.z - layout.END.z
-  const items = useMemo(() => {
-    const out = []
-    const n = { books: 40, glyphs: 46, molecules: 28, lights: 70, crowd: 60, space: 6, water: 26, rail: 1, sun: 1, trees: 0 }[kind] ?? 0
-    for (let i = 0; i < n; i++) {
-      const z = layout.START.z - 10 - R() * (len + 10)
-      const side = R() < 0.5 ? -1 : 1
-      const x = layout.pathX(z) + side * (3.5 + R() * (kind === 'crowd' ? 4 : 14))
-      out.push({ x, z, y: 1.5 + R() * 6, ph: R() * 10, s: 0.6 + R() * 0.8, c: R() })
-    }
-    return out
-  }, [kind, layout, len, R])
-  const glyphs = useMemo(() => {
-    if (kind !== 'glyphs') return []
-    const chars = ['A', '汉', 'あ', 'ا', 'Ա', 'ა', 'ᐊ', 'अ', 'ក', 'Ω', 'א', 'ሀ', 'ক', 'Ж', 'ⴰ', 'ñ']
-    return chars.map((ch) =>
-      canvasTexture(128, 128, (g) => {
-        g.fillStyle = '#ffffff'
-        g.font = '700 92px "Noto Sans", "Segoe UI", sans-serif'
-        g.textAlign = 'center'
-        g.textBaseline = 'middle'
-        g.fillText(ch, 64, 70)
-      }),
-    )
-  }, [kind])
-
-  useFrame((state) => {
-    const t = state.clock.elapsedTime
-    group.current?.children.forEach((m, i) => {
-      const it = items[i]
-      if (!it) return
-      if (kind === 'crowd') {
-        m.position.y = Math.abs(Math.sin(t * 2 + it.ph)) * 0.06
-        return
-      }
-      if (kind === 'water') {
-        m.position.y = -0.6 + Math.sin(t * 0.4 + it.ph) * 0.4
-        m.rotation.y = t * 0.05 + it.ph
-        return
-      }
-      m.position.y = it.y + Math.sin(t * 0.6 + it.ph) * 0.4
-      m.rotation.y = t * 0.3 + it.ph
-      if (kind === 'books') m.rotation.z = Math.sin(t + it.ph) * 0.2
-    })
-  })
-
-  if (kind === 'sun')
-    return (
-      <mesh position={[0, 18, layout.END.z - 120]}>
-        <sphereGeometry args={[14, 40, 40]} />
-        <meshBasicMaterial color="#ffe3a0" toneMapped={false} fog={false} />
-      </mesh>
-    )
-  if (kind === 'rail') return <Rail room={room} layout={layout} />
-  if (kind === 'water')
-    return (
-      <group>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, zMid]}>
-          <planeGeometry args={[400, len + 260]} />
-          <meshStandardMaterial color="#1f6a86" roughness={0.08} metalness={0.4} />
-        </mesh>
-        <group ref={group}>
-          {items.map((it, i) => (
-            <mesh key={i} position={[it.x * 2.4, -0.6, it.z]} scale={[it.s * 2, it.s, it.s * 1.2]}>
-              <capsuleGeometry args={[0.9, 3, 6, 12]} />
-              <meshStandardMaterial color="#2e4d63" roughness={0.6} />
-            </mesh>
-          ))}
-        </group>
-      </group>
-    )
-  if (kind === 'space')
-    return (
-      <group>
-        {items.map((it, i) => (
-          <group key={i} position={[it.x * 4, 30 + it.y * 5, it.z - 60]}>
-            <mesh>
-              <sphereGeometry args={[3 + it.s * 6, 32, 32]} />
-              <meshStandardMaterial color={['#c98a5a', '#6a8ac9', '#d9c8a0', '#9a6ac9', '#7ac9b0', '#c96a6a'][i % 6]} roughness={0.8} emissive="#222244" fog={false} />
-            </mesh>
-            {i % 2 === 0 && (
-              <mesh rotation={[1.2, 0, 0.3]}>
-                <torusGeometry args={[6 + it.s * 8, 0.5, 4, 64]} />
-                <meshBasicMaterial color="#e8dcc0" transparent opacity={0.5} fog={false} />
-              </mesh>
-            )}
-          </group>
-        ))}
-      </group>
-    )
   return (
-    <group ref={group}>
-      {items.map((it, i) => {
-        if (kind === 'books')
-          return (
-            <mesh key={i} position={[it.x, it.y, it.z]} scale={it.s}>
-              <boxGeometry args={[0.5, 0.1, 0.36]} />
-              <meshStandardMaterial color={['#a0522d', '#2f5d8a', '#8a2f3f', '#3f7a4a', room.accent][i % 5]} emissive={room.accent} emissiveIntensity={0.15} />
-            </mesh>
-          )
-        if (kind === 'glyphs')
-          return (
-            <mesh key={i} position={[it.x, it.y, it.z]} scale={it.s * 1.4}>
-              <planeGeometry args={[1, 1]} />
-              <meshBasicMaterial map={glyphs[i % glyphs.length]} color={room.accent} transparent side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
-            </mesh>
-          )
-        if (kind === 'molecules')
-          return (
-            <group key={i} position={[it.x, it.y, it.z]} scale={it.s}>
-              {[[0, 0, 0], [0.5, 0.3, 0], [-0.4, 0.35, 0.2], [0.1, -0.5, 0.3]].map((p, k) => (
-                <mesh key={k} position={p}>
-                  <sphereGeometry args={[k === 0 ? 0.32 : 0.2, 14, 12]} />
-                  <meshStandardMaterial color={k === 0 ? room.accent : ['#ffffff', '#7bd8a0', '#e86a9c'][k - 1]} emissive={room.accent} emissiveIntensity={0.25} />
-                </mesh>
-              ))}
-            </group>
-          )
-        if (kind === 'lights')
-          return (
-            <mesh key={i} position={[it.x, it.y * 0.5, it.z]}>
-              <sphereGeometry args={[0.07, 8, 8]} />
-              <meshBasicMaterial color={it.c > 0.5 ? '#ffe9a8' : room.accent} toneMapped={false} />
-            </mesh>
-          )
-        if (kind === 'crowd')
-          return (
-            <group key={i} position={[it.x, 0, it.z]} rotation={[0, it.ph, 0]}>
-              <mesh position={[0, 0.75, 0]}>
-                <capsuleGeometry args={[0.2, 0.8, 4, 10]} />
-                <meshStandardMaterial color={['#e8a33d', '#e86a6a', '#6aa7e8', '#7bc47f', '#b98ae0', '#f3d98b'][i % 6]} roughness={0.7} />
-              </mesh>
-              <mesh position={[0, 1.5, 0]}>
-                <sphereGeometry args={[0.17, 12, 10]} />
-                <meshStandardMaterial color={['#e0ac86', '#8d5a3b', '#c68863', '#f1c9a5'][i % 4]} roughness={0.6} />
-              </mesh>
-            </group>
-          )
-        return null
-      })}
-    </group>
-  )
-}
-
-function Rail({ room, layout }) {
-  const train = useRef()
-  const x = 9
-  const z0 = layout.START.z + 30
-  const z1 = layout.END.z - 60
-  useFrame((state) => {
-    const t = (state.clock.elapsedTime * 0.06) % 2
-    const u = t < 1 ? t : 2 - t
-    train.current.position.z = lerp(z0, z1, u)
-  })
-  const len = z0 - z1
-  return (
-    <group>
-      <mesh position={[x, 3, (z0 + z1) / 2]}>
-        <boxGeometry args={[1.2, 0.3, len]} />
-        <meshStandardMaterial color="#9aa4b2" metalness={0.7} roughness={0.3} />
-      </mesh>
-      {Array.from({ length: Math.floor(len / 14) }).map((_, i) => (
-        <mesh key={i} position={[x, 1.45, z0 - i * 14]}>
-          <cylinderGeometry args={[0.25, 0.35, 2.9, 8]} />
-          <meshStandardMaterial color="#c9ced6" roughness={0.5} />
-        </mesh>
-      ))}
-      <group ref={train} position={[x, 3.75, z0]}>
-        {[0, 1, 2, 3].map((i) => (
-          <mesh key={i} position={[0, 0, i * 6.4]}>
-            <capsuleGeometry args={[0.85, 5, 8, 16]} />
-            <meshStandardMaterial color="#f3f6fa" metalness={0.4} roughness={0.2} emissive={room.accent} emissiveIntensity={0.08} />
-          </mesh>
-        ))}
-      </group>
-    </group>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, zMid]}>
+      <planeGeometry args={[400, len + 260]} />
+      <meshStandardMaterial color="#1b5a73" roughness={0.12} metalness={0.35} />
+    </mesh>
   )
 }
 
@@ -610,7 +404,7 @@ function Rail({ room, layout }) {
 
 function Ground({ layout, look, room }) {
   const textures = useMemo(
-    () => [gridTexture('rgba(40,24,16,0.5)', '#ffffff'), gridTexture('rgba(90,96,104,0.45)', '#ffffff'), gridTexture('rgba(150,130,255,0.9)', '#ffffff')],
+    () => [gridTexture('rgba(60,40,28,0.35)', '#ffffff', 3), gridTexture('rgba(80,84,90,0.3)', '#ffffff', 5), gridTexture('rgba(150,130,255,0.55)', '#ffffff', 7)],
     [],
   )
   const water = look.extra === 'water'
@@ -620,7 +414,7 @@ function Ground({ layout, look, room }) {
         const len = b.z0 - b.z1
         const tex = textures[ERA_INDEX[b.era]].clone()
         tex.needsUpdate = true
-        tex.repeat.set(300 / 4, len / 4)
+        tex.repeat.set(300 / 3, len / 3)
         return (
           <mesh key={b.index} rotation={[-Math.PI / 2, 0, 0]} position={[0, water ? -0.4 : 0, (b.z0 + b.z1) / 2]}>
             <planeGeometry args={[300, len]} />
@@ -797,70 +591,239 @@ function HoloPerson({ person, position, yaw }) {
   )
 }
 
-function Station({ room, st, active }) {
-  const Theme = THEMES[room.id]
-  const sign = useMemo(() => signTexture(st), [st])
-  const plates = useMemo(() => st.people.map((p) => plateTexture(p, st.p?.r ?? '')), [st])
-  const ring = useRef()
-  const signMesh = useRef()
-  const faceCam = Math.atan2(st.cam.x - st.pedestal.x, st.cam.z - st.pedestal.z)
-  const holoYaw = Math.atan2(st.cam.x - st.holo.x, st.cam.z - st.holo.z)
-  const eraCol = ERA_INK[st.era]
-  useFrame((state, dt) => {
-    const want = active ? 1 : 0.35
-    const m = ring.current.material
-    m.opacity += (want - m.opacity) * Math.min(1, dt * 3)
-    signMesh.current.material.emissiveIntensity = 0.55 + (active ? 0.35 + Math.sin(state.clock.elapsedTime * 2) * 0.08 : 0)
-  })
-  const spread = st.people.length > 1 ? 0.75 : 0
-  return (
-    <group>
-      {/* plateforme */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[st.plat.x, 0.035, st.plat.z]}>
-        <circleGeometry args={[3.7, 56]} />
-        <meshStandardMaterial color={st.era === 'future' ? '#1c1838' : st.era === 'present' ? '#e9edf1' : '#8a6e54'} roughness={st.era === 'future' ? 0.25 : 0.7} metalness={st.era === 'future' ? 0.4 : 0} />
-      </mesh>
-      <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[st.plat.x, 0.045, st.plat.z]}>
-        <ringGeometry args={[3.55, 3.7, 64]} />
-        <meshBasicMaterial color={room.accent} transparent opacity={0.35} toneMapped={false} />
-      </mesh>
+/** Un objet 3D qui plante ne doit pas faire tomber tout le monde. */
+class PropBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(err) {
+    console.warn('[prop]', this.props.name, err)
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
 
-      {/* socle + installation à l'année de la station */}
-      <group position={[st.pedestal.x, 0, st.pedestal.z]}>
-        <mesh position={[0, 0.55, 0]}>
-          <cylinderGeometry args={[0.85, 1.0, 1.1, 40]} />
-          <meshStandardMaterial color={st.era === 'future' ? '#2a2550' : '#e6dcc3'} roughness={0.4} metalness={st.era === 'future' ? 0.5 : 0.05} />
+/** Cartel du socle : année et titre, comme dans un musée. */
+function labelTexture(st, accent) {
+  return canvasTexture(1024, 300, (g, w, h) => {
+    g.fillStyle = '#141318'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = accent
+    g.fillRect(0, 0, 10, h)
+    g.textBaseline = 'alphabetic'
+    g.fillStyle = '#ffffff'
+    g.font = '600 120px "Segoe UI", Inter, Arial, sans-serif'
+    g.fillText(String(st.y), 54, 140)
+    g.fillStyle = ERA_INK[st.era]
+    g.font = '600 34px "Segoe UI", Inter, Arial, sans-serif'
+    g.fillText(st.eraLabel.toUpperCase(), 360, 70)
+    g.fillStyle = '#e8e4dc'
+    g.font = '500 44px "Segoe UI", Inter, Arial, sans-serif'
+    wrapLines(g, st.t, w - 400)
+      .slice(0, 2)
+      .forEach((l, i) => g.fillText(l, 360, 130 + i * 52))
+    g.fillStyle = 'rgba(255,255,255,0.45)'
+    g.font = '400 30px "Segoe UI", Inter, Arial, sans-serif'
+    g.fillText(st.stat[0] + ' · ' + st.stat[1], 54, 250, w - 100)
+  })
+}
+
+/** Légende d'un portrait : nom, rôle, distinction, crédit photo. */
+function captionTexture(person) {
+  return canvasTexture(768, 300, (g, w, h) => {
+    const col = person.fiction ? '#ffd37a' : '#9fe3ff'
+    g.fillStyle = 'rgba(12,12,16,0.92)'
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = col
+    g.fillRect(0, 0, w, 6)
+    g.fillStyle = '#ffffff'
+    g.font = '600 56px "Segoe UI", Inter, Arial, sans-serif'
+    g.fillText(person.name, 28, 76, w - 56)
+    g.fillStyle = '#d9d4ca'
+    g.font = '400 32px "Segoe UI", Inter, Arial, sans-serif'
+    wrapLines(g, person.role, w - 56)
+      .slice(0, 2)
+      .forEach((l, i) => g.fillText(l, 28, 124 + i * 38))
+    if (person.award) {
+      g.fillStyle = '#f3d98b'
+      g.font = '600 30px "Segoe UI", Inter, Arial, sans-serif'
+      g.fillText('★ ' + person.award, 28, 210, w - 56)
+    }
+    g.fillStyle = col
+    g.font = '600 24px "Segoe UI", Inter, Arial, sans-serif'
+    g.fillText(person.fiction ? 'PERSONNAGE IMAGINÉ POUR LE MUSÉE' : 'PERSONNE RÉELLE', 28, 262)
+    if (person.photo) {
+      g.fillStyle = 'rgba(255,255,255,0.4)'
+      g.font = '400 18px "Segoe UI", Inter, Arial, sans-serif'
+      g.textAlign = 'right'
+      g.fillText('Photo : ' + person.photo.credit + ' · Wikimedia Commons', w - 20, 290, w - 40)
+    }
+  })
+}
+
+const PANEL_W = 0.92
+const PANEL_H = 1.15
+
+/** Portrait d'une personne réelle : vraie photo (Wikimedia Commons) dans un cadre de musée. */
+function PortraitPanel({ person, position, yaw, show }) {
+  const root = useRef()
+  const beam = useRef()
+  const k = useRef(0)
+  const caption = useMemo(() => captionTexture(person), [person])
+  const [photo, setPhoto] = useState(null)
+  useEffect(() => {
+    if (!person.photo) return
+    let live = true
+    const tex = new THREE.TextureLoader().load(person.photo.src, (t) => {
+      if (!live) return
+      // recadrage « cover », en gardant le haut de l'image (le visage)
+      const a = t.image.width / t.image.height
+      const want = PANEL_W / PANEL_H
+      t.colorSpace = THREE.SRGBColorSpace
+      if (a > want) {
+        t.repeat.set(want / a, 1)
+        t.offset.set((1 - want / a) / 2, 0)
+      } else {
+        t.repeat.set(1, a / want)
+        t.offset.set(0, (1 - a / want) * 0.82)
+      }
+      t.needsUpdate = true
+      setPhoto(t)
+    })
+    return () => {
+      live = false
+      tex.dispose()
+    }
+  }, [person])
+  useEffect(() => () => caption.dispose(), [caption])
+  useFrame((_, dt) => {
+    k.current = clamp(k.current + (show ? dt * 1.4 : -dt * 3), 0, 1)
+    const e = 1 - Math.pow(1 - k.current, 3)
+    root.current.visible = k.current > 0.001
+    root.current.scale.set(1, Math.max(0.001, e), 1)
+    beam.current.material.opacity = 0.25 * Math.sin(Math.PI * k.current)
+  })
+  return (
+    <group position={position} rotation={[0, yaw, 0]}>
+      <group ref={root} visible={false}>
+        {/* pied et cadre */}
+        <mesh position={[0, 0.5, -0.04]}>
+          <boxGeometry args={[0.06, 1.0, 0.06]} />
+          <meshStandardMaterial color="#2a2a2e" metalness={0.8} roughness={0.35} />
         </mesh>
-        <mesh position={[0, 1.12, 0]}>
-          <cylinderGeometry args={[0.95, 0.9, 0.06, 40]} />
-          <meshBasicMaterial color={eraCol} toneMapped={false} />
+        <mesh position={[0, 0.02, -0.04]}>
+          <cylinderGeometry args={[0.32, 0.36, 0.04, 32]} />
+          <meshStandardMaterial color="#1e1e22" metalness={0.7} roughness={0.4} />
         </mesh>
-        {Theme && (
-          <group position={[0, 1.15, 0]} scale={1.75}>
-            <Theme index={-1} accent={room.accent} fixedT={(st.y - Y0) / (Y1 - Y0)} />
-          </group>
-        )}
-        <mesh ref={signMesh} position={[0, 4.15, 0]} rotation={[0, faceCam, 0]}>
-          <planeGeometry args={[3.3, 1.8]} />
-          <meshStandardMaterial map={sign} emissiveMap={sign} emissive="#ffffff" emissiveIntensity={0.6} transparent />
+        <mesh position={[0, 1.62, -0.03]}>
+          <boxGeometry args={[PANEL_W + 0.08, PANEL_H + 0.08, 0.05]} />
+          <meshStandardMaterial color="#1a1a1e" metalness={0.6} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 1.62, 0.0]}>
+          <planeGeometry args={[PANEL_W, PANEL_H]} />
+          {photo ? (
+            <meshStandardMaterial map={photo} emissiveMap={photo} emissive="#ffffff" emissiveIntensity={0.55} roughness={0.5} />
+          ) : (
+            <meshStandardMaterial color="#2c2a30" roughness={0.6} />
+          )}
+        </mesh>
+        <mesh position={[0, 0.86, 0.0]}>
+          <planeGeometry args={[PANEL_W + 0.08, (PANEL_W + 0.08) * (300 / 768)]} />
+          <meshBasicMaterial map={caption} toneMapped={false} />
         </mesh>
       </group>
+      <mesh ref={beam} position={[0, 1.3, 0]}>
+        <cylinderGeometry args={[0.55, 0.7, 2.6, 28, 1, true]} />
+        <meshBasicMaterial color={person.fiction ? '#ffc861' : '#9fe3ff'} transparent opacity={0} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </mesh>
+    </group>
+  )
+}
 
-      {/* personnages */}
-      {active &&
-        st.people.map((p, i) => {
-          const off = (i - (st.people.length - 1) / 2) * spread * 2
-          const pos = st.holo.clone().addScaledVector(st.tan, off)
-          return (
-            <group key={p.name}>
-              <HoloPerson person={p} position={[pos.x, 0.05, pos.z]} yaw={holoYaw} />
-              <mesh position={[pos.x, 2.45 + i * 0.05, pos.z]} rotation={[0, holoYaw, 0]}>
-                <planeGeometry args={[1.55, 0.44]} />
-                <meshBasicMaterial map={plates[i]} transparent toneMapped={false} depthWrite={false} />
-              </mesh>
-            </group>
-          )
-        })}
+/** Personnage imaginé : hologramme doré, clairement signalé comme fictif. */
+function FictionPerson({ person, position, yaw, show }) {
+  const caption = useMemo(() => captionTexture(person), [person])
+  useEffect(() => () => caption.dispose(), [caption])
+  if (!show) return null
+  return (
+    <group>
+      <HoloPerson person={person} position={position} yaw={yaw} />
+      <mesh position={[position[0], 2.25, position[2]]} rotation={[0, yaw, 0]}>
+        <planeGeometry args={[1.0, 1.0 * (300 / 768)]} />
+        <meshBasicMaterial map={caption} transparent toneMapped={false} depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
+const PLINTH_H = 0.55
+
+function Station({ room, st, active, clock, beat }) {
+  const Prop = PROPS[st.obj]
+  const label = useMemo(() => labelTexture(st, room.accent), [st, room.accent])
+  useEffect(() => () => label.dispose(), [label])
+  const ring = useRef()
+  const edge = useRef()
+  useFrame((state, dt) => {
+    const want = active ? 0.9 : 0.25
+    const m = ring.current.material
+    m.opacity += (want - m.opacity) * Math.min(1, dt * 3)
+    edge.current.material.color.set(room.accent).multiplyScalar(active ? 1.2 + Math.sin(state.clock.elapsedTime * 2.2) * 0.15 : 0.5)
+  })
+  const spread = st.people.length > 1 ? 0.58 : 0
+  const showPeople = active && beat >= 3
+  return (
+    <group>
+      {/* sol de la station */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[st.plat.x, 0.03, st.plat.z]}>
+        <circleGeometry args={[3.6, 64]} />
+        <meshStandardMaterial color={st.era === 'future' ? '#17162a' : st.era === 'present' ? '#d9dde2' : '#7a6450'} roughness={st.era === 'future' ? 0.3 : 0.75} metalness={st.era === 'future' ? 0.3 : 0} />
+      </mesh>
+      <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[st.plat.x, 0.04, st.plat.z]}>
+        <ringGeometry args={[3.52, 3.6, 72]} />
+        <meshBasicMaterial color={room.accent} transparent opacity={0.25} toneMapped={false} />
+      </mesh>
+
+      {/* socle de musée + objet animé de l'étape */}
+      <group position={[st.pedestal.x, 0, st.pedestal.z]} rotation={[0, st.faceYaw, 0]}>
+        <mesh position={[0, PLINTH_H / 2, 0]}>
+          <boxGeometry args={[2.0, PLINTH_H, 1.5]} />
+          <meshStandardMaterial color={st.era === 'future' ? '#25233a' : '#2b2a2e'} roughness={0.55} metalness={0.15} />
+        </mesh>
+        <mesh position={[0, PLINTH_H + 0.012, 0]}>
+          <boxGeometry args={[2.04, 0.024, 1.54]} />
+          <meshStandardMaterial color={st.era === 'past' ? '#cbbfa8' : '#e9e7e2'} roughness={0.35} />
+        </mesh>
+        <mesh ref={edge} position={[0, PLINTH_H - 0.03, 0.756]}>
+          <boxGeometry args={[2.0, 0.012, 0.004]} />
+          <meshBasicMaterial toneMapped={false} />
+        </mesh>
+        <mesh position={[0, PLINTH_H * 0.47, 0.757]}>
+          <planeGeometry args={[1.25, 1.25 * (300 / 1024)]} />
+          <meshStandardMaterial map={label} emissiveMap={label} emissive="#ffffff" emissiveIntensity={0.45} roughness={0.4} />
+        </mesh>
+        {Prop && (
+          <group position={[0, PLINTH_H + 0.024, 0]}>
+            <PropBoundary name={st.obj}>
+              <Prop o={st.o ?? {}} clock={clock} accent={room.accent} />
+            </PropBoundary>
+          </group>
+        )}
+      </group>
+
+      {/* les personnes : portraits réels ou hologrammes de fiction */}
+      {st.people.map((p, i) => {
+        // côte à côte face à la caméra des portraits
+        const off = (i - (st.people.length - 1) / 2) * spread * 2
+        const pos = st.holo.clone().add(V(Math.cos(st.holoYaw) * off, 0, -Math.sin(st.holoYaw) * off))
+        return p.fiction ? (
+          <FictionPerson key={p.name} person={p} position={[pos.x, 0.05, pos.z]} yaw={st.holoYaw} show={showPeople} />
+        ) : (
+          <PortraitPanel key={p.name} person={p} position={[pos.x, 0.05, pos.z]} yaw={st.holoYaw} show={showPeople} />
+        )
+      })}
     </group>
   )
 }
@@ -868,8 +831,11 @@ function Station({ room, st, active }) {
 /* ------------------------------------------------------------------ metteur en scène */
 
 const fresh = () => ({
-  phase: 'arrive', // arrive → intro → walk → talk → linger → … → outro → done
+  phase: 'arrive', // arrive → intro → walk → talk (4 temps, avec de courtes pauses « gap ») → linger → … → outro → done
   k: -1,
+  beat: 0,
+  beatT: 0,
+  nextBeat: 0,
   u: 0,
   target: 0,
   timer: 1.6,
@@ -882,13 +848,21 @@ const fresh = () => ({
   stepDist: 0,
 })
 
+const newClock = () => ({ active: false, t: 0, beat: 0, bt: 0, k: 0 })
+
 export default function RoomWorld({ index }) {
   const room = ROOMS[index]
   const look = WORLDS[room.id] ?? WORLDS.ecole
+  const Env = ENVIRONMENTS[room.id]
+  const quality = useSettings((s) => s.quality)
   const layout = useLayout(room)
   const { camera, scene } = useThree()
   const S = useRef(fresh())
+  // débogage (développement uniquement) : caméra et état du récit lisibles depuis la console
+  if (import.meta.env.DEV) window.__rw = { camera, S, cam: () => camera.position.toArray().map((v) => +v.toFixed(2)) }
   const [active, setActive] = useState(-1)
+  const [beatNow, setBeatNow] = useState(0)
+  const clocks = useMemo(() => layout.stations.map(newClock), [layout])
   const guide = useRef()
   const motion = useRef({ speed: 0, talk: 0, gesture: false, lookYaw: 0 })
   const cam = useRef({ px: layout.START.x, py: 1.8, pz: layout.START.z + 9, lx: 0, ly: 1.6, lz: layout.START.z - 4 })
@@ -965,18 +939,29 @@ export default function RoomWorld({ index }) {
     const s = S.current
     const id = ++s.speakId
     s.speaking = true
+    s.hold = null
+    const t0 = performance.now()
     useGame.getState().patch({ subtitle: { text, p: 0 } })
-    audio.speak(text, { onProgress: (p) => id === s.speakId && useGame.getState().patch({ subtitle: { text, p } }) }).then((r) => {
-      if (id !== s.speakId) return
-      s.speaking = false
-      useGame.getState().patch({ subtitle: null })
-      done(r)
+    audio.speak(text, { onProgress: (p) => id === s.speakId && useGame.getState().patch({ subtitle: { text, p } }) }).then(() => {
+      if (id !== S.current.speakId) return // interrompu par une commande
+      const finish = () => {
+        s.speaking = false
+        s.hold = null
+        useGame.getState().patch({ subtitle: null })
+        done('ended')
+      }
+      // pas de voix (son coupé, voix absente, erreur) : on laisse le temps de lire, au rythme d'une lecture à voix haute
+      const need = Math.min(16, 1.2 + text.length / 15)
+      const spent = (performance.now() - t0) / 1000
+      if (need - spent > 0.6) s.hold = { left: need - spent, total: need, text, id, finish }
+      else finish()
     })
   }
   const hush = () => {
     const s = S.current
     s.speakId++
     s.speaking = false
+    s.hold = null
     audio.stopVoice()
     useGame.getState().patch({ subtitle: null })
   }
@@ -987,23 +972,41 @@ export default function RoomWorld({ index }) {
     if (k >= 0) audio.open()
   }
 
-  const talkAt = (k) => {
+  /** Le guide dit le temps b de l'étape k (avant, déclic, et alors, personnes). */
+  const sayBeat = (k, b) => {
     const s = S.current
     const st = layout.stations[k]
     s.phase = 'talk'
+    s.beat = b
+    s.beatT = 0
+    setBeatNow(b)
+    if (b === 1) audio.open()
+    const after = st.beats[b + 1]?.text ?? layout.stations[k + 1]?.beats[0].text
+    if (after) audio.prefetch(after)
+    say(st.beats[b].text, (r) => {
+      if (r !== 'ended') {
+        s.phase = 'idle'
+        return
+      }
+      if (b + 1 < st.beats.length) {
+        s.phase = 'gap'
+        s.nextBeat = b + 1
+        s.timer = b === 0 ? 0.5 : 0.7
+      } else {
+        useGame.getState().markSeen(index)
+        s.phase = 'linger'
+        s.timer = 2.2
+      }
+    })
+  }
+  const talkAt = (k, b = 0) => {
+    const s = S.current
+    const st = layout.stations[k]
     s.k = k
     s.u = st.u
     s.year = st.y
     setActiveStation(k)
-    const next = layout.stations[k + 1]
-    if (next) audio.prefetch(next.line)
-    say(st.line, (r) => {
-      if (r === 'ended') {
-        useGame.getState().markSeen(index)
-        s.phase = 'linger'
-        s.timer = 1.3
-      } else s.phase = 'idle'
-    })
+    sayBeat(k, clamp(b, 0, st.beats.length - 1))
   }
   const walkTo = (k) => {
     const s = S.current
@@ -1043,11 +1046,20 @@ export default function RoomWorld({ index }) {
         talkAt(k)
       } else if (typeof cmd === 'object' && cmd.goto !== undefined) {
         talkAt(clamp(cmd.goto, 0, layout.n - 1))
+      } else if (typeof cmd === 'object' && cmd.beat !== undefined && s.k >= 0 && s.k < layout.n) {
+        talkAt(s.k, cmd.beat)
       }
     }
 
     let moving = 0
     const sNow = S.current
+    const hold = sNow.hold
+    if (hold && !paused && hold.id === sNow.speakId) {
+      hold.left -= dt
+      const p = clamp(1 - hold.left / hold.total, 0, 1)
+      if (!g.subtitle || g.subtitle.text !== hold.text || p - g.subtitle.p > 0.03) g.patch({ subtitle: { text: hold.text, p } })
+      if (hold.left <= 0) hold.finish()
+    }
     if (!paused) {
       switch (sNow.phase) {
         case 'arrive':
@@ -1082,7 +1094,16 @@ export default function RoomWorld({ index }) {
           }
           break
         }
+        case 'talk':
+          sNow.beatT += dt
+          break
+        case 'gap':
+          sNow.beatT += dt
+          sNow.timer -= dt
+          if (sNow.timer <= 0) sayBeat(sNow.k, sNow.nextBeat)
+          break
         case 'linger':
+          sNow.beatT += dt
           sNow.timer -= dt
           if (sNow.timer <= 0) walkTo(sNow.k + 1)
           break
@@ -1091,12 +1112,39 @@ export default function RoomWorld({ index }) {
       }
     }
 
+    // --- horloges des objets animés : chaque objet joue le temps que raconte le guide ---
+    for (let i = 0; i < clocks.length; i++) {
+      const c = clocks[i]
+      if (sNow.active === i) {
+        c.active = true
+        if (!paused) {
+          c.t += dt
+          c.bt += dt
+          c.k = Math.min(1, c.k + dt * 1.5)
+        }
+        if (c.beat !== sNow.beat) {
+          c.beat = sNow.beat
+          c.bt = 0
+        }
+      } else if (c.active || c.k > 0) {
+        c.active = false
+        c.k = Math.max(0, c.k - dt * 1.5)
+        if (c.k === 0) Object.assign(c, { t: 0, beat: 0, bt: 0 })
+      }
+    }
+
     // --- position et animation du guide ---
     const p = layout.curve.getPointAt(clamp(sNow.u, 0, 1))
     const tan = layout.curve.getTangentAt(clamp(sNow.u, 0, 1))
     let wantYaw = Math.atan2(tan.x, tan.z)
     const facing = sNow.phase !== 'walk'
+    const atStation = (sNow.phase === 'talk' || sNow.phase === 'gap' || sNow.phase === 'linger') && sNow.k >= 0 && sNow.k < layout.n
     if (facing) wantYaw = Math.atan2(cam.current.px - p.x, cam.current.pz - p.z)
+    if (atStation && sNow.beat === 1) {
+      // pendant le « déclic », le guide se tourne vers l'objet qu'il présente
+      const ped = layout.stations[sNow.k].pedestal
+      wantYaw = Math.atan2(ped.x - p.x, ped.z - p.z) - 0.35
+    }
     let dy = wantYaw - sNow.yaw
     dy = Math.atan2(Math.sin(dy), Math.cos(dy))
     sNow.yaw += dy * (1 - Math.exp(-dt * (facing ? 4 : 8)))
@@ -1104,19 +1152,41 @@ export default function RoomWorld({ index }) {
       guide.current.position.set(p.x, 0, p.z)
       guide.current.rotation.y = sNow.yaw
     }
-    const level = sNow.speaking && !paused ? audio.level() : 0
+    // bouche : volume réel de la voix, ou syllabes simulées quand la voix manque
+    const level = !sNow.speaking || paused ? 0 : sNow.hold ? 0.12 + 0.5 * Math.abs(Math.sin(t * 18.5)) * (0.7 + 0.3 * Math.sin(t * 5.3)) : audio.level()
     sNow.talk += (level - sNow.talk) * (1 - Math.exp(-dt * 18))
     motion.current.speed = moving
     motion.current.talk = sNow.talk
     motion.current.gesture = sNow.speaking && !paused && moving === 0
+    motion.current.point = atStation && sNow.beat === 1 && sNow.speaking && !paused && sNow.beatT < 5
 
     // --- caméra ---
+    // écran vertical (téléphone) : champ horizontal étroit et récit en bas de l'écran
+    const portrait = camera.aspect < 0.9
     let target
-    if (sNow.phase === 'talk' || sNow.phase === 'linger') {
+    let rate = CAM_RATE
+    if (atStation) {
       const st = layout.stations[sNow.k]
-      target = { px: st.cam.x, py: st.cam.y, pz: st.cam.z, lx: st.look.x, ly: st.look.y, lz: st.look.z }
+      // pendant la pause entre deux temps, on reste sur le plan précédent
+      const b = sNow.phase === 'linger' ? 2 : sNow.beat
+      const shot = st.shots[b]
+      const drift = Math.sin(t * 0.21) * 0.12
+      target = { px: shot.pos.x + drift, py: shot.pos.y + Math.sin(t * 0.17) * 0.04, pz: shot.pos.z, lx: shot.look.x, ly: shot.look.y, lz: shot.look.z }
+      if (shot.dolly) {
+        // lent travelling avant sur l'objet pendant le « déclic »
+        const push = 0.75 * clamp(sNow.beatT / 12, 0, 1)
+        target.px -= shot.dolly.x * push
+        target.pz -= shot.dolly.z * push
+        target.py -= push * 0.15
+      }
+      rate = 1.6
+      if (portrait) {
+        target.lx = shot.center.x
+        target.ly = shot.center.y
+        target.lz = shot.center.z
+      }
     } else if (sNow.phase === 'arrive' || sNow.phase === 'intro' || sNow.phase === 'intro-wait') {
-      target = { px: p.x + 0.9, py: 1.75, pz: p.z + 4.6, lx: p.x, ly: 1.5, lz: p.z }
+      target = { px: p.x + 0.7, py: 1.65, pz: p.z + 3.3, lx: p.x - 0.25, ly: 1.42, lz: p.z }
     } else if (sNow.phase === 'outro' || sNow.phase === 'done') {
       target = { px: p.x + 1.2, py: 1.9, pz: p.z + 5.6, lx: p.x, ly: 1.9, lz: p.z - 3 }
     } else {
@@ -1131,7 +1201,15 @@ export default function RoomWorld({ index }) {
         lz: p.z + tan.z * 5,
       }
     }
-    const a = 1 - Math.exp(-dt * CAM_RATE)
+    if (portrait) {
+      // on recule le long de l'axe de visée, et on vise plus bas pour remonter le sujet au-dessus de la carte
+      const back = atStation ? 1.45 : 1.25
+      target.px = target.lx + (target.px - target.lx) * back
+      target.pz = target.lz + (target.pz - target.lz) * back
+      target.py += 0.35
+      target.ly -= 0.75
+    }
+    const a = 1 - Math.exp(-dt * rate)
     const c = cam.current
     for (const key in target) c[key] += (target[key] - c[key]) * a
     // regard libre (glisser), qui revient doucement au cadrage
@@ -1149,8 +1227,9 @@ export default function RoomWorld({ index }) {
     const cs = Math.cos(d.yaw)
     const sn = Math.sin(d.yaw)
     camera.lookAt(c.px + lx * cs + lz * sn, c.ly + d.pitch * 4, c.pz - lx * sn + lz * cs)
-    if (camera.fov !== 62) {
-      camera.fov = 62
+    const fov = portrait ? 74 : 62
+    if (camera.fov !== fov) {
+      camera.fov = fov
       camera.updateProjectionMatrix()
     }
 
@@ -1208,13 +1287,16 @@ export default function RoomWorld({ index }) {
     // --- interface : étape, année, époque ---
     const cur = g.tour
     const k = sNow.phase === 'walk' && sNow.k >= layout.n ? layout.n : sNow.k
-    const phase = sNow.phase
-    if (!cur || cur.k !== k || cur.year !== sNow.year || cur.phase !== phase) {
+    const phase = sNow.phase === 'gap' ? 'talk' : sNow.phase
+    const beat = sNow.beat
+    if (!cur || cur.k !== k || cur.year !== sNow.year || cur.phase !== phase || cur.beat !== beat) {
       g.patch({
         tour: {
           k,
           n: layout.n,
           phase,
+          beat,
+          room: room.id,
           year: sNow.year,
           era: eraOf(sNow.year),
           title: layout.stations[Math.min(Math.max(k, 0), layout.n - 1)]?.t,
@@ -1238,26 +1320,27 @@ export default function RoomWorld({ index }) {
       <spotLight ref={spot} target={spotTarget} angle={0.55} penumbra={0.9} distance={16} intensity={0} color="#fff2dc" />
 
       <Ground layout={layout} look={look} room={room} />
+      {look.extra === 'water' && <Water layout={layout} />}
       <Path layout={layout} room={room} look={look} />
-      <Decor room={room} layout={layout} look={look} />
+      {Env ? <Env room={room} layout={layout} quality={quality} /> : <Decor room={room} layout={layout} look={look} />}
       {layout.bands.map((b) => (
         <EraArch key={b.index} band={b} layout={layout} />
       ))}
       {layout.stations.map((st) => (
-        <Station key={st.k} room={room} st={st} active={active === st.k} />
+        <Station key={st.k} room={room} st={st} active={active === st.k} clock={clocks[st.k]} beat={active === st.k ? beatNow : 0} />
       ))}
 
       <WorldPortal position={[layout.START.x, 0, layout.START.z + 7]} yaw={Math.PI} accent={room.accent} />
       <WorldPortal position={[layout.END.x, 0, layout.END.z - 4]} accent={room.accent} scale={1.7} />
 
       <Sparkles
-        count={180}
-        scale={[34, 9, layout.START.z - layout.END.z + 20]}
-        position={[0, 4, (layout.START.z + layout.END.z) / 2]}
-        size={3}
-        speed={0.3}
-        opacity={0.6}
-        color={room.accent}
+        count={quality === 'low' ? 30 : 70}
+        scale={[30, 7, layout.START.z - layout.END.z + 20]}
+        position={[0, 3.5, (layout.START.z + layout.END.z) / 2]}
+        size={1.6}
+        speed={0.2}
+        opacity={0.3}
+        color="#fff4dc"
       />
 
       <group ref={guide}>

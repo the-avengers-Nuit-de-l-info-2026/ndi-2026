@@ -3,6 +3,7 @@ import gsap from 'gsap'
 import { audio } from '../audio'
 import { DEFAULT_PROFILE, useGame, useSettings } from '../store'
 import { ROMAN, ROOMS } from '../data/rooms'
+import { PHOTOS } from '../data/photos'
 import { GUIDE_NAME } from '../data/script'
 import { quitToTitle, resume, startGame } from '../world/actions'
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
@@ -507,6 +508,24 @@ export function CreditsSheet({ onClose }) {
         React, Three.js, GSAP et ElevenLabs pour la voix du guide. Musique et bruitages générés dans le navigateur.
         Compteurs de visites et vœux pour 2046 : Cloud Firestore.
       </p>
+      <p className="note">
+        Aurélien, le guide : personnage Microsoft Rocketbox (licence MIT). Visiteurs : Quaternius (CC0).
+        Les étapes du passé et du présent racontent des faits réels ; celles du futur sont imaginées, comme leurs
+        personnages, et l’interface l’indique toujours. Aucune citation n’est prêtée aux personnes réelles.
+      </p>
+      <details className="credits__photos">
+        <summary>Portraits ({Object.keys(PHOTOS).length}) : Wikimedia Commons, licences libres</summary>
+        <ul>
+          {Object.entries(PHOTOS).map(([name, ph]) => (
+            <li key={name}>
+              <a href={ph.url} target="_blank" rel="noreferrer">
+                {name}
+              </a>{' '}
+              : {ph.credit}
+            </li>
+          ))}
+        </ul>
+      </details>
       <div className="sheet__foot">
         <Btn variant="primary" onClick={onClose}>Retour</Btn>
       </div>

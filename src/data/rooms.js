@@ -70,14 +70,14 @@ export const ROOMS = [
     model: null,
   },
   {
-    id: 'langues',
+    id: 'ia',
     year: '2037',
-    title: "Les Langues Retrouvées",
-    subtitle: "Cabinet de la mémoire des peuples",
+    title: "L'Esprit des Machines",
+    subtitle: "Galerie de l'intelligence artificielle",
     text:
-      "Une IA frugale et ouverte a appris à traduire des langues rares et à les transmettre aux enfants. " +
-      "Trois mille langues menacées ont retrouvé des locuteurs, et avec elles des façons uniques de penser le monde.",
-    tags: ['Langues', 'IA éthique', 'Culture'],
+      "Des réseaux de neurones inspirés du cerveau ont appris à voir, à jouer, à parler et à replier les protéines. " +
+      "En 2037, une IA ouverte et contrôlée par les citoyens aide aussi trois mille langues menacées à retrouver des locuteurs.",
+    tags: ['Intelligence artificielle', 'Science ouverte', 'Langues'],
     accent: '#b98ae0',
     shape: 'torus',
     frieze: 'glyphs',
