@@ -52,10 +52,10 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 | `src/world/*` | **3D.** `state.js` (geometry + mutable per-frame `world`), `actions.js` (game actions), `layout.js` (pure world layout), `Player`, `Guide`, `Avatar`, `Gate`, `RoomWorld` (tour director) |
 | `src/world/props/*` · `src/world/env/*` | 3D objects of each step (registry key = `obj` in `timeline.js`) · themed scenery per room. Contracts are in `props/common.js` and `env/index.js` |
 | `src/ui/*` | **HUD and menus.** `Ui.jsx` (primitives), `Menus.jsx` (title, pause, sheets), `Hud.jsx`, `WorldHud.jsx`, `Immersion.jsx`, `Hotspots.jsx`, `Detective.jsx` (chatbot dialog) |
-| `src/chatbot/*` | **"Humain ou IA ?" detective, pure and offline.** `engine.js` (state machine, 5 to 8 replies, verdict), `signals.js` (scoring), `questions.js` (bank + French lines), `provider.js` (`replyProvider` contract, wordlist, fallback) |
+| `src/chatbot/*` | **"Humain ou IA ?" detective, pure, offline by default.** `engine.js` (state machine, 5 to 8 replies, verdict), `signals.js` (scoring), `questions.js` (bank + French lines), `provider.js` (`replyProvider` contract, wordlist, fallback), `remote.js` (optional LLM provider, calls `/api/detective`) |
 | `src/audio.js` | Procedural Web Audio engine + guide voice (ElevenLabs through `/api/tts`, browser TTS fallback) |
 | `src/services/backend.js` | Firestore: `counters/*` (+1 only) and `wishes/*` ("Vœux pour 2046"). Never throws: returns `null` or `{ error }` |
-| `server/` | Local voice proxy. `voice.js` = pure, tested logic; `index.js` = wiring, ElevenLabs calls, disk cache. **Not deployed** |
+| `server/` | Local proxy for the voice and the detective's LLM. `voice.js`, `detective.js` = pure, tested logic; `index.js` = wiring, ElevenLabs and Anthropic calls, disk cache. **Not deployed** |
 | `blender/` | Asset pipeline: `build_*.py` → `public/models/*.glb`, then `compress_models.sh` / `compress_avatars.mjs` |
 | `public/` | `models/` (GLB), `people/` (portraits), `textures/` |
 | `tests/` | Vitest suites; `setup.js` fakes canvas 2D, `drei-mock.js` fakes `useGLTF`/`useTexture` |
@@ -151,8 +151,9 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 - **Never create or edit the Toyota call file** (`.github/workflows/call-tps-challenge.yml`). A teammate pastes the
   official template as is. Do not edit `ci.yml` without being asked either.
 - **Never read, print or commit `.env`**, and never put a secret in code, tests, docs or commit messages.
-- **No secret may reach the client:** the ElevenLabs key (and any future LLM key) stays in `server/`. Never give a secret
-  a `VITE_` prefix. `VITE_FIREBASE_API_KEY` is the only exception: it is a public web key, protected by `firestore.rules`.
+- **No secret may reach the client:** the ElevenLabs key and the LLM key (`ANTHROPIC_API_KEY`) stay in `server/`. Never
+  give a secret a `VITE_` prefix. `VITE_FIREBASE_API_KEY` is the only exception: it is a public web key, protected by
+  `firestore.rules`.
 - **Do not edit `.claude/skills/greenskill-analyser/`** without asking first: it is a judged deliverable.
 - Do not add Sonar exclusions, skip tests or lower a quality gate to get green.
 - Do not loosen `firestore.rules` without a matching test and a note in the PR.
@@ -164,7 +165,7 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 | Développez façon TPS (Toyota) | [docs/defis/tps-toyota.md](docs/defis/tps-toyota.md) | Partial: CI, tests and coverage done; call file, Sonar and branch protection missing |
 | GreenSkill (Salvia) | [docs/defis/greenskill.md](docs/defis/greenskill.md) | Done |
 | Designs pro sans designer (Brandak) | [docs/defis/brandak.md](docs/defis/brandak.md) | Not started |
-| To IA or not to BE (Deliwrapp) | [docs/defis/chatbot-detective.md](docs/defis/chatbot-detective.md) | Partial: offline engine, dialog, entry points and tests done (`src/chatbot/`, `src/ui/Detective.jsx`); LLM provider, live trials missing |
+| To IA or not to BE (Deliwrapp) | [docs/defis/chatbot-detective.md](docs/defis/chatbot-detective.md) | Partial: offline engine, dialog, entry points and tests done (`src/chatbot/`, `src/ui/Detective.jsx`); LLM provider wired for local use (`server/detective.js`, `src/chatbot/remote.js`), not yet tried with a real key; live trials missing |
 | Le pingouin prend la page ! (KPS) | [docs/defis/pingouin.md](docs/defis/pingouin.md) | To be confirmed (submissions may be closed) |
 
 ## Custom commands
