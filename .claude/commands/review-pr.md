@@ -117,15 +117,17 @@ An agent that fails or returns no `Verdict:` line is reported as "agent error" i
 
 ## 4. Merge
 
-1. Parse every line shaped `[SEVERITY] path:line: …`. Keep free text that is not a finding out of the list, except a
-   "Human check:" line from defi-compliance-reviewer, which goes under the check results.
+1. Parse every line shaped `[SEVERITY] path:line: …` or `[SEVERITY] (global): …`. Keep free text that is not a
+   finding out of the review, except a "Human check:" line from defi-compliance-reviewer, which goes under the check
+   results.
 2. **Dedupe:** two findings on the same `path:line` about the same problem become one; keep the **highest**
    severity, the clearest wording, and name every agent that raised it. Same line but different problems: keep both.
-3. **Sort** `BLOCKER` → `MAJOR` → `MINOR` → `NIT`, and **group by file** (files ordered by their worst finding).
+3. **Sort** `BLOCKER` → `MAJOR` → `MINOR` → `NIT`, and **group by file** (files ordered by their worst finding;
+   `(global)` findings form a "General" group, listed first).
 4. Do not add findings of your own, do not soften or drop one, do not change a severity except through dedupe.
    If a finding cites a line that does not exist at `HEAD`, keep it and mark it "(line not verified)".
-5. Overall verdict = the worst agent verdict. A red check (lint error, failing test, coverage drop, build error) makes
-   it `CHANGES REQUESTED` even if no agent said so.
+5. Overall verdict = the worst agent verdict. A red check (lint error, failing test, build error, or more uncovered
+   lines or branches than on `BASE`) makes it `CHANGES REQUESTED` even if no agent said so.
 
 ## 5. Write and post ONE review
 
@@ -144,6 +146,9 @@ Write the body to `/tmp/review-pr-<n>/review.md`:
 | performance-reviewer | skipped (no matching path) | – |
 
 ### Findings
+
+#### General
+- **[MAJOR]** problem about the PR as a whole. Why it matters. Suggested fix. _(test-reviewer)_
 
 #### `path/to/file.ext`
 - **[BLOCKER]** `path/to/file.ext:42`: problem. Why it matters. Suggested fix. _(security-reviewer, code-reviewer)_
