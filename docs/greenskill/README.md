@@ -66,6 +66,7 @@ node .claude/skills/greenskill-analyser/scripts/scan.mjs --rules
 | CPU de ce chemin | 55 ms/min | 2,4 ms/min (mesuré) |
 | Requêtes Firestore par visite | 2 | 1 |
 | Poids des modèles 3D compressés | 14,00 Mo | 4,37 Mo (−69 %, rendu identique) |
+| Textures du sol (WebP) | 1,52 Mo | 0,34 Mo (−78 %, PSNR ≥ 38 dB) |
 
 Détails, diffs et faux positifs : [rapport-musee.md](rapport-musee.md).
 

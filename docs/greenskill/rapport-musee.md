@@ -22,7 +22,7 @@ Après compression des modèles (§6), le scanner tombe à 🔴 7 : 1 avatar vol
 | 4 | GS-R3F-004 tableau de collisions recréé par image | `src/world/Player.jsx:219` | MEM | par image | 🟠 | ✅ corrigé |
 | 5 | GS-NET-002 relecture Firestore inutile après incrément | `src/services/backend.js:55` | NET | par visite / fin de monde | 🟠 | ✅ corrigé |
 | 6 | GS-REACT-003 écouteur clavier réabonné à chaque rendu | `src/ui/Hud.jsx` ×2, `Immersion.jsx`, `WorldHud.jsx` | CPU | par rendu React | 🟠 | ✅ corrigé |
-| 7 | GS-ASSET-002 textures JPEG lourdes | `public/textures/floor_*.jpg` | NET/GPU | par visiteur | 🟠 | 📋 action manuelle |
+| 7 | GS-ASSET-002 textures JPEG lourdes | `public/textures/floor_*.jpg` | NET/GPU | par visiteur | 🟠 | ✅ corrigé (§7) |
 | 8 | GS-PY-001 `bpy.ops` en boucle | `blender/build_*.py` | CPU | au build (hors ligne) | 🟡 | ⏸ non prioritaire |
 
 ## Correctifs appliqués
@@ -100,6 +100,19 @@ changerait l'échelle de ce décalage. Ils n'ont pas de texture intégrée, donc
 **Vérification** : captures du build de production avant/après (hall, guide, socle, colonnes, vue depuis deux
 positions) : rendu identique à l'œil, aucune erreur JavaScript.
 
+### 7. Textures du sol en WebP
+`public/textures/floor_diff.jpg` et `floor_nor.jpg` (1024×1024) convertis en WebP avec sharp (qualité 85 pour la
+couleur, 90 pour la carte de normales, plus sensible) ; chemin mis à jour dans `src/Scene.jsx` (`Hall`).
+
+| Texture | JPEG | WebP | Gain | Fidélité (PSNR mesuré) |
+| --- | --- | --- | --- | --- |
+| `floor_diff` | 935 Ko | 260 Ko | −72 % | 38,3 dB (écart moyen 3,1/255) |
+| `floor_nor` | 587 Ko | 84 Ko | −86 % | 40,7 dB (écart moyen 2,4/255) |
+| **Total** | **1,52 Mo** | **0,34 Mo** | **−78 %** | au-delà de ~38 dB, l'écart n'est pas visible |
+
+**Vérification** : le build de production charge `floor_diff.webp` et `floor_nor.webp` (200, `image/webp`),
+sans erreur JavaScript.
+
 ## Faux positifs écartés (tri par la skill)
 
 | Règle | Emplacement | Raison |
@@ -114,9 +127,7 @@ positions) : rendu identique à l'œil, aucune erreur JavaScript.
 ## Actions manuelles recommandées
 
 1. **Relancer `blender/compress_models.sh` après chaque export Blender** : sinon les glb redeviennent lourds.
-2. **Textures du sol** en WebP (`public/textures/floor_*.jpg`, 1,5 Mo) : environ −30 %.
-3. **Cache HTTP** : ajouter dans `firebase.json` un en-tête `Cache-Control: public, max-age=31536000, immutable`
-   pour `/assets/**` (fichiers versionnés par Vite) : un visiteur qui revient ne retélécharge rien.
+2. **Cache HTTP** : déjà en place dans `firebase.json` (`immutable` sur les fichiers versionnés) : rien à faire.
 
 ## Vérification
 - Scanner relancé : 9 constats corrigés disparus, aucun nouveau constat.
