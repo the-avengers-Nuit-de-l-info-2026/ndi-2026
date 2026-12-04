@@ -88,7 +88,8 @@ quand tout passe, que la couverture ne baisse pas et qu'un test couvre le change
 
 ## Revue automatique
 
-Une fois la PR ouverte, on lance dans Claude Code :
+Quand Claude Code crée la PR, la revue **démarre toute seule** (hook `.claude/hooks/after-pr.mjs`). Pour une PR
+ouverte à la main, ou pour relancer la revue, on lance dans Claude Code :
 
 ```text
 /review-pr 42
