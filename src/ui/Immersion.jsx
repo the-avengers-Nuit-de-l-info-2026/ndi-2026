@@ -10,6 +10,12 @@ import { Icon, RoundButton } from './Ui'
 const STEP_MS = 7000
 const pct = (y) => ((y - Y0) / (Y1 - Y0)) * 100
 
+/** Libellé du bouton lecture : pause pendant la lecture, rejouer à la fin. */
+function playLabel(playing, atEnd) {
+  if (playing) return 'Pause'
+  return atEnd ? 'Rejouer' : 'Lecture'
+}
+
 /** Salle en mode « voyage dans le temps » : la scène 3D reste visible, la chronologie la pilote. */
 export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, hasNext }) {
   const room = ROOMS[index]
@@ -134,7 +140,7 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
       </section>
 
       <footer className="imm__dock">
-        <button className="round round--solid" onClick={toggle} aria-label={playing ? 'Pause' : ev === events.length - 1 ? 'Rejouer' : 'Lecture'}>
+        <button className="round round--solid" onClick={toggle} aria-label={playLabel(playing, ev === events.length - 1)}>
           <Icon name={playing ? 'pause' : 'play'} />
         </button>
 

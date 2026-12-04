@@ -93,15 +93,16 @@ class Kit {
         x.dispose?.()
       }
     }
+    const freeMaterial = (m) => {
+      if (!m) return
+      for (const k of TEX_KEYS) free(m[k])
+      if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture) free(u.value)
+      free(m)
+    }
     this.root.traverse((o) => {
       free(o.geometry)
       const ms = Array.isArray(o.material) ? o.material : [o.material]
-      for (const m of ms) {
-        if (!m) continue
-        for (const k of TEX_KEYS) free(m[k])
-        if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture) free(u.value)
-        free(m)
-      }
+      for (const m of ms) freeMaterial(m)
       if (o.isInstancedMesh) o.dispose()
     })
     this.bag.forEach(free)
@@ -2413,6 +2414,25 @@ function fishSchool(K, parent, n, { cx = 0, cy = 0.3, cz = 0, rx = 0.4, rz = 0.2
   }
 }
 
+/** Bandes de chaleur qui ondulent (texture du scintillement). */
+function shimmerCanvas(r) {
+  const shc = makeCanvas(128, 256)
+  const shg = shc.getContext('2d')
+  for (let i = 0; i < 40; i++) {
+    shg.strokeStyle = `rgba(255,255,255,${0.05 + r() * 0.12})`
+    shg.lineWidth = 2 + r() * 5
+    const x0 = r() * 128
+    shg.beginPath()
+    for (let y = 0; y <= 256; y += 8) {
+      const x = x0 + Math.sin(y * 0.05 + i) * 8
+      if (y) shg.lineTo(x, y)
+      else shg.moveTo(x, y)
+    }
+    shg.stroke()
+  }
+  return shc
+}
+
 function buildCoral(o, accent) {
   const K = new Kit()
   const r = rng(21)
@@ -2565,20 +2585,7 @@ function buildCoral(o, accent) {
   heatBox.translate(0, 0.5, 0)
   const heatMat = new THREE.MeshBasicMaterial({ color: '#ff6a35', transparent: true, opacity: 0, depthWrite: false })
   const heat = K.mesh(heatBox, heatMat, tank, [0, y0 + 0.012, 0], null, [1, 0.001, 1])
-  const shc = makeCanvas(128, 256)
-  const shg = shc.getContext('2d')
-  for (let i = 0; i < 40; i++) {
-    shg.strokeStyle = `rgba(255,255,255,${0.05 + r() * 0.12})`
-    shg.lineWidth = 2 + r() * 5
-    const x0 = r() * 128
-    shg.beginPath()
-    for (let y = 0; y <= 256; y += 8) {
-      const x = x0 + Math.sin(y * 0.05 + i) * 8
-      if (y) shg.lineTo(x, y)
-      else shg.moveTo(x, y)
-    }
-    shg.stroke()
-  }
+  const shc = shimmerCanvas(r)
   const shTex = canvasTexture(K, shc, { repeat: [3, 1] })
   const shMat = new THREE.MeshBasicMaterial({ map: shTex, color: '#ff9a60', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
   for (const z of [0.26, -0.12]) K.mesh(new THREE.PlaneGeometry(TW - 0.05, TH - 0.08), shMat, tank, [0, y0 + TH / 2, z])
@@ -2621,6 +2628,17 @@ function buildCoral(o, accent) {
   const WHITE = new THREE.Color('#eee9de')
   const DEAD = new THREE.Color('#8e8c7f')
   const meshes = new Set(recs.map((x) => x.m))
+  const recolor = (B, D) => {
+  for (const rc of recs) {
+    const bl = smooth(B, rc.d, rc.d + 0.4)
+    _c.copy(rc.base).lerp(WHITE, bl)
+    if (D > 0) {
+      if (rc.dead) _c.lerp(DEAD, D * 0.85)
+      else _c.copy(rc.base).lerp(WHITE, lerp(bl, 0.5, D))
+    }
+    rc.m.setColorAt(rc.i, _c)
+  }
+  }
   K.update = (c, dt, time) => {
     const b = c.active ? c.beat : -1
     const bt = c.bt
@@ -2637,15 +2655,7 @@ function buildCoral(o, accent) {
     if (Math.abs(B - S.B) > 1e-4 || Math.abs(D - S.D) > 1e-4) {
       S.B = B
       S.D = D
-      for (const rc of recs) {
-        const bl = smooth(B, rc.d, rc.d + 0.4)
-        _c.copy(rc.base).lerp(WHITE, bl)
-        if (D > 0) {
-          if (rc.dead) _c.lerp(DEAD, D * 0.85)
-          else _c.copy(rc.base).lerp(WHITE, lerp(bl, 0.5, D))
-        }
-        rc.m.setColorAt(rc.i, _c)
-      }
+      recolor(B, D)
       for (const m of meshes) m.instanceColor.needsUpdate = true
     }
     // tentacules et gorgones qui ondulent
@@ -2822,22 +2832,8 @@ function buildPrinter(o, accent) {
   // l'outil passe de la buse à la pince pour greffer
   const S = { P: NL, plant: 1, grow: 1, W: 1, fish: 1, hx: 0.42, hy: 0.5, hz: -0.25 }
   const tgt = { x: 0, y: 0, z: 0 }
-  K.update = (c, dt, time) => {
-    const b = c.active ? c.beat : -1
-    const bt = c.bt
-    const tP = atBeat(b, NL, 0, win(c, 1, 0.5, 6.5) * NL, NL)
-    S.P = damp(S.P, tP, b === 1 ? 12 : 3, dt)
-    S.plant = damp(S.plant, atBeat(b, 1, 0, win(c, 1, 6.8, 9.2), 1), b === 1 ? 12 : 3, dt)
-    S.W = damp(S.W, atBeat(b, 1, 0, 0, win(c, 2, 0, 1.8), 1), 3, dt)
-    S.grow = damp(S.grow, atBeat(b, 1, 0, 0, win(c, 2, 1, 5), 1), 3, dt)
-    S.fish = damp(S.fish, atBeat(b, 1, 0, 0, win(c, 2, 1.8, 4.5), 1), 3, dt)
-    for (let l = 0; l < NL; l++) {
-      const k = clamp(S.P - l)
-      layers[l].visible = k > 0.002
-      layers[l].scale.y = Math.max(0.001, k)
-    }
-    // trajectoire de la tête
-    const printing = b === 1 && S.P < NL - 0.02 && bt > 0.3
+  /** Cible de la tête : trajet de la couche en cours, puis greffe des boutures, sinon repos. */
+  const aimHead = (b, bt, printing) => {
     const NFg = frags.length
     if (printing) {
       const li = Math.min(NL - 1, Math.floor(S.P))
@@ -2863,6 +2859,25 @@ function buildPrinter(o, accent) {
       tgt.y = 0.5
       tgt.z = -0.25
     }
+  }
+  K.update = (c, dt, time) => {
+    const b = c.active ? c.beat : -1
+    const bt = c.bt
+    const tP = atBeat(b, NL, 0, win(c, 1, 0.5, 6.5) * NL, NL)
+    S.P = damp(S.P, tP, b === 1 ? 12 : 3, dt)
+    S.plant = damp(S.plant, atBeat(b, 1, 0, win(c, 1, 6.8, 9.2), 1), b === 1 ? 12 : 3, dt)
+    S.W = damp(S.W, atBeat(b, 1, 0, 0, win(c, 2, 0, 1.8), 1), 3, dt)
+    S.grow = damp(S.grow, atBeat(b, 1, 0, 0, win(c, 2, 1, 5), 1), 3, dt)
+    S.fish = damp(S.fish, atBeat(b, 1, 0, 0, win(c, 2, 1.8, 4.5), 1), 3, dt)
+    for (let l = 0; l < NL; l++) {
+      const k = clamp(S.P - l)
+      layers[l].visible = k > 0.002
+      layers[l].scale.y = Math.max(0.001, k)
+    }
+    // trajectoire de la tête
+    const printing = b === 1 && S.P < NL - 0.02 && bt > 0.3
+    const NFg = frags.length
+    aimHead(b, bt, printing)
     S.hx = damp(S.hx, tgt.x, printing ? 25 : 6, dt)
     S.hy = damp(S.hy, tgt.y, printing ? 25 : 6, dt)
     S.hz = damp(S.hz, tgt.z, printing ? 25 : 6, dt)
@@ -3522,6 +3537,16 @@ function buildTokamak(o, accent) {
   return buildIter(accent)
 }
 
+/** Angles (sur n positions, décalées de shift) hors de la coupe avant |a| ≤ minAbs. */
+function ringAngles(n, shift, minAbs) {
+  const out = []
+  for (let k = 0; k < n; k++) {
+    const a = wrapPi(((k + shift) * TAU) / n)
+    if (Math.abs(a) > minAbs) out.push(a)
+  }
+  return out
+}
+
 function buildIter(accent) {
   const K = new Kit()
   slab(K, K.root, 1.5, 1.12, 0.05, '#25231f')
@@ -3559,11 +3584,7 @@ function buildIter(accent) {
   // bobines de champ toroïdal en D
   const tfGeo = new THREE.ExtrudeGeometry(dShape(0.31, 0.215, 1.85, 0.45, 0.16, 72), { depth: 0.036, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: 1 })
   tfGeo.translate(0, 0, -0.018)
-  const tfA = []
-  for (let k = 0; k < 18; k++) {
-    const a = wrapPi((k * TAU) / 18)
-    if (Math.abs(a) > CUT - 0.01) tfA.push(a)
-  }
+  const tfA = ringAngles(18, 0, CUT - 0.01)
   const tf = K.inst(tfGeo, std('#7f8890', 0.36, 0.75), tfA.length, M)
   tfA.forEach((a, i) => {
     _q.setFromAxisAngle(_Y, a - Math.PI / 2)
@@ -3593,11 +3614,7 @@ function buildIter(accent) {
   const div = K.mesh(torusLathe(0.29, 0.022, CUT, OPEN, 72, 10), std('#2f3236', 0.35, 0.8), M, [0, YC - 0.205, 0])
   div.scale.y = 0.6
   // ports équatoriaux et pieds
-  const pA = []
-  for (let k = 0; k < 18; k++) {
-    const a = wrapPi(((k + 0.5) * TAU) / 18)
-    if (Math.abs(a) > CUT + 0.05) pA.push(a)
-  }
+  const pA = ringAngles(18, 0.5, CUT + 0.05)
   const ports = K.inst(new THREE.BoxGeometry(0.05, 0.075, 0.17), std('#8d949a', 0.45, 0.6), pA.length, M)
   pA.forEach((a, i) => {
     _q.setFromAxisAngle(_Y, a)
@@ -3693,35 +3710,39 @@ function buildStellarator(accent) {
     return out.set(R * Math.sin(phi), YC + ay + u * Math.sin(al) + v * Math.cos(al), R * Math.cos(phi))
   }
   // plasma en ruban
-  const NU = 220
-  const NV = 24
-  const pos = []
-  const uv = []
-  const v3 = new THREE.Vector3()
-  for (let i = 0; i <= NU; i++) {
-    const ph = (i / NU) * TAU
-    const a = 0.075 * (1 + 0.15 * Math.cos(5 * ph))
-    const bb = 0.032 * (1 - 0.15 * Math.cos(5 * ph))
-    for (let j = 0; j <= NV; j++) {
-      sp(ph, (j / NV) * TAU, a, bb, v3)
-      pos.push(v3.x, v3.y, v3.z)
-      uv.push(i / NU, j / NV)
+  const plasmaRibbon = () => {
+    const NU = 220
+    const NV = 24
+    const pos = []
+    const uv = []
+    const v3 = new THREE.Vector3()
+    for (let i = 0; i <= NU; i++) {
+      const ph = (i / NU) * TAU
+      const a = 0.075 * (1 + 0.15 * Math.cos(5 * ph))
+      const bb = 0.032 * (1 - 0.15 * Math.cos(5 * ph))
+      for (let j = 0; j <= NV; j++) {
+        sp(ph, (j / NV) * TAU, a, bb, v3)
+        pos.push(v3.x, v3.y, v3.z)
+        uv.push(i / NU, j / NV)
+      }
     }
+    const idx = []
+    for (let i = 0; i < NU; i++)
+      for (let j = 0; j < NV; j++) {
+        const a = i * (NV + 1) + j
+        const b2 = a + NV + 1
+        idx.push(a, a + 1, b2, a + 1, b2 + 1, b2)
+      }
+    const pg = new THREE.BufferGeometry()
+    pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    pg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    pg.setIndex(idx)
+    pg.computeVertexNormals()
+    return pg
   }
-  const idx = []
-  for (let i = 0; i < NU; i++)
-    for (let j = 0; j < NV; j++) {
-      const a = i * (NV + 1) + j
-      const b2 = a + NV + 1
-      idx.push(a, a + 1, b2, a + 1, b2 + 1, b2)
-    }
-  const pg = new THREE.BufferGeometry()
-  pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  pg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  pg.setIndex(idx)
-  pg.computeVertexNormals()
+  const ribbonGeo = plasmaRibbon()
   const plasmaMat = plasmaMaterial(K, '#ff4f8f', '#a98cff', { rep: 10, twist: 1 })
-  K.mesh(pg, plasmaMat, M)
+  K.mesh(ribbonGeo, plasmaMat, M)
   // 50 bobines non planes (celles de l'avant retirées pour voir le plasma)
   const parts = []
   for (let k = 0; k < 50; k++) {
@@ -4332,10 +4353,8 @@ function buildLasers(o, accent) {
   })
   const S = { L: 1.9, F: 1.35, ret: 0 }
   const TITLES = ['AVANT : TOUJOURS MOINS QUE L’ÉNERGIE REÇUE', 'TIR · 192 FAISCEAUX', 'L’ALLUMAGE : PLUS D’ÉNERGIE PRODUITE QUE REÇUE']
-  K.update = (c, dt, time) => {
-    const b = c.active ? c.beat : -1
-    const t = atBeat(b, 99, -1, c.bt, 99)
-    // tir : faisceaux, rayons X, implosion, éclair, onde de choc
+  /** Faisceaux laser (et faisceaux dans la vitrine) ; renvoie l'intensité la plus forte. */
+  const drawBeams = (b, t) => {
     let maxB = 0
     for (let i = 0; i < BI.length; i++) {
       const bi = BI[i]
@@ -4346,13 +4365,20 @@ function buildLasers(o, accent) {
       maxB = Math.max(maxB, k * off)
     }
     beams.instanceMatrix.needsUpdate = true
-    beamMat.opacity = 0.9 * maxB
     for (let i = 0; i < ib.length; i++) {
       const k = b === 1 ? smooth(t, 3.1, 3.35) : 0
       _m.compose(ib[i].from, ib[i].q, _s.set(1, Math.max(ib[i].len * k, 1e-4), 1))
       insBeams.setMatrixAt(i, _m)
     }
     insBeams.instanceMatrix.needsUpdate = true
+    return maxB
+  }
+  K.update = (c, dt, time) => {
+    const b = c.active ? c.beat : -1
+    const t = atBeat(b, 99, -1, c.bt, 99)
+    // tir : faisceaux, rayons X, implosion, éclair, onde de choc
+    const maxB = drawBeams(b, t)
+    beamMat.opacity = 0.9 * maxB
     const drive = b === 1 ? smooth(t, 3.3, 3.8) * (1 - smooth(t, 4.5, 5.3)) : 0
     xray.material.opacity = drive
     // au repos et après le tir : lueur douce dans la vitrine

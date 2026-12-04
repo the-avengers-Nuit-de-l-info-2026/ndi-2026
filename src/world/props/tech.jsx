@@ -3265,16 +3265,20 @@ function buildAttention(langs, accent) {
   const pairs = []
   const curves = []
   const weights = []
-  for (let i = 0; i < n; i++)
-    for (let j = i + 1; j < n; j++) {
-      if (!langs && i === ATT_STRONG[0] && j === ATT_STRONG[1]) continue
-      const H = 0.1 + 0.068 * (j - i)
-      const a = cards[i].top
-      const b = cards[j].top
-      pairs.push([i, j])
-      weights.push(attWeight(i, j, langs))
-      curves.push(new THREE.CubicBezierCurve3(a.clone(), a.clone().add(_v.set(0, H, 0.05)), b.clone().add(_v.set(0, H, 0.05)), b.clone()))
-    }
+  // liens entre toutes les paires (sauf le lien fort, tracé à part)
+  const linkPairs = () => {
+    for (let i = 0; i < n; i++)
+      for (let j = i + 1; j < n; j++) {
+        if (!langs && i === ATT_STRONG[0] && j === ATT_STRONG[1]) continue
+        const H = 0.1 + 0.068 * (j - i)
+        const a = cards[i].top
+        const b = cards[j].top
+        pairs.push([i, j])
+        weights.push(attWeight(i, j, langs))
+        curves.push(new THREE.CubicBezierCurve3(a.clone(), a.clone().add(_v.set(0, H, 0.05)), b.clone().add(_v.set(0, H, 0.05)), b.clone()))
+      }
+  }
+  linkPairs()
   const bundle = tubeBundle(curves, 32, langs ? 0.003 : 0.0026, 4)
   const strongCurve = langs
     ? null
@@ -3636,6 +3640,30 @@ function drawMedalFace(g, W, H, kind) {
 const NET_L = [3, 5, 5, 3]
 const NET_X = [-0.66, -0.22, 0.22, 0.66]
 
+const _wave = { f: -9, amp: 0, base: 0.12 }
+/** Vague d'activation du réseau de neurones selon le temps du récit (écrite dans out). */
+function neuralWave(c, time, out) {
+  out.f = -9
+  out.amp = 0
+  out.base = 0.12
+  if (!c.active) {
+    out.f = -0.9 + ((time % 6) / 3) * 1.8
+    out.amp = 0.35
+  } else if (c.beat === 0) {
+    out.base = 0.05 + 0.03 * pulse(time, 2.5)
+  } else if (c.beat === 1) {
+    const t = c.bt - 0.5
+    out.f = t < 0 ? -9 : -0.95 + ((t % 2.2) / 1.6) * 1.9
+    out.amp = 1
+    out.base = 0.12 + 0.1 * smooth(c.bt, 0, 2)
+  } else {
+    out.f = -0.95 + ((c.bt % 3) / 1.8) * 1.9
+    out.amp = 0.65
+    out.base = 0.22
+  }
+  return out
+}
+
 function Medal({ clock, accent }) {
   const R = useRes(() => {
     const prof = [
@@ -3747,24 +3775,7 @@ function Medal({ clock, accent }) {
       medB.current.visible = e > 0.01
     }
     // réseau de neurones : vagues d'activation
-    let f = -9
-    let amp = 0
-    let base = 0.12
-    if (!c.active) {
-      f = -0.9 + ((time % 6) / 3) * 1.8
-      amp = 0.35
-    } else if (c.beat === 0) {
-      base = 0.05 + 0.03 * pulse(time, 2.5)
-    } else if (c.beat === 1) {
-      const t = c.bt - 0.5
-      f = t < 0 ? -9 : -0.95 + ((t % 2.2) / 1.6) * 1.9
-      amp = 1
-      base = 0.12 + 0.1 * smooth(c.bt, 0, 2)
-    } else {
-      f = -0.95 + ((c.bt % 3) / 1.8) * 1.9
-      amp = 0.65
-      base = 0.22
-    }
+    const { f, amp, base } = neuralWave(c, time, _wave)
     for (let i = 0; i < R.nodes.length; i++) {
       const x = R.nodes[i].x
       const b = base + amp * Math.exp(-Math.pow((x - f) / 0.17, 2))
@@ -5225,6 +5236,26 @@ const DM_SUN1 = new THREE.Color('#ffe9c0')
 /** Hauteur du sol au rayon r (trois marches de 3 cm). */
 const dmStepY = (r) => 0.03 * (smooth(r, 0.605, 0.595) + smooth(r, 0.555, 0.545) + smooth(r, 0.505, 0.495))
 
+/** Un visiteur : monte les marches au temps 2, puis respire ; repart en fondu sinon. */
+function stepVisitor(R, s, i, t2, time, dt) {
+  const P = R.people[i]
+  if (t2 >= 0) {
+    const tp = clamp((t2 - P.delay) / P.dur)
+    s.p[i] = approach(s.p[i], tp, 2.5 / P.dur, 3, dt)
+    s.g[i] = approach(s.g[i], tp > 0 ? 1 : 0, 4, 6, dt)
+  } else {
+    s.g[i] = damp(s.g[i], 0, 5, dt)
+    if (s.g[i] < 0.01) s.p[i] = 0
+  }
+  const e = easeInOut(s.p[i])
+  const rr = lerp(P.r0, P.rt, e)
+  const ph = lerp(P.phi0, P.phi, e)
+  const bob = s.p[i] > 0 && s.p[i] < 1 ? Math.abs(Math.sin(s.p[i] * 18 + P.ph)) * 0.004 : 0
+  const g = Math.max(0.0001, s.g[i])
+  _p.set(rr * Math.cos(ph), dmStepY(rr) + bob, rr * Math.sin(ph))
+  R.peopleIM.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.set(g, g * (1 + 0.012 * Math.sin(time * 1.4 + P.ph)), g)))
+}
+
 function Dome({ clock, accent }) {
   const R = useRes(() => {
     const stone = new THREE.MeshStandardMaterial({ color: '#ddd6c9', roughness: 0.7 })
@@ -5381,24 +5412,7 @@ function Dome({ clock, accent }) {
     R.glass.emissiveIntensity = 0.12 * D
     // visiteurs : montent les marches puis restent (respiration légère)
     const t2 = tb(c, 2)
-    for (let i = 0; i < DM_PEOPLE; i++) {
-      const P = R.people[i]
-      if (t2 >= 0) {
-        const tp = clamp((t2 - P.delay) / P.dur)
-        s.p[i] = approach(s.p[i], tp, 2.5 / P.dur, 3, dt)
-        s.g[i] = approach(s.g[i], tp > 0 ? 1 : 0, 4, 6, dt)
-      } else {
-        s.g[i] = damp(s.g[i], 0, 5, dt)
-        if (s.g[i] < 0.01) s.p[i] = 0
-      }
-      const e = easeInOut(s.p[i])
-      const rr = lerp(P.r0, P.rt, e)
-      const ph = lerp(P.phi0, P.phi, e)
-      const bob = s.p[i] > 0 && s.p[i] < 1 ? Math.abs(Math.sin(s.p[i] * 18 + P.ph)) * 0.004 : 0
-      const g = Math.max(0.0001, s.g[i])
-      _p.set(rr * Math.cos(ph), dmStepY(rr) + bob, rr * Math.sin(ph))
-      R.peopleIM.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.set(g, g * (1 + 0.012 * Math.sin(time * 1.4 + P.ph)), g)))
-    }
+    for (let i = 0; i < DM_PEOPLE; i++) stepVisitor(R, s, i, t2, time, dt)
     R.peopleIM.instanceMatrix.needsUpdate = true
     // l'archiviste sur le seuil, au temps 3
     s.arch = damp(s.arch, c.active && b === 3 ? 1 : 0, 3, dt)

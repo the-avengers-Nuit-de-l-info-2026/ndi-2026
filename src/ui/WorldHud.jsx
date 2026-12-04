@@ -21,6 +21,12 @@ const send = (cmd) => {
 }
 
 /** Texte du temps en cours : les mots déjà prononcés par le guide s'allument. */
+/** Classe d'un temps du récit : en cours, déjà vu ou à venir. */
+function beatClass(i, current) {
+  if (i === current) return 'is-on'
+  return i < current ? 'is-done' : ''
+}
+
 function Spoken({ text }) {
   const sub = useGame((s) => s.subtitle)
   const p = sub && sub.text === text ? sub.p : 1
@@ -58,7 +64,7 @@ function StoryCard({ st, k, n, beat, showText }) {
       <h3 className="doc__title">{st.t}</h3>
       <nav className="doc__beats" aria-label="Les temps de l’étape">
         {st.beats.map((x, i) => (
-          <button key={x.kind} className={i === b ? 'is-on' : i < b ? 'is-done' : ''} onClick={() => send({ beat: i })}>
+          <button key={x.kind} className={beatClass(i, b)} onClick={() => send({ beat: i })}>
             <i>{i + 1}</i> {x.label}
           </button>
         ))}
