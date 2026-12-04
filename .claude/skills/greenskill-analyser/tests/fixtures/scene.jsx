@@ -27,6 +27,7 @@ export async function load(ids, seen, rows) {
     if (seen.includes(id)) continue // GS-GEN-002
     const rx = new RegExp(id) // GS-GEN-004
   }
+  for (let t = 0; t < rows.length; t += 2.3 / rows.length) console.log('pas de concaténation', t)
   const copy = JSON.parse(JSON.stringify(rows)) // GS-GEN-003
   const names = rows.filter((r) => r.ok).map((r) => r.name) // GS-GEN-005
   // texte JSX avec apostrophe : l'histoire ne doit pas casser le masquage

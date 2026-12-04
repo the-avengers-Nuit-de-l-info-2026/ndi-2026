@@ -362,7 +362,8 @@ function analyseCode(file, src, kind) {
   })
 
   // Génériques
-  each(/\b\w+\s*\+=\s*[^;\n]*?(["'`]|\bString\s*\(|\.toString\s*\(|\.ToString\s*\()/g, (x) => hot(x.index) && add('GS-GEN-001', x.index))
+  // le membre de droite s'arrête à « ) » : un `t += pas` dans l'en-tête d'un for ne déborde pas sur le corps
+  each(/\b\w+\s*\+=\s*[^;\n)]*?(["'`]|\bString\s*\(|\.toString\s*\(|\.ToString\s*\()/g, (x) => hot(x.index) && add('GS-GEN-001', x.index))
   each(/\.(includes|indexOf|find|findIndex|some)\s*\(/g, (x) => {
     // dans une boucle ET pas la boucle elle-même
     if (loops.some(([a, b]) => x.index > a && x.index < b && x.index > a + 1)) add('GS-GEN-002', x.index, x[1])
