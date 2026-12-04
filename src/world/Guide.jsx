@@ -25,11 +25,143 @@ const fresh = () => ({
   talk: 0,
 })
 
+const visitorName = () => useSettings.getState().profile.name || 'Voyageur'
+/** Tourne le guide vers (tx, tz), en douceur (k : vivacité). */
+function turn(c, tx, tz, k = 6) {
+  const s = c.s
+  const want = Math.atan2(tx - s.x, tz - s.z)
+  let d = want - s.yaw
+  d = Math.atan2(Math.sin(d), Math.cos(d))
+  s.yaw += d * (1 - Math.exp(-c.dt * k))
+}
+const faceVisitor = (c) => turn(c, c.p.x, c.p.z)
+const idle = (c) => turn(c, c.p.x, c.p.z, 3)
+
+/** Itinéraire vers l'arrêt suivant : sortir du hall d'accueil par la porte, rejoindre l'axe, puis la salle. */
+function route(s, dest) {
+  const wp = []
+  if (s.z > ATRIUM.doorZ + 1) {
+    const side = s.x >= 0 ? 6.2 : -6.2
+    wp.push({ x: side, z: s.z }, { x: side, z: ATRIUM.doorZ + 6 }, { x: 0, z: ATRIUM.doorZ + 1.5 })
+  } else if (Math.abs(s.x) > 0.05) wp.push({ x: 0, z: s.z })
+  wp.push({ x: 0, z: dest.z }, dest)
+  return wp
+}
+
+/**
+ * Comportement du guide dans chaque phase de la visite, appelé à chaque image.
+ * c = { s: état du guide, p: visiteur, dt, t, dPlayer, say, setObj } ; renvoie sa vitesse de marche.
+ */
+const PHASES = {
+  greet(c) {
+    const { s } = c
+    faceVisitor(c)
+    s.timer -= c.dt
+    if (s.timer <= 0) {
+      s.phase = 'greeting'
+      c.say(greeting(visitorName()), () => (s.phase = 'go'))
+    }
+  },
+  greeting: faceVisitor,
+  go(c) {
+    const { s } = c
+    s.stop += 1
+    if (s.stop >= N) {
+      s.phase = 'farewell'
+      return
+    }
+    s.wp = route(s, guideStop(s.stop))
+    s.phase = 'walk'
+    c.setObj('Suivez Aurélien')
+    if (s.stop + 1 < N) audio.prefetch(narration(s.stop + 1))
+    audio.prefetch(narration(s.stop))
+  },
+  walk(c) {
+    const { s } = c
+    if (c.dPlayer > FOLLOW_DIST) {
+      faceVisitor(c)
+      if (c.t - s.lastCall > 18 && !s.speaking) {
+        s.lastCall = c.t
+        c.say(callLine, () => {})
+      }
+      return 0
+    }
+    const w = s.wp[0]
+    const dx = w.x - s.x
+    const dz = w.z - s.z
+    const d = Math.hypot(dx, dz)
+    if (d < 0.08) {
+      s.wp.shift()
+      if (!s.wp.length) s.phase = 'arrive'
+      return 0
+    }
+    const step = Math.min(d, SPEED * c.dt)
+    s.x += (dx / d) * step
+    s.z += (dz / d) * step
+    turn(c, w.x, w.z, 8)
+    return SPEED
+  },
+  arrive(c) {
+    const { s } = c
+    faceVisitor(c)
+    c.setObj('Approchez-vous du guide')
+    if (c.dPlayer >= NARRATE_DIST) return
+    s.phase = 'narrating'
+    c.setObj('Écoutez Aurélien')
+    const stop = s.stop
+    c.say(narration(stop), (r) => {
+      if (r === 'ended' || useGame.getState().seen.includes(stop)) {
+        useGame.getState().markSeen(stop)
+        s.phase = 'linger'
+        s.timer = 3
+      } else s.phase = 'arrive'
+    })
+  },
+  narrating: faceVisitor,
+  linger(c) {
+    const { s } = c
+    turn(c, c.p.x, c.p.z, 3)
+    c.setObj('Admirez l’œuvre · E pour la lire')
+    s.timer -= c.dt
+    if (s.timer <= 0 && c.dPlayer < FOLLOW_DIST) s.phase = 'go'
+  },
+  farewell(c) {
+    const { s } = c
+    s.phase = 'farewelling'
+    c.say(farewell(visitorName()), () => {
+      s.phase = 'free'
+      useGame.getState().patch({ tourDone: true, objective: 'Visite terminée · explorez librement' })
+    })
+  },
+  farewelling: faceVisitor,
+}
+
+// après une réécoute, la marche reprend à l'arrivée et un récit interrompu compte comme écouté
+const AFTER_REPLAY = { walk: 'arrive', narrating: 'linger' }
+const BUSY = new Set(['greet', 'greeting', 'farewelling'])
+
+/** Le visiteur parle au guide (E) : il reprend le récit de la salle courante, puis sa visite. */
+function replay(c, nearRoom) {
+  const { s } = c
+  if (BUSY.has(s.phase)) return
+  const before = s.phase
+  const idx = s.stop >= 0 ? Math.min(s.stop, N - 1) : 0
+  const room = before === 'free' && nearRoom >= 0 ? nearRoom : idx
+  s.phase = 'replay'
+  c.say(narration(room), () => {
+    s.phase = AFTER_REPLAY[before] ?? before
+    if (s.phase !== 'linger') return
+    if (before === 'narrating' && s.stop >= 0) useGame.getState().markSeen(s.stop)
+    s.timer = 2
+  })
+}
+
 export default function Guide() {
   const root = useRef()
   const motion = useRef({ speed: 0, talk: 0, gesture: false, lookYaw: 0 })
   const S = useRef(fresh())
   const runId = useGame((s) => s.runId)
+  const ctx = useRef(null)
 
   // Nouvelle partie : le guide repart de l'entrée et salue le visiteur.
   useEffect(() => {
@@ -74,137 +206,20 @@ export default function Guide() {
     let moving = 0
 
     if (live && s.phase !== 'title') {
-      const dPlayer = Math.hypot(p.x - s.x, p.z - s.z)
-      const faceTo = (tx, tz, k = 6) => {
-        const want = Math.atan2(tx - s.x, tz - s.z)
-        let d = want - s.yaw
-        d = Math.atan2(Math.sin(d), Math.cos(d))
-        s.yaw += d * (1 - Math.exp(-dt * k))
-      }
-
-      switch (s.phase) {
-        case 'greet': {
-          faceTo(p.x, p.z)
-          s.timer -= dt
-          if (s.timer <= 0) {
-            s.phase = 'greeting'
-            const name = useSettings.getState().profile.name || 'Voyageur'
-            say(greeting(name), () => (s.phase = 'go'))
-          }
-          break
-        }
-        case 'greeting':
-          faceTo(p.x, p.z)
-          break
-        case 'go': {
-          s.stop += 1
-          if (s.stop >= N) {
-            s.phase = 'farewell'
-            break
-          }
-          const dest = guideStop(s.stop)
-          s.wp = []
-          if (s.z > ATRIUM.doorZ + 1) {
-            // dans le hall d'accueil : on contourne la fontaine, puis on passe la grande porte
-            const side = s.x >= 0 ? 6.2 : -6.2
-            s.wp.push({ x: side, z: s.z }, { x: side, z: ATRIUM.doorZ + 6 }, { x: 0, z: ATRIUM.doorZ + 1.5 })
-          } else if (Math.abs(s.x) > 0.05) s.wp.push({ x: 0, z: s.z })
-          s.wp.push({ x: 0, z: dest.z }, dest)
-          s.phase = 'walk'
-          setObj('Suivez Aurélien')
-          if (s.stop + 1 < N) audio.prefetch(narration(s.stop + 1))
-          audio.prefetch(narration(s.stop))
-          break
-        }
-        case 'walk': {
-          if (dPlayer > FOLLOW_DIST) {
-            faceTo(p.x, p.z)
-            if (state.clock.elapsedTime - s.lastCall > 18 && !s.speaking) {
-              s.lastCall = state.clock.elapsedTime
-              say(callLine, () => {})
-            }
-            break
-          }
-          const w = s.wp[0]
-          const dx = w.x - s.x
-          const dz = w.z - s.z
-          const d = Math.hypot(dx, dz)
-          if (d < 0.08) {
-            s.wp.shift()
-            if (!s.wp.length) s.phase = 'arrive'
-            break
-          }
-          const step = Math.min(d, SPEED * dt)
-          s.x += (dx / d) * step
-          s.z += (dz / d) * step
-          moving = SPEED
-          faceTo(w.x, w.z, 8)
-          break
-        }
-        case 'arrive': {
-          faceTo(p.x, p.z)
-          setObj('Approchez-vous du guide')
-          if (dPlayer < NARRATE_DIST) {
-            s.phase = 'narrating'
-            setObj('Écoutez ' + 'Aurélien')
-            const stop = s.stop
-            say(narration(stop), (r) => {
-              if (r === 'ended' || useGame.getState().seen.includes(stop)) {
-                useGame.getState().markSeen(stop)
-                s.phase = 'linger'
-                s.timer = 3
-              } else s.phase = 'arrive'
-            })
-          }
-          break
-        }
-        case 'narrating':
-          faceTo(p.x, p.z)
-          break
-        case 'linger': {
-          faceTo(p.x, p.z, 3)
-          setObj('Admirez l’œuvre · E pour la lire')
-          s.timer -= dt
-          if (s.timer <= 0 && dPlayer < FOLLOW_DIST) s.phase = 'go'
-          break
-        }
-        case 'farewell': {
-          s.phase = 'farewelling'
-          const name = useSettings.getState().profile.name || 'Voyageur'
-          say(farewell(name), () => {
-            s.phase = 'free'
-            useGame.getState().patch({ tourDone: true, objective: 'Visite terminée · explorez librement' })
-          })
-          break
-        }
-        case 'farewelling':
-          faceTo(p.x, p.z)
-          break
-        default:
-          faceTo(p.x, p.z, 3)
-      }
-
-      // E : faire répéter le guide
+      // contexte réutilisé d'une image à l'autre (aucune allocation par image)
+      const c = (ctx.current ??= { say, setObj })
+      c.s = s
+      c.p = p
+      c.dt = dt
+      c.t = state.clock.elapsedTime
+      c.dPlayer = Math.hypot(p.x - s.x, p.z - s.z)
+      moving = (PHASES[s.phase] ?? idle)(c) || 0
       if (world.talkGuide) {
         world.talkGuide = false
-        if (!['greet', 'greeting', 'farewelling'].includes(s.phase)) {
-          const before = s.phase
-          const idx = s.stop >= 0 ? Math.min(s.stop, N - 1) : 0
-          const room = before === 'free' && g.nearRoom >= 0 ? g.nearRoom : idx
-          s.phase = 'replay'
-          say(narration(room), () => {
-            s.phase = before === 'walk' ? 'arrive' : before === 'narrating' ? 'linger' : before
-            if (s.phase === 'linger') {
-              // la salle a bien été racontée (ici par la reprise) : elle compte comme vue
-              if (before === 'narrating' && s.stop >= 0) useGame.getState().markSeen(s.stop)
-              s.timer = 2
-            }
-          })
-        }
+        replay(c, g.nearRoom)
       }
     }
 
-    // Position, regard et animation
     world.guide.x = s.x
     world.guide.z = s.z
     if (root.current) {
