@@ -171,7 +171,7 @@ export default function Guide() {
     if (runId > 0) {
       S.current.phase = 'greet'
       S.current.timer = 1.4
-      audio.prefetch(greeting(visitorName()))
+      audio.prefetch(greeting(visitorName()), greeting())
       audio.prefetch(narration(0))
     }
   }, [runId])

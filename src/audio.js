@@ -6,6 +6,7 @@ import { useGame, useSettings } from './store'
 // de public/voice/ (les mêmes sur tous les appareils), puis de la synthèse vocale du navigateur.
 
 const VOICE_DIR = '/voice'
+const CACHE_MAX = 24 // répliques gardées en mémoire (mp3 compressés, environ 1 Mo au plus)
 
 const CHORDS = [
   [146.83, 220.0, 261.63, 329.63], // Dm
@@ -271,23 +272,39 @@ class AudioEngine {
     return this.status?.elevenlabs
   }
 
-  /** Réplique ElevenLabs (mp3), gardée telle quelle en mémoire. */
-  async load(text) {
-    if (this.cache.has(text)) return this.cache.get(text)
+  /** Réplique synthétisée par ElevenLabs (mp3). */
+  async tts(text) {
     const r = await fetch('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     })
     if (!r.ok) throw new Error(`tts ${r.status}`)
-    const data = await r.arrayBuffer()
-    this.cache.set(text, data)
-    return data
+    return { engine: 'elevenlabs', data: await r.arrayBuffer() }
   }
 
-  /** Précharge une réplique pour éviter l'attente (ElevenLabs uniquement). */
-  prefetch(text) {
-    if (this.voiceReady() && !this.cache.has(text)) this.load(text).catch(() => {})
+  /**
+   * mp3 d'une réplique et son moteur : ElevenLabs (serveur local), sinon l'enregistrement de public/voice/,
+   * sinon null. Les dernières répliques restent en mémoire, encore compressées, pour la relecture et le préchargement.
+   */
+  async load(text, alt) {
+    if (this.cache.has(text)) return this.cache.get(text)
+    if (this.status === null) await this.fetchStatus()
+    let found = this.voiceReady() ? await this.tts(text).catch(() => null) : null
+    if (!found) {
+      const url = await this.recorded(text, alt)
+      if (url) found = { engine: 'recorded', data: await (await fetch(url)).arrayBuffer() }
+    }
+    if (found) {
+      this.cache.set(text, found)
+      if (this.cache.size > CACHE_MAX) this.cache.delete(this.cache.keys().next().value)
+    }
+    return found
+  }
+
+  /** Précharge une réplique (et, à défaut, sa variante `alt`) pour que le guide parle sans attendre. */
+  prefetch(text, alt) {
+    this.load(text, alt).catch(() => {})
   }
 
   /** Catalogue des répliques enregistrées (clé → fichier), lu une seule fois. Vide s'il est absent. */
@@ -306,21 +323,14 @@ class AudioEngine {
     return file ? `${VOICE_DIR}/${file}` : null
   }
 
-  /** Son décodé d'une réplique et son moteur, ou null s'il n'y a ni serveur de voix ni enregistrement. */
+  /** Son décodé d'une réplique et son moteur, ou null s'il n'y a ni serveur de voix ni enregistrement lisible. */
   async clipFor(text, alt) {
     try {
-      if (this.status === null) await this.fetchStatus()
-      let engine = 'elevenlabs'
-      let data = this.voiceReady() ? await this.load(text).catch(() => null) : null
-      if (!data) {
-        engine = 'recorded'
-        const url = await this.recorded(text, alt)
-        if (url) data = await (await fetch(url)).arrayBuffer()
-      }
-      if (!data) return null
+      const found = await this.load(text, alt)
+      if (!found) return null
       // decodeAudioData vide le tampon qu'on lui confie : on lui donne une copie, le cache garde l'original
-      const buffer = await new Promise((ok, ko) => this.ctx.decodeAudioData(data.slice(0), ok, ko))
-      return { engine, buffer }
+      const buffer = await new Promise((ok, ko) => this.ctx.decodeAudioData(found.data.slice(0), ok, ko))
+      return { engine: found.engine, buffer }
     } catch {
       return null
     }

@@ -249,8 +249,38 @@ describe('voix du guide', () => {
     expect(fetched('/api/status')).toBe(1) // statut demandé une seule fois
     expect(progress.at(-1)).toBe(1)
     expect(speechSynthesis.speak).not.toHaveBeenCalled()
-    audio.prefetch('Bonjour') // rien à précharger sans ElevenLabs
+    audio.prefetch('Bonjour') // déjà en mémoire
+    const again = audio.speak('Bonjour') // relue sans nouvelle requête
+    await vi.advanceTimersByTimeAsync(500)
+    expect(await again).toBe('ended')
     expect(fetched('/voice/bonjour.mp3')).toBe(1)
+  })
+
+  it('précharge l’enregistrement de la réplique suivante, ou sa variante sans prénom', async () => {
+    elevenlabs = false
+    catalog = { [voiceKey('Suite')]: 'suite.mp3', [voiceKey('Bienvenue.')]: 'bienvenue.mp3' }
+    audio.prefetch('Suite')
+    audio.prefetch('Bienvenue, Ada.', 'Bienvenue.')
+    audio.prefetch('Sans enregistrement')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(fetched('/voice/suite.mp3')).toBe(1)
+    expect(fetched('/voice/bienvenue.mp3')).toBe(1)
+    expect(audio.cache.has('Sans enregistrement')).toBe(false)
+    const p = audio.speak('Suite')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(await p).toBe('ended')
+    expect(fetched('/voice/suite.mp3')).toBe(1)
+  })
+
+  it('ne garde en mémoire que les dernières répliques', async () => {
+    elevenlabs = false
+    const texts = Array.from({ length: 30 }, (_, i) => `Réplique ${i}`)
+    catalog = Object.fromEntries(texts.map((t, i) => [voiceKey(t), `r${i}.mp3`]))
+    for (const t of texts) audio.prefetch(t)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(audio.cache.size).toBe(24)
+    expect(audio.cache.has(texts[0])).toBe(false)
+    expect(audio.cache.has(texts[29])).toBe(true)
   })
 
   it('serveur de voix en erreur : la réplique enregistrée prend le relais', async () => {
