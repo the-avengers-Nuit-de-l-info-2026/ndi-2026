@@ -1,0 +1,49 @@
+# Poka-yoke : garde-fous de l'équipe, exécutés sur chaque pull request avant tout merge sur main.
+# (Le scan officiel Toyota tourne à part, à chaque push sur main : call-tps-challenge.yml.)
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, tests, audit, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Tests + couverture
+        run: npm run coverage
+
+      - name: Audit des dépendances (aucune vulnérabilité haute ou critique)
+        run: npm audit --audit-level=high
+
+      - name: Build
+        run: npm run build
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          retention-days: 3
