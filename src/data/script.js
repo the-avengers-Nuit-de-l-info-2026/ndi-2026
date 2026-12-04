@@ -24,7 +24,7 @@ export const farewell = (name) =>
 export const hallLine = INTRO.text
 
 /** Réplique d'essai des réglages audio. */
-export const voiceTest = `Bonjour, je suis ${GUIDE_NAME}, votre guide au musée de l'avenir.`
+export const voiceTest = `Bonjour, je suis ${GUIDE_NAME}, votre guide au Musée de l’Avenir.`
 
 /** Clé d'une réplique enregistrée (public/voice/index.json) : empreinte cyrb53 du texte exact, en base 36. */
 export function voiceKey(text) {
