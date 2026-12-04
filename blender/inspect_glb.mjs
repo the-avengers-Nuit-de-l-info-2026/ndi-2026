@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Matrix4, Quaternion, Vector3 } from 'three'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -36,19 +37,39 @@ console.log('extensionsUsed:', json.extensionsUsed || [], 'extensionsRequired:',
 // ------------------------------------------------------------ accessors
 const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
 const NCOMP = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }
-function readView(bvIndex, byteOffset, ctype, count, ncomp) {
+const GETTER = new Map([
+  [Int8Array, 'getInt8'],
+  [Uint8Array, 'getUint8'],
+  [Int16Array, 'getInt16'],
+  [Uint16Array, 'getUint16'],
+  [Uint32Array, 'getUint32'],
+  [Float32Array, 'getFloat32'],
+])
+// Octets d'une bufferView ; les vues compressées (EXT_meshopt_compression, gltfpack -cc) sont décodées une fois.
+await MeshoptDecoder.ready
+const decoded = new Map()
+function viewBytes(bvIndex) {
   const bv = json.bufferViews[bvIndex]
+  const mo = bv.extensions?.EXT_meshopt_compression
+  if (!mo) return bin.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength)
+  if (!decoded.has(bvIndex)) {
+    const out = new Uint8Array(mo.count * mo.byteStride)
+    const src = bin.subarray(mo.byteOffset || 0, (mo.byteOffset || 0) + mo.byteLength)
+    MeshoptDecoder.decodeGltfBuffer(out, mo.count, mo.byteStride, src, mo.mode, mo.filter)
+    decoded.set(bvIndex, out)
+  }
+  return decoded.get(bvIndex)
+}
+function readView(bvIndex, byteOffset, ctype, count, ncomp) {
   const T = COMP[ctype]
-  const stride = bv.byteStride || T.BYTES_PER_ELEMENT * ncomp
+  const size = T.BYTES_PER_ELEMENT
+  const stride = json.bufferViews[bvIndex].byteStride || size * ncomp
+  const bytes = viewBytes(bvIndex)
+  const dv = new DataView(bytes.buffer, bytes.byteOffset + (byteOffset || 0))
+  const get = GETTER.get(T)
   const out = new T(count * ncomp)
-  const base = bin.byteOffset + (bv.byteOffset || 0) + (byteOffset || 0)
-  const dv = new DataView(bin.buffer)
   for (let i = 0; i < count; i++) {
-    for (let c = 0; c < ncomp; c++) {
-      const p = base + i * stride + c * T.BYTES_PER_ELEMENT
-      out[i * ncomp + c] =
-        T === Float32Array ? dv.getFloat32(p, true) : T === Uint16Array ? dv.getUint16(p, true) : T === Uint32Array ? dv.getUint32(p, true) : T === Uint8Array ? dv.getUint8(p) : T === Int16Array ? dv.getInt16(p, true) : dv.getInt8(p)
-    }
+    for (let c = 0; c < ncomp; c++) out[i * ncomp + c] = dv[get](i * stride + c * size, true)
   }
   return out
 }
@@ -71,10 +92,21 @@ function readAccessor(i) {
 }
 
 // ------------------------------------------------------------ images
+// WebP : en-tête RIFF puis bloc VP8X (étendu), VP8L (sans perte) ou VP8 (avec perte).
+function webpSize(b) {
+  const fmt = b.toString('ascii', 12, 16)
+  if (fmt === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3), fmt]
+  if (fmt === 'VP8L') {
+    const bits = b.readUInt32LE(21)
+    return [1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff), fmt]
+  }
+  return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff, fmt]
+}
 function imageSize(bytes, mime) {
+  if (mime === 'image/webp') return webpSize(bytes)
   if (mime === 'image/png') return [bytes.readUInt32BE(16), bytes.readUInt32BE(20), ['G', '?', 'RGB', 'P', 'GA', '?', 'RGBA'][bytes[25]]]
   let p = 2
-  while (p < bytes.length) {
+  while (p + 9 < bytes.length) {
     if (bytes[p] !== 0xff) { p++; continue }
     const m = bytes[p + 1]
     const len = bytes.readUInt16BE(p + 2)
@@ -86,18 +118,17 @@ function imageSize(bytes, mime) {
 console.log('\n## Images')
 let texBytes = 0
 for (const [i, im] of (json.images || []).entries()) {
-  const bv = json.bufferViews[im.bufferView]
-  const bytes = bin.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength)
+  const bytes = viewBytes(im.bufferView)
   const [w, h, ch] = imageSize(Buffer.from(bytes), im.mimeType)
-  texBytes += bv.byteLength
-  console.log(`  [${i}] ${im.name} ${im.mimeType} ${w}x${h} ${ch} ${(bv.byteLength / 1024).toFixed(0)} Ko`)
+  texBytes += bytes.byteLength
+  console.log(`  [${i}] ${im.name} ${im.mimeType} ${w}x${h} ${ch} ${(bytes.byteLength / 1024).toFixed(0)} Ko`)
 }
 console.log(`  total images ${(texBytes / 1048576).toFixed(2)} Mo`)
 
 console.log('\n## Matériaux')
 for (const m of json.materials || []) {
   const p = m.pbrMetallicRoughness || {}
-  const tex = (t) => (t ? `img${json.textures[t.index].source}` : '-')
+  const tex = (t) => (t ? `img${json.textures[t.index].source ?? json.textures[t.index].extensions?.EXT_texture_webp?.source}` : '-')
   console.log(`  ${m.name}: baseColor ${tex(p.baseColorTexture)} factor ${JSON.stringify(p.baseColorFactor || [1, 1, 1, 1])} metallic ${p.metallicFactor ?? 1} roughness ${p.roughnessFactor ?? 1} MR ${tex(p.metallicRoughnessTexture)} normal ${tex(m.normalTexture)} alphaMode ${m.alphaMode || 'OPAQUE'} cutoff ${m.alphaCutoff ?? '-'} doubleSided ${!!m.doubleSided} ext ${Object.keys(m.extensions || {}).join(',') || '-'}`)
 }
 
@@ -106,12 +137,15 @@ console.log('\n## Scène')
 const nodes = json.nodes
 const parent = new Array(nodes.length).fill(-1)
 nodes.forEach((n, i) => (n.children || []).forEach((c) => (parent[c] = i)))
+if (!json.skins?.length) throw new Error(`${path.basename(file)} : aucun squelette (skins), cet outil inspecte un modèle animé`)
 const skin = json.skins[0]
 const jointSet = new Set(skin.joints)
 function printTree(i, d) {
   const n = nodes[i]
-  const kind = n.mesh !== undefined ? ` [mesh ${json.meshes[n.mesh].name}, skin ${n.skin}]` : jointSet.has(i) ? '' : ' [node]'
-  const extra = !jointSet.has(i) ? ` T${JSON.stringify(n.translation || [0, 0, 0])} R${JSON.stringify(n.rotation || [0, 0, 0, 1])} S${JSON.stringify(n.scale || [1, 1, 1])}` : ''
+  const joint = jointSet.has(i)
+  let kind = joint ? '' : ' [node]'
+  if (n.mesh !== undefined) kind = ` [mesh ${json.meshes[n.mesh].name}, skin ${n.skin}]`
+  const extra = joint ? '' : ` T${JSON.stringify(n.translation || [0, 0, 0])} R${JSON.stringify(n.rotation || [0, 0, 0, 1])} S${JSON.stringify(n.scale || [1, 1, 1])}`
   console.log('  ' + '  '.repeat(d) + n.name + kind + extra)
   for (const c of n.children || []) printTree(c, d + 1)
 }
