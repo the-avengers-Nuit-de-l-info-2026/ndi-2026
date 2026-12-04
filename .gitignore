@@ -33,3 +33,6 @@ env_import
 
 # Outils locaux
 .claude/
+
+# Tests
+coverage

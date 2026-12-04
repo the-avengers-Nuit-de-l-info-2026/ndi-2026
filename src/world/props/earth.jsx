@@ -21,11 +21,6 @@ import { UI_FONT, clamp, easeInOut, easeOut, lerp, mat, rng, roundRect, smooth }
 const TAU = Math.PI * 2
 const DEG = Math.PI / 180
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt))
-const easeBack = (t) => {
-  t = clamp(t)
-  const c = 1.7
-  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2)
-}
 /** Progression linéaire 0..1 de la fenêtre [t0, t1] (s) du temps `b` ; 1 si ce temps est passé, 0 au repos. */
 const win = (c, b, t0, t1) => (!c.active ? 0 : c.beat !== b ? (c.beat > b ? 1 : 0) : clamp((c.bt - t0) / (t1 - t0)))
 const wrapPi = (a) => a - TAU * Math.floor((a + Math.PI) / TAU)
@@ -128,8 +123,6 @@ function prop(build) {
 
 // ── matériaux ───────────────────────────────────────────────────────────────────────────────────
 const std = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra })
-const additive = (color, opacity = 1, extra = {}) =>
-  new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, ...extra })
 
 /** Balancement des feuillages (instances) dans le vertex shader, piloté par K.uniforms.uTime. */
 function addSway(material, K, amp = 0.02) {
@@ -728,19 +721,6 @@ function fishGeo() {
   const g = mergeGeometries(parts)
   parts.forEach((x) => x.dispose())
   return g
-}
-/** Oiseau : corps + deux ailes (ailes articulées par instance). */
-function birdGeos() {
-  const body = new THREE.SphereGeometry(1, 8, 5)
-  body.scale(1, 0.28, 0.3)
-  const wing = (side) => {
-    const g = new THREE.BufferGeometry()
-    const z = side
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0.35, 0, 0, -0.3, 0, 0, -0.55, 0, 1.15 * z, 0.05, 0, 1.45 * z, 0.35, 0, 0, -0.55, 0, 1.15 * z], 3))
-    g.computeVertexNormals()
-    return g
-  }
-  return { body, left: wing(-1), right: wing(1) }
 }
 /** Silhouette humaine de maquette d'architecte (hauteur 1, sans visage). */
 function personGeo({ seated = false } = {}) {

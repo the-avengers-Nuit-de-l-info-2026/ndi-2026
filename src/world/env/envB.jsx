@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { mat, rng } from '../props/common'
+import { rng } from '../props/common'
 
 /* =====================================================================================
  * PLAN : x du chemin, couloir libre, bandes d'époque
@@ -973,12 +973,6 @@ class Kit {
   }
 }
 
-/** Géométrie autonome (pour les instances et les objets animés) construite avec un Kit. */
-function kitGeo(fill, key = 'a') {
-  const k = new Kit()
-  fill(k)
-  return k.build()[key]
-}
 
 /* =====================================================================================
  * ARBRES : tronc + branches, plusieurs touffes irrégulières, cartes de feuillage (alpha)
@@ -1771,18 +1765,6 @@ function Swing({ position, a0 = -0.6, a1 = 0.6, period = 40, phase = 0, children
   )
 }
 
-/** Groupe en rotation continue autour de y (radar de poursuite). */
-function Spin({ position, speed = 0.6, children }) {
-  const ref = useRef()
-  useFrame((state) => {
-    if (ref.current) ref.current.rotation.y = state.clock.elapsedTime * speed
-  })
-  return (
-    <group ref={ref} position={position}>
-      {children}
-    </group>
-  )
-}
 
 /** Lucioles (ou poussières lumineuses) : points additifs qui dérivent lentement. */
 function Fireflies({ data, material }) {
@@ -2058,17 +2040,6 @@ function tri(kit, key, a, b, c, color) {
   }
 }
 
-/** Cône entre deux points (faisceau de projecteur, laser) : rayon r0 en a, r1 en b. */
-function cone(kit, key, a, b, r0, r1, color, seg = 10) {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const dz = b[2] - a[2]
-  const len = Math.hypot(dx, dy, dz)
-  _v.set(dx, dy, dz).normalize()
-  _q.setFromUnitVectors(_s.set(0, 1, 0), _v)
-  _m.compose(_v.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), _q, _s.set(1, len, 1))
-  kit.add(key, cylGeo(r1, r0, 1, seg, true), _m, color)
-}
 
 /** Fauteuil roulant (≈ 0,65 m de large) et son occupant, tourné vers ry (o.y : niveau du sol). */
 function wheelchair(ctx, x, z, ry, o = {}) {
