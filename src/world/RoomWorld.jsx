@@ -53,10 +53,13 @@ function wrapLines(g, text, maxW) {
 
 const ERA_INK = { past: '#ffcf96', present: '#bfe9ff', future: '#ffd37a' }
 
+const ERA_PANEL = { future: 'rgba(14,10,40,0.9)', present: 'rgba(240,246,250,0.92)', past: 'rgba(58,36,22,0.92)' }
+const STATION_FLOOR = { future: '#17162a', present: '#d9dde2', past: '#7a6450' }
+
 function archLabel(text, sub, era) {
   return canvasTexture(1024, 240, (g, w, h) => {
     const ink = ERA_INK[era]
-    g.fillStyle = era === 'future' ? 'rgba(14,10,40,0.9)' : era === 'present' ? 'rgba(240,246,250,0.92)' : 'rgba(58,36,22,0.92)'
+    g.fillStyle = ERA_PANEL[era] ?? ERA_PANEL.past
     g.fillRect(0, 0, w, h)
     g.strokeStyle = ink
     g.lineWidth = 8
@@ -226,7 +229,8 @@ function useDecor(room, layout, look) {
       }
       if (b.era === 'present' && city) for (let i = 0; i < 7; i++) out.turbines.push({ x: (R() < 0.5 ? -1 : 1) * (28 + R() * 30), z: b.z1 + R() * len, s: 0.8 + R() * 0.5 })
       // arbres : quelques-uns dans le passé, beaucoup dans le futur (et partout dans la forêt)
-      const treeK = extra === 'trees' ? [0.6, 1.2, 2.4][ERA_INDEX[b.era]] : !city ? 0 : [0.12, 0.25, 0.7][ERA_INDEX[b.era]]
+      let treeK = city ? [0.12, 0.25, 0.7][ERA_INDEX[b.era]] : 0
+      if (extra === 'trees') treeK = [0.6, 1.2, 2.4][ERA_INDEX[b.era]]
       const nT = Math.round(len * treeK)
       for (let i = 0; i < nT; i++) {
         const z = b.z1 + R() * len
@@ -708,7 +712,7 @@ function Station({ room, st, active, clock, beat }) {
       {/* sol de la station */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[st.plat.x, 0.03, st.plat.z]}>
         <circleGeometry args={[3.6, 64]} />
-        <meshStandardMaterial color={st.era === 'future' ? '#17162a' : st.era === 'present' ? '#d9dde2' : '#7a6450'} roughness={st.era === 'future' ? 0.3 : 0.75} metalness={st.era === 'future' ? 0.3 : 0} />
+        <meshStandardMaterial color={STATION_FLOOR[st.era] ?? STATION_FLOOR.past} roughness={st.era === 'future' ? 0.3 : 0.75} metalness={st.era === 'future' ? 0.3 : 0} />
       </mesh>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[st.plat.x, 0.04, st.plat.z]}>
         <ringGeometry args={[3.52, 3.6, 72]} />
@@ -1101,7 +1105,8 @@ export default function RoomWorld({ index }) {
       guide.current.rotation.y = sNow.yaw
     }
     // bouche : volume réel de la voix, ou syllabes simulées quand la voix manque
-    const level = !sNow.speaking || paused ? 0 : sNow.hold ? 0.12 + 0.5 * Math.abs(Math.sin(t * 18.5)) * (0.7 + 0.3 * Math.sin(t * 5.3)) : audio.level()
+    let level = 0
+    if (sNow.speaking && !paused) level = sNow.hold ? 0.12 + 0.5 * Math.abs(Math.sin(t * 18.5)) * (0.7 + 0.3 * Math.sin(t * 5.3)) : audio.level()
     sNow.talk += (level - sNow.talk) * (1 - Math.exp(-dt * 18))
     motion.current.speed = moving
     motion.current.talk = sNow.talk
@@ -1194,7 +1199,10 @@ export default function RoomWorld({ index }) {
     mix3(skyPal.sun, skyUniforms.uSunColor.value)
     skyUniforms.uBottom.value.copy(skyUniforms.uHorizon.value).multiplyScalar(0.35)
     skyUniforms.uStars.value = look.extra === 'space' ? 1 : clamp(e - 1, 0, 1)
-    skyUniforms.uSun.value = look.extra === 'space' ? 0.35 : room.id === 'aube' && e > 1.5 ? 1 : lerp(1, 0.35, clamp(e - 1, 0, 1))
+    let sun = lerp(1, 0.35, clamp(e - 1, 0, 1))
+    if (room.id === 'aube' && e > 1.5) sun = 1
+    if (look.extra === 'space') sun = 0.35
+    skyUniforms.uSun.value = sun
     skyUniforms.uSunDir.value.set(0.7, lerp(0.12, 0.42, clamp(e, 0, 1)) - clamp(e - 1, 0, 1) * 0.15, -1)
     if (scene.fog) {
       scene.fog.color.copy(skyUniforms.uHorizon.value)
