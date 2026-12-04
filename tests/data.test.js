@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { INTRO, ROMAN, ROOMS } from '../src/data/rooms'
 import { PHOTOS } from '../src/data/photos'
 import { ERA_LABEL, PRESENT, TIMELINE, Y0, Y1, eraOf, eventsOf, initials } from '../src/data/timeline'
-import { GUIDE_NAME, callLine, duration, farewell, greeting, hallLine, narration } from '../src/data/script'
+import { DEFAULT_NAME, GUIDE_NAME, callLine, duration, farewell, greeting, hallLine, narration, voiceKey } from '../src/data/script'
+import { DEFAULT_PROFILE } from '../src/store'
 
 describe('salles', () => {
   it('ont un identifiant unique et les champs obligatoires', () => {
@@ -96,6 +97,14 @@ describe('répliques du guide', () => {
     expect(farewell('Ada')).toContain('Ada')
     expect(callLine).toBeTruthy()
     expect(hallLine).toBe(INTRO.text)
+    expect(DEFAULT_NAME).toBe(DEFAULT_PROFILE.name)
+  })
+
+  it('clé d’enregistrement : stable, courte et propre à chaque texte', () => {
+    expect(voiceKey(callLine)).toBe(voiceKey(callLine))
+    expect(voiceKey(callLine)).toMatch(/^[0-9a-z]{1,11}$/)
+    expect(voiceKey('Bonjour')).not.toBe(voiceKey('Bonjour.'))
+    expect(voiceKey('')).toMatch(/^[0-9a-z]+$/)
   })
 
   it('présente chaque salle', () => {
