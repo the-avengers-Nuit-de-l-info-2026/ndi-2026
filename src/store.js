@@ -47,7 +47,7 @@ export const useSettings = create(
 /** État de la partie en cours (non sauvegardé). */
 export const useGame = create((set) => ({
   screen: 'title', // title | playing | paused | text
-  overlay: null, // settings | customize | credits | collection | null
+  overlay: null, // settings | customize | credits | collection | wishes | detective | null
   reading: null, // index de la salle ouverte en lecture plein écran
   seen: [], // salles vues
   zoneTitle: null, // { text, key } titre de zone affiché au centre
@@ -66,6 +66,9 @@ export const useGame = create((set) => ({
   tour: null, // { k, n, phase, year, era, label } progression de la visite du monde
   tourPaused: false,
   wishRoom: null, // monde d'où l'on écrit un vœu pour 2046 (id de salle)
+  nearDetective: false, // l'inspectrice Kessler est à portée (salle V)
+  detectiveResume: false, // l'interrogatoire a été ouvert en pleine visite : on la reprend à la fermeture
+  caseNote: null, // { text, key } ligne de sortie de l'inspectrice, affichée quelques secondes
 
   setScreen: (screen) => set({ screen }),
   setOverlay: (overlay) => set({ overlay }),
@@ -92,6 +95,7 @@ export const useGame = create((set) => ({
       nearGate: -1,
       tour: null,
       tourPaused: false,
+      nearDetective: false,
     })),
 }))
 

@@ -5,7 +5,7 @@ import { DEFAULT_PROFILE, useGame, useSettings } from '../store'
 import { ROMAN, ROOMS } from '../data/rooms'
 import { PHOTOS } from '../data/photos'
 import { GUIDE_NAME } from '../data/script'
-import { quitToTitle, resume, startGame } from '../world/actions'
+import { openDetective, quitToTitle, resume, startGame } from '../world/actions'
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
 import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field, tick } from './Ui'
 
@@ -56,6 +56,7 @@ export function TitleMenu() {
         <Btn variant="primary" onClick={startGame}>Commencer la visite</Btn>
         <Btn onClick={() => setOverlay('customize')}>Personnaliser</Btn>
         <Btn onClick={() => setOverlay('wishes')}>Vœux pour 2046</Btn>
+        <Btn onClick={openDetective}>Humain ou IA ?</Btn>
         <Btn onClick={() => setOverlay('settings')}>Paramètres</Btn>
         <Btn onClick={() => setScreen('text')}>Version texte accessible</Btn>
         <Btn onClick={() => setOverlay('credits')}>Crédits</Btn>
@@ -86,6 +87,7 @@ export function PauseMenu() {
           <Btn variant="primary" onClick={resume}>Reprendre</Btn>
           <Btn onClick={() => setOverlay('collection')}>Collection</Btn>
           <Btn onClick={() => setOverlay('wishes')}>Vœux pour 2046</Btn>
+          <Btn onClick={openDetective}>Humain ou IA ?</Btn>
           <Btn onClick={() => setOverlay('customize')}>Personnaliser</Btn>
           <Btn onClick={() => setOverlay('settings')}>Paramètres</Btn>
           <Btn onClick={quitToTitle}>Quitter vers le menu</Btn>
@@ -97,9 +99,9 @@ export function PauseMenu() {
 
 /* ---------- Panneau latéral (paramètres, personnalisation…) ---------- */
 
-export function Sheet({ title, onClose, children, wide }) {
+export function Sheet({ title, onClose, children, wide, className = '' }) {
   return (
-    <aside className={`sheet ${wide ? 'sheet--wide' : ''}`} role="dialog" aria-label={title}>
+    <aside className={`sheet ${wide ? 'sheet--wide' : ''} ${className}`} role="dialog" aria-label={title}>
       <header className="sheet__head">
         <h2>{title}</h2>
         <RoundButton icon="close" label="Fermer" onClick={onClose} />

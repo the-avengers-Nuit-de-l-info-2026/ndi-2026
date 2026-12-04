@@ -12,11 +12,12 @@ import { ROOMS } from './data/rooms'
 import { useGame, useSettings } from './store'
 import Player from './world/Player'
 import Guide from './world/Guide'
+import Inspector from './world/Inspector'
 import { ThemeStage } from './world/Themes'
 import { Gate } from './world/Gate'
 import { RoomDecor, canvasTexture, sandstoneTexture } from './world/Decor'
 import { ArchFrame, Atrium, GlbColumn, Pavilion } from './world/Models'
-import { HALL_CENTER_Z, HALL_LEN, HALL_W, N, ROOM_LEN, WALL_H, exhibitPos, TITLE_SHIFT, world } from './world/state'
+import { DETECTIVE_POS, HALL_CENTER_Z, HALL_LEN, HALL_W, N, ROOM_LEN, WALL_H, exhibitPos, TITLE_SHIFT, world } from './world/state'
 
 // Les mondes (objets, décors, récit) forment un paquet à part : le musée s'affiche vite,
 // et ce paquet se charge en arrière-plan pendant la visite.
@@ -361,6 +362,12 @@ function HotspotProjector() {
       h.y = (-v.y * 0.5 + 0.5) * size.height
       h.visible = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15
     }
+    // marqueur de l'inspectrice Kessler, au-dessus de son chapeau
+    v.set(DETECTIVE_POS.x, 2.35, DETECTIVE_POS.z).project(camera)
+    const d = world.detective
+    d.x = (v.x * 0.5 + 0.5) * size.width
+    d.y = (-v.y * 0.5 + 0.5) * size.height
+    d.visible = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15
   })
   return null
 }
@@ -417,6 +424,7 @@ export default function Scene() {
         />
         <Player />
         <Guide />
+        <Inspector />
       </group>
       <HotspotProjector />
       {portal !== null && (

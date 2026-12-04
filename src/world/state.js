@@ -42,6 +42,11 @@ export const PEDESTALS = [
 /** Où le guide s'arrête pour présenter la salle i (côté opposé à l'œuvre). */
 export const guideStop = (i) => ({ x: -sideOf(i) * 0.9, z: roomZ(i) + 2.2 })
 
+/** L'inspectrice Kessler (défi « To IA or not to BE ») attend dans la salle V, « L'Esprit des Machines ». */
+export const DETECTIVE_ROOM = Math.max(0, ROOMS.findIndex((r) => r.id === 'ia'))
+// à 1 m du mur : le visiteur qu'elle repousse (r + 0,35 m) reste dans la galerie (|x| < 4)
+export const DETECTIVE_POS = { x: sideOf(DETECTIVE_ROOM) * 3, z: roomZ(DETECTIVE_ROOM) + 4.8, r: 0.3 }
+
 /** Poses de caméra hors jeu. */
 const SHIFT = ATRIUM.maxZ - 7.6 - 0.2 // le départ est maintenant au fond du hall d'accueil
 export const TITLE_AVATAR = { x: -0.9, z: 3.8 + SHIFT }
@@ -72,6 +77,7 @@ export const world = {
   interact: false,
   talkGuide: false,
   hotspots: [],
+  detective: { x: 0, y: 0, visible: false }, // marqueur de l'inspectrice, projeté à l'écran
   // Chronologie immersive : room = salle active (-1 aucune), t = 0 (2006) → 1 (2046), person = personnage affiché
   tl: { room: -1, t: 0.55, person: false, pid: 0, fiction: false },
   // Monde d'une salle (derrière son portail) : commandes envoyées par l'interface au metteur en scène

@@ -17,8 +17,8 @@ Avant chaque PR : `/preflight`. Après chaque palier mesuré : `/kaizen`.
 | [ ] | Vérifier le premier scan : Quality Gate, et couverture différente de 0 % | TPS | `____` | Voir « Couverture » dans [tps-toyota.md](defis/tps-toyota.md) |
 | [ ] | Protéger `main` : PR obligatoire, checks CI et Quality Gate requis | TPS | `____` | Aujourd'hui `main` n'est pas protégée |
 | [ ] | Décider : fournisseur du modèle de langage, clé, hébergement ou non du serveur | Chatbot | `____` | Le site en ligne n'a pas de serveur |
-| [ ] | Moteur du détective hors ligne : 5 à 8 réponses, bouton Quitter, verdict argumenté | Chatbot | `____` | C'est la version que le jury verra en ligne |
-| [ ] | Fenêtre de dialogue branchée au menu principal et au menu pause | Chatbot | `____` | |
+| [x] | Moteur du détective hors ligne : 5 à 8 réponses, bouton Quitter, verdict argumenté | Chatbot | `____` | C'est la version que le jury verra en ligne |
+| [x] | Fenêtre de dialogue branchée au menu principal et au menu pause | Chatbot | `____` | |
 | [ ] | Fournir le lien du pack Brandak | Brandak | `____` | Bloque tout le défi |
 | [ ] | Intégrer au moins 2 designs, dont 1 détourné | Brandak | `____` | |
 | [ ] | Rédiger la note explicative | Brandak | `____` | Brouillon dans [brandak.md](defis/brandak.md) |
@@ -35,13 +35,13 @@ Avant chaque PR : `/preflight`. Après chaque palier mesuré : `/kaizen`.
 | [ ] | Corriger ce que le premier scan SonarCloud signale, sans exclusion | TPS | `____` | |
 | [ ] | Continuer la baisse de complexité (38 fonctions au-dessus du seuil) | TPS | `____` | |
 | [ ] | Monter la couverture des branches (82 %) | TPS | `____` | Lignes : 93,7 % |
-| [ ] | Tests du détective : bornes, quitter, format du verdict, signaux | Chatbot, TPS | `____` | La couverture ne doit pas baisser |
+| [x] | Tests du détective : bornes, quitter, format du verdict, signaux | Chatbot, TPS | `____` | La couverture ne doit pas baisser |
 | [ ] | Essai humain (3 personnes) et essai IA, puis réglage des poids | Chatbot | `____` | Plan dans [chatbot-detective.md](defis/chatbot-detective.md) |
 | [ ] | Route `/api/detective` avec repli automatique | Chatbot | `____` | Clé côté serveur uniquement |
 | [ ] | Troisième et quatrième designs Brandak, là où ils servent | Brandak | `____` | Peu, mais justes |
 | [ ] | Contrôle de cohérence : clavier, mobile, animations réduites, contraste | Brandak, Sujet | `____` | |
 | [ ] | Passe `/greenskill-analyser` sur tout le nouveau code, rapport mis à jour | GreenSkill | `____` | |
-| [ ] | Le chatbot est accessible depuis la version texte | Sujet | `____` | « Ouvert à toutes et tous » |
+| [x] | Le chatbot est accessible depuis la version texte | Sujet | `____` | « Ouvert à toutes et tous » |
 | [ ] | Audit d'accessibilité de bout en bout au clavier | Sujet | `____` | |
 | [ ] | README et fiches à jour avant le rendu | tous | `____` | `/defi-check <defi>` sur chaque fiche |
 

@@ -1,17 +1,18 @@
 # Défi « To IA or not to BE » (Deliwrapp & Co)
 
 Un chatbot **détective** dans le musée : en quelques questions, il décide si le visiteur est un humain ou une IA,
-et il argumente son verdict. Cette fiche est la spécification à implémenter.
+et il argumente son verdict. Cette fiche est la spécification ; le moteur hors ligne, la fenêtre de dialogue et
+les points d'entrée sont en place (voir « Statut »).
 
 ## Exigences (checklist)
 
-- [ ] Un chatbot **dans l'application**
-- [ ] Rôle : **détective** qui décide si le visiteur est un **humain ou une IA**
-- [ ] Ton : spirituel, soupçonneux, taquin ; il **s'adapte aux réponses** du visiteur
-- [ ] Il se moque des **réponses et des contradictions, jamais de la personne**
-- [ ] **5 à 8 réponses** du visiteur, pas moins, pas plus
-- [ ] Le visiteur peut **quitter à tout moment**
-- [ ] **Conclusion automatique** avec un **verdict argumenté**
+- [x] Un chatbot **dans l'application**
+- [x] Rôle : **détective** qui décide si le visiteur est un **humain ou une IA**
+- [x] Ton : spirituel, soupçonneux, taquin ; il **s'adapte aux réponses** du visiteur
+- [x] Il se moque des **réponses et des contradictions, jamais de la personne**
+- [x] **5 à 8 réponses** du visiteur, pas moins, pas plus
+- [x] Le visiteur peut **quitter à tout moment**
+- [x] **Conclusion automatique** avec un **verdict argumenté**
 
 ## Critères du jury
 
@@ -33,7 +34,8 @@ Le jury teste d'abord en humain, puis avec une IA. Il attend que le détective :
   Personnage **fictif du futur**, signalé comme tel (règle de contenu du musée).
 - Prétexte : en 2046, humains et IA visitent les musées ensemble. Avant la salle V, « L'Esprit des Machines »,
   l'inspectrice vérifie à qui elle parle. Par jeu : personne n'est refoulé.
-- Aurélien reste le guide. L'inspectrice est un second personnage, uniquement en texte dans la première version.
+- Aurélien reste le guide. L'inspectrice est un second personnage, en texte. La lecture à voix haute est une
+  option de la fenêtre (voix du musée, `src/audio.js`), coupée par la touche M comme le reste.
 
 ### Déroulé de la conversation
 
@@ -180,7 +182,7 @@ Répliques modèles :
 
 ```mermaid
 flowchart LR
-  UI["src/ui/Detective.jsx<br/>fenêtre de dialogue"] --> ENG["src/detective/*<br/>moteur pur : états, signaux, score"]
+  UI["src/ui/Detective.jsx<br/>fenêtre de dialogue"] --> ENG["src/chatbot/*<br/>moteur pur : états, signaux, score"]
   ENG --> Q{"/api/status<br/>détective disponible ?"}
   Q -- oui --> API["POST /api/detective<br/>server/detective.js"]
   API -- "clé lue dans .env" --> LLM["Fournisseur du modèle<br/>[À DÉCIDER]"]
@@ -188,6 +190,13 @@ flowchart LR
   Q -- "non, erreur ou délai dépassé" --> OFF["Moteur hors ligne<br/>banque de questions + gabarits"]
   OFF --> ENG
 ```
+
+**En place aujourd'hui : la branche « non » du schéma, et elle seule.** Aucun appel réseau, aucune clé. Le
+branchement d'un modèle est prévu par l'option `replyProvider` de `createInterrogation` (contrat en tête de
+`src/chatbot/provider.js`) : un fournisseur écrit la réaction et la chute, rien d'autre. Sa sortie est validée
+(texte non vide, 600 caractères au plus, aucun mot visant la personne, 6 secondes au plus), sinon le gabarit
+local prend le relais. Les questions, le score et le verdict restent locaux. Ce qui suit décrit la route
+serveur, **qui reste à écrire**.
 
 - **La clé du modèle ne va jamais dans le navigateur.** Elle est lue dans `.env` par `server/`, comme la clé
   ElevenLabs. Pas de préfixe `VITE_`, pas d'appel direct au fournisseur depuis `src/`.
@@ -223,52 +232,63 @@ est statique. Le jury teste le site en ligne. Donc :
 | --- | --- | --- |
 | Menu principal | `TitleMenu` dans `src/ui/Menus.jsx` | Bouton « Humain ou IA ? » |
 | Menu pause | `PauseMenu` dans `src/ui/Menus.jsx` | Même bouton |
-| État | `src/store.js` | Nouvelle valeur `'detective'` pour `overlay` |
-| Affichage | `src/App.jsx` | `{overlay === 'detective' && <DetectiveSheet onClose={close} />}`, comme les autres panneaux |
-| Version texte | `TextMuseum` dans `src/App.jsx` | Lien vers le même dialogue : il est en HTML, donc déjà accessible |
-| Plus tard | salle V, « L'Esprit des Machines » | Rencontre de l'inspectrice près du portail (P2) |
+| Pendant la visite | `Hud` dans `src/ui/Hud.jsx` | Bouton rond (loupe) et touche **I** ; la partie se met en pause et reprend à la fermeture |
+| Salle V, « L'Esprit des Machines » | `src/world/Inspector.jsx`, `Player.jsx`, `src/ui/Hotspots.jsx` | L'inspectrice attend près du portail : **E** à moins de 2,6 m, ou clic sur son repère |
+| Lien direct | `src/App.jsx` | `/?detective` ouvre la fenêtre au chargement |
+| État | `src/store.js`, `src/world/actions.js` | Valeur `'detective'` pour `overlay` ; actions `openDetective` et `closeDetective` |
+| Affichage | `src/App.jsx` | `{overlay === 'detective' && <DetectiveSheet onClose={closeDetective} />}`, comme les autres panneaux |
+| Version texte | `TextMuseum` dans `src/App.jsx` | Encart « Humain ou IA ? » et bouton vers le même dialogue : il est en HTML, donc déjà accessible |
 
 Interface : réutiliser `Sheet`, `Btn` et `Icon` (`src/ui/Menus.jsx`, `src/ui/Ui.jsx`) et les jetons de
 `src/index.css`. Si un design Brandak de messagerie est retenu, c'est ici qu'il va ([fiche Brandak](brandak.md)).
 
 Accessibilité : fil de messages en `role="log"` avec `aria-live="polite"`, champ de saisie libellé, focus rendu
-au champ après chaque question, Échap pour quitter, aucun effet de frappe animé si les animations sont réduites,
-pas de limite de temps pour répondre.
+au champ après chaque question, Échap pour quitter, aucun effet de frappe animé, pas de limite de temps pour
+répondre. Le bouton « Quitter l'interrogatoire » reste affiché sous le fil. Une option « Ne pas chronométrer
+ma saisie » (dictée vocale, lecteur d'écran) écarte les signaux de frappe, comme sur un écran tactile.
 
 ## Fichiers concernés
 
-Rien n'existe encore. Fichiers à créer :
+En place :
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/detective/engine.js` | Machine à états : intro, questions, borne 5 à 8, quitter, verdict |
-| `src/detective/signals.js` | Calcul des signaux à partir d'une réponse et de ses mesures |
-| `src/detective/questions.js` | Banque de questions et gabarits de répliques (en français) |
-| `src/detective/client.js` | Appel à `/api/detective`, délai, repli hors ligne |
-| `src/ui/Detective.jsx` | Fenêtre de dialogue |
-| `server/detective.js` | Logique pure de la route (validation, message système, bornes) |
-| `tests/detective.test.js`, `tests/detective-server.test.js`, `tests/ui.test.jsx` | Tests |
+| `src/chatbot/engine.js` | Machine à états : intro, questions, borne 5 à 8, quitter, verdict argumenté |
+| `src/chatbot/signals.js` | Calcul des signaux à partir d'une réponse et de ses mesures, score et confiance |
+| `src/chatbot/questions.js` | Banque de 18 questions, choix de la suivante, gabarits de répliques (en français) |
+| `src/chatbot/provider.js` | Fournisseur de répliques local, liste des mots interdits, validation et repli (`replyProvider`) |
+| `src/ui/Detective.jsx` | Fenêtre de dialogue et ligne de sortie |
+| `src/world/Inspector.jsx` | L'inspectrice dans la salle V |
+| `tests/chatbot.test.js`, `tests/chatbot-ui.test.jsx` | Tests du moteur (67) et de l'interface (17) |
 
-Fichiers à modifier : `src/store.js`, `src/App.jsx`, `src/ui/Menus.jsx`, `src/index.css`, `server/index.js`,
-`.env.example` (nom de la variable de clé, sans valeur).
+Modifiés : `src/store.js`, `src/App.jsx`, `src/Scene.jsx`, `src/world/actions.js`, `src/world/state.js`,
+`src/world/Player.jsx`, `src/ui/Menus.jsx`, `src/ui/Hud.jsx`, `src/ui/Hotspots.jsx`, `src/ui/Ui.jsx`, `src/index.css`.
+
+À créer pour brancher un modèle de langage : `server/detective.js` (logique pure de la route : validation,
+message système, bornes), son branchement dans `server/index.js`, un fournisseur côté navigateur qui appelle
+`/api/detective`, `tests/detective-server.test.js`, et le nom de la variable de clé (sans valeur) dans `.env.example`.
 
 ## Statut
 
-🔴 **À faire.** Spécification prête, aucun code.
+🟠 **Partiel.** Le défi est jouable hors ligne, sans serveur ni clé : moteur, fenêtre de dialogue, points
+d'entrée, version texte et tests sont en place. Restent le modèle de langage (facultatif), les essais avec de
+vraies personnes et la vérification sur le site en ligne.
 
 ## Reste à faire
 
 1. [ ] **Décider** : fournisseur du modèle et clé (à mettre dans `.env`, jamais dans le dépôt), et hébergement
    ou non du serveur pour le site en ligne
-2. [ ] Moteur pur et ses tests (`engine`, `signals`, `questions`) : le défi est jouable hors ligne à ce stade
-3. [ ] Fenêtre de dialogue, boutons d'entrée, bouton Quitter, verdict
+2. [x] Moteur pur et ses tests (`engine`, `signals`, `questions`) : le défi est jouable hors ligne à ce stade
+3. [x] Fenêtre de dialogue, boutons d'entrée, bouton Quitter, verdict
 4. [ ] Route `/api/detective` et repli automatique
 5. [ ] Essai humain et essai IA (plan ci-dessous), puis réglage des poids
 6. [ ] Déploiement et vérification sur le site en ligne
 
 ## Plan de test
 
-**Tests automatiques (Vitest)**
+**Tests automatiques (Vitest)** : tout ce qui ne dépend pas du serveur est écrit (`tests/chatbot.test.js`,
+`tests/chatbot-ui.test.jsx`). Les deux lignes sur `/api/detective` et le serveur attendent la route ; le repli
+est déjà testé au niveau du fournisseur (erreur, délai, sortie vide, trop longue ou irrespectueuse).
 
 - le verdict ne tombe jamais avant 5 réponses, toujours à 8 ;
 - quitter à chaque étape ferme la fenêtre et vide l'état ;
@@ -301,7 +321,7 @@ Noter pour chaque essai : verdict, confiance, raisons citées, et si le visiteur
 
 ## Preuves à fournir
 
-- [ ] Lien direct vers le chatbot sur le site en ligne
+- [ ] Lien direct vers le chatbot sur le site en ligne : `/?detective` (à vérifier après déploiement)
 - [ ] Deux transcriptions complètes : un humain, une IA, avec le verdict
 - [ ] Capture du bouton Quitter et de la ligne de sortie
 - [ ] Sortie de `npm run coverage` montrant les tests du détective
