@@ -311,7 +311,9 @@ function morphDelta(name, group) {
   return [d.multiplyScalar(1 / sel.length), mx]
 }
 
-if (PROBE) {
+const ROCKETBOX = 'Bip01 Head' in byName
+if (PROBE && !ROCKETBOX) console.log('\n## Sondes ignorées : elles visent le squelette Rocketbox (os « Bip01 … »)')
+if (PROBE && ROCKETBOX) {
   const deg = (x) => (x * Math.PI) / 180
   const cm = (v) => `(${r(v.x * 100, 2)}, ${r(v.y * 100, 2)}, ${r(v.z * 100, 2)})cm`
   const mm = (v) => `(${r(v.x * 1000, 1)}, ${r(v.y * 1000, 1)}, ${r(v.z * 1000, 1)})mm`
