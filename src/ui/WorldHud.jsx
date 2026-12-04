@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { audio } from '../audio'
 import { countJourney } from '../services/backend'
 import { useGame, useSettings } from '../store'
@@ -151,22 +151,24 @@ export function WorldHud() {
     g.patch({ tourPaused: !g.tourPaused })
   }
 
-  useEffect(() => {
-    const onKey = (e) => {
-      const g = useGame.getState()
-      if (g.gateFx || g.overlay) return // un panneau est ouvert (ex. : on écrit un vœu)
-      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return
-      if (e.key === 'Escape') exitPortal()
-      if (e.code === 'Space') {
-        e.preventDefault()
-        togglePause()
-      }
-      if (e.key === 'ArrowRight') send('next')
-      if (e.key === 'ArrowLeft') send('prev')
+  // gestionnaire clavier toujours à jour, mais abonné une seule fois (et non à chaque rendu)
+  const onKey = useEffectEvent((e) => {
+    const g = useGame.getState()
+    if (g.gateFx || g.overlay) return // un panneau est ouvert (ex. : on écrit un vœu)
+    if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return
+    if (e.key === 'Escape') exitPortal()
+    if (e.code === 'Space') {
+      e.preventDefault()
+      togglePause()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    if (e.key === 'ArrowRight') send('next')
+    if (e.key === 'ArrowLeft') send('prev')
   })
+  useEffect(() => {
+    const h = (e) => onKey(e)
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [])
 
   if (!room) return null
   const year = tour?.year ?? Y0

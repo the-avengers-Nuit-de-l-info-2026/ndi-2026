@@ -1,0 +1,112 @@
+# 🌱 Rapport GreenSkill · Musée de l'Avenir 2046
+
+**Mode** : correction · **Périmètre** : `src/ server/ public/ blender/` · **Date** : 2026-12-04
+**Commande** : `/greenskill-analyser src server public blender --fix`
+
+| | Avant | Après |
+| --- | --- | --- |
+| Score vert (scanner) | **80/100** | **84/100** |
+| 🔴 élevé | 12 | 10 |
+| 🟠 moyen | 23 | 16 |
+| 🟡 faible | 21 | 21 |
+
+Les 10 constats 🔴 restants : 4 modèles glb (action manuelle, voir plus bas) et 6 faux positifs vérifiés.
+
+## Constats confirmés (par impact décroissant)
+
+| # | Règle | Emplacement | Ressource | Fréquence | Gravité | Statut |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | GS-R3F-002/001 `.clone()` + `new Quaternion` par image | `src/world/Avatar.jsx:382-383` | MEM/CPU | par image × avatars | 🔴 | ✅ corrigé |
+| 2 | GS-ASSET-001 glb non compressés (14,6 Mo au total) | `public/models/*.glb` | NET/GPU/DISK | par visiteur | 🔴 | 📋 action manuelle |
+| 3 | GS-R3F-004 palette du ciel recréée par image (objets + 12 couleurs hex réanalysées) | `src/world/RoomWorld.jsx:1245` | MEM/CPU | par image | 🟠 | ✅ corrigé |
+| 4 | GS-R3F-004 tableau de collisions recréé par image | `src/world/Player.jsx:219` | MEM | par image | 🟠 | ✅ corrigé |
+| 5 | GS-NET-002 relecture Firestore inutile après incrément | `src/services/backend.js:55` | NET | par visite / fin de monde | 🟠 | ✅ corrigé |
+| 6 | GS-REACT-003 écouteur clavier réabonné à chaque rendu | `src/ui/Hud.jsx` ×2, `Immersion.jsx`, `WorldHud.jsx` | CPU | par rendu React | 🟠 | ✅ corrigé |
+| 7 | GS-ASSET-002 textures JPEG lourdes | `public/textures/floor_*.jpg` | NET/GPU | par visiteur | 🟠 | 📋 action manuelle |
+| 8 | GS-PY-001 `bpy.ops` en boucle | `blender/build_*.py` | CPU | au build (hors ligne) | 🟡 | ⏸ non prioritaire |
+
+## Correctifs appliqués
+
+### 1. Avatar : pool de quaternions au lieu de 35 allocations par image
+L'animation procédurale (`useFrame`) composait les rotations des os avec `R()` qui clonait un quaternion
+et `comp()` qui en créait un nouveau, plus un tableau pour `(...qs)`. Soit **35 quaternions et 7 tableaux
+par avatar et par image**, ramassés ensuite par le GC.
+```diff
+-const qb = new THREE.Quaternion()
++const QPOOL = []
++let qi = 0
++const tmpQuat = () => QPOOL[qi++] ?? (QPOOL[qi - 1] = new THREE.Quaternion())
+ ...
+-    const R = (ax, a) => qb.setFromAxisAngle(ax, a).clone()
+-    const comp = (...qs) => qs.reduce((acc, q) => acc.multiply(q), new THREE.Quaternion())
++    qi = 0
++    const R = (ax, a) => tmpQuat().setFromAxisAngle(ax, a)
++    const comp = (a, b, c) => {
++      const q = tmpQuat().copy(a).multiply(b)
++      return c ? q.multiply(c) : q
++    }
+```
+**Gain mesuré** (micro-benchmark reproductible `node docs/greenskill/bench/avatar-quaternions.mjs`, profilage
+d'allocations V8, médiane de 5 mesures, 3 600 images = 1 min à 60 i/s, un avatar) :
+
+| version | Ko alloués / min | octets / image | ms CPU / min |
+| --- | --- | --- | --- |
+| avant | 17 500 | 4 978 | 55,3 |
+| après | 115 | 33 | 2,4 |
+
+Soit **−99 % de mémoire allouée** et **CPU ÷ 23** sur ce chemin, avec un résultat numérique identique
+(vérifié par le benchmark). À multiplier par le nombre d'avatars animés (joueur + personnages holographiques).
+
+### 2. Ciel des mondes : palettes calculées une fois par monde
+Chaque image recréait l'objet `skies`, une copie `{ ...skies }`, trois tableaux, et réanalysait 12 couleurs
+hexadécimales (`Color.set('#…')`). Les palettes ne dépendent que du monde : `useMemo([look.extra, room.id])`
+de `THREE.Color` prêtes, puis `out.copy(pal[i]).lerp(pal[i + 1], f)` : même calcul, sans analyse de chaîne.
+**Gain estimé** : ~6 objets + 12 analyses de couleur évités par image, soit ~360 objets/s et ~720 analyses/s.
+
+### 3. Collisions du joueur sans tableau temporaire
+`[...PEDESTALS, { guide }]` créait un tableau et un objet à chaque image. Remplacé par une boucle sur
+`PEDESTALS` puis un cercle `GUIDE_CIRCLE` réutilisé (fonction `pushOut` extraite, même ordre de traitement).
+**Gain estimé** : 2 allocations × 60 i/s = 120 objets/s évités pendant toute la visite.
+
+### 4. Firestore : plus de relecture quand la valeur n'est pas utilisée
+`bump()` faisait `setDoc(increment)` **puis** `getDoc` pour renvoyer la valeur. Pour `visits` et `journeys`,
+la valeur n'est jamais utilisée. Nouveau `inc()` (écriture seule) ; `bump()` reste pour le compteur
+affiché au joueur.
+**Gain** : une visite = 1 requête au lieu de 2 (−50 %) ; une fin de monde = 3 au lieu de 4 (−25 %).
+Moins de lectures Firestore facturées et un réveil radio de moins sur mobile.
+
+### 5. Écouteurs clavier abonnés une seule fois
+Quatre `useEffect` sans tableau de dépendances retiraient et réabonnaient l'écouteur `keydown` à
+**chaque rendu** (dans `WorldHud`, à chaque changement d'année de la frise pendant la visite).
+Remplacés par `useEffectEvent` (React 19.2+) : le gestionnaire lit toujours l'état courant, l'abonnement
+est fait une fois. Aucun écouteur de l'application n'utilise `stopPropagation`, donc l'ordre n'a pas d'effet.
+
+## Faux positifs écartés (tri par la skill)
+
+| Règle | Emplacement | Raison |
+| --- | --- | --- |
+| GS-R3F-005 | `src/world/Guide.jsx:114, 146, 149, 166` | `setObj` ne notifie zustand que si l'objectif change |
+| GS-R3F-005 | `src/world/RoomWorld.jsx:1053` | branche de commande d'interface (un clic), pas chaque image |
+| GS-R3F-005 | `src/dev/PropGallery.jsx:26` | outil de dev, appelé seulement au changement de temps |
+| GS-R3F-004 | `src/world/RoomWorld.jsx:1316` | dans `if (… changé)` : exécuté à chaque étape, pas à chaque image |
+| GS-PY-001 | `blender/build_*.py` (render, read_factory_settings) | un rendu / une réinitialisation par fichier : normal |
+| GS-GEN-002 | 17 constats 🟡 | collections petites (< 50) ou calculs faits une fois au chargement |
+
+## Actions manuelles recommandées
+
+1. **Compresser les modèles** (premier poste réseau : 14,6 Mo de glb sans compression) :
+   ```bash
+   npx @gltf-transform/cli optimize public/models/atrium.glb public/models/atrium.glb --compress meshopt --texture-compress webp --texture-size 2048
+   ```
+   (idem `guide.glb`, `pavilion.glb`, `avatar_female.glb`), puis vérifier le rendu. Avec drei, `useGLTF`
+   décode meshopt sans changer le code. Gain habituel : −60 à −90 % du poids.
+2. **Textures du sol** en WebP (`public/textures/floor_*.jpg`, 1,5 Mo) : environ −30 %.
+3. **Cache HTTP** : ajouter dans `firebase.json` un en-tête `Cache-Control: public, max-age=31536000, immutable`
+   pour `/assets/**` (fichiers versionnés par Vite) : un visiteur qui revient ne retélécharge rien.
+
+## Vérification
+- Scanner relancé : 9 constats corrigés disparus, aucun nouveau constat.
+- Auto-test du scanner : `node .claude/skills/greenskill-analyser/tests/selftest.mjs` → 4/4 fixtures ok.
+- `npm run lint` : 192 avertissements, comme avant (aucun nouveau) · `npm run build` : ok.
+- Test dans le navigateur (Playwright, build de production) : le musée se charge et la visite démarre, sans
+  erreur JavaScript (seul le serveur de voix local, absent en prévisualisation, répond 502 comme prévu).

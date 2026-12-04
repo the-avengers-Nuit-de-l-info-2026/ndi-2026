@@ -24,6 +24,19 @@ import {
 const WALK = 2.3
 const RUN = 4.2
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+// cercle de collision du guide, réutilisé à chaque image (pas d'allocation)
+const GUIDE_CIRCLE = { x: 0, z: 0, r: 0.45 }
+/** Repousse le joueur hors d'un cercle de collision. */
+function pushOut(p, c) {
+  const dx = p.x - c.x
+  const dz = p.z - c.z
+  const d = Math.hypot(dx, dz)
+  const min = c.r + 0.35
+  if (d < min && d > 0.0001) {
+    p.x = c.x + (dx / d) * min
+    p.z = c.z + (dz / d) * min
+  }
+}
 
 export default function Player() {
   const { camera } = useThree()
@@ -216,17 +229,11 @@ export default function Player() {
 
       // --- collisions ---
       clampWalkable(p)
-      const circles = [...PEDESTALS, { x: world.guide.x, z: world.guide.z, r: 0.45 }]
-      for (const c of circles) {
-        const dx = p.x - c.x
-        const dz = p.z - c.z
-        const d = Math.hypot(dx, dz)
-        const min = c.r + 0.35
-        if (d < min && d > 0.0001) {
-          p.x = c.x + (dx / d) * min
-          p.z = c.z + (dz / d) * min
-        }
-      }
+      // socles puis guide, sans recréer un tableau à chaque image
+      for (const c of PEDESTALS) pushOut(p, c)
+      GUIDE_CIRCLE.x = world.guide.x
+      GUIDE_CIRCLE.z = world.guide.z
+      pushOut(p, GUIDE_CIRCLE)
 
       moving = Math.hypot(vel.current.x, vel.current.z)
       p.speed = moving
