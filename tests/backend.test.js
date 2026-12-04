@@ -42,7 +42,9 @@ vi.mock('firebase/firestore/lite', () => {
   }
 })
 
+vi.stubEnv('VITE_FIREBASE_API_KEY', 'test-key')
 const backend = await import('../src/services/backend')
+const { isConfigured } = await import('../src/services/firebaseConfig')
 
 beforeEach(() => {
   db.counters.clear()
@@ -124,5 +126,13 @@ describe('vœux pour 2046', () => {
   it('tolère un stockage local corrompu', () => {
     localStorage.setItem('musee-wish-at', '{oops')
     expect(backend.wishCooldown()).toBe(0)
+  })
+})
+
+describe('configuration', () => {
+  it('exige une clé et un projet', () => {
+    expect(isConfigured()).toBe(true)
+    expect(isConfigured({ apiKey: '', projectId: 'p' })).toBe(false)
+    expect(isConfigured({ apiKey: 'k' })).toBe(false)
   })
 })
