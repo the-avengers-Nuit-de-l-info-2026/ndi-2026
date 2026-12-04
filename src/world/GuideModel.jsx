@@ -321,7 +321,11 @@ export default function GuideModel({ motion }) {
       s.visT -= dt
       if (s.visT <= 0) {
         s.visT = 0.07 + Math.random() * 0.06
-        s.vis = talk > 0.1 ? (Math.random() < 0.7 ? VOWELS : CONSONANTS)[Math.floor(Math.random() * 7)] : ''
+        s.vis = ''
+        if (talk > 0.1) {
+          const set = Math.random() < 0.7 ? VOWELS : CONSONANTS
+          s.vis = set[Math.floor(Math.random() * 7)]
+        }
       }
       const open = ss(talk, 0.04, 0.6)
       if (s.vis) W[s.vis] = (VOWELS.includes(s.vis) ? 0.75 : 0.55) * open + 0.15 * open
