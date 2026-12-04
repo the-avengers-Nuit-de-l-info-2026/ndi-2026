@@ -114,7 +114,8 @@ export function DetectiveSheet({ onClose = closeDetective, replyProvider }) {
     if (!aloud || muted) return hush()
     if (fresh.length) {
       spoke.current = true
-      audio.speak(fresh.map((m) => m.text).join(' '))
+      // la voix est un plus : si elle échoue, le texte reste à l'écran
+      audio.speak(fresh.map((m) => m.text).join(' ')).catch(() => {})
     }
   }, [messages, aloud, muted])
   useEffect(() => () => spoke.current && audio.stopVoice(), [])
@@ -168,7 +169,7 @@ export function DetectiveSheet({ onClose = closeDetective, replyProvider }) {
   const onFieldKey = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      send()
+      void send()
       return
     }
     if (e.key === 'Backspace' || e.key === 'Delete') meter.current.fixes++
