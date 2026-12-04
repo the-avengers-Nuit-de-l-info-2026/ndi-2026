@@ -60,12 +60,14 @@ node .claude/skills/greenskill-analyser/scripts/scan.mjs --rules
 
 | | Avant | Après |
 | --- | --- | --- |
-| Score vert | 80/100 | 84/100 |
-| Constats 🔴 / 🟠 | 12 / 23 | 10 / 16 (les 🔴 restants : assets + faux positifs vérifiés) |
+| Score vert | 80/100 | 94/100 (après 2 passes) |
+| Constats 🔴 / 🟠 | 12 / 23 | 2 / 13 (🔴 : faux positifs vérifiés ; 🟠 : scripts de build hors ligne) |
 | Allocations de l'animation d'un avatar | 17,5 Mo/min | 0,1 Mo/min (mesuré) |
 | CPU de ce chemin | 55 ms/min | 2,4 ms/min (mesuré) |
+| Allocations de l'animation du guide | 35 par image | aucune récurrente (estimé ; rendu identique octet par octet) |
 | Requêtes Firestore par visite | 2 | 1 |
 | Poids des modèles 3D compressés | 14,00 Mo | 4,37 Mo (−69 %, rendu identique) |
+| Avatars (compression sans perte) | 2,30 Mo | 0,91 Mo (−61 %, géométrie identique bit à bit) |
 | Textures du sol (WebP) | 1,52 Mo | 0,34 Mo (−78 %, PSNR ≥ 38 dB) |
 
 Détails, diffs et faux positifs : [rapport-musee.md](rapport-musee.md).

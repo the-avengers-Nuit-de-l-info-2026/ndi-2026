@@ -1,16 +1,19 @@
 # 🌱 Rapport GreenSkill · Musée de l'Avenir 2046
 
 **Mode** : correction · **Périmètre** : `src/ server/ public/ blender/` · **Date** : 2026-12-04
-**Commande** : `/greenskill-analyser src server public blender --fix`
+**Commandes** : 1re passe `/greenskill-analyser src server public blender --fix` (§1 à §7) ;
+2e passe `/greenskill-analyser src server public`, puis `--fix src/world` (§6 mis à jour, §8, §9, PR #11)
 
-| | Avant | Après |
-| --- | --- | --- |
-| Score vert (scanner) | **80/100** | **84/100** |
-| 🔴 élevé | 12 | 10 |
-| 🟠 moyen | 23 | 16 |
-| 🟡 faible | 21 | 21 |
+| | Avant | Après 1re passe | `main` avant 2e passe | Après 2e passe |
+| --- | --- | --- | --- | --- |
+| Score vert (scanner) | **80/100** | **84/100** | 93/100 | **94/100** |
+| 🔴 élevé | 12 | 10 | 3 | 2 |
+| 🟠 moyen | 23 | 16 | 14 | 13 |
+| 🟡 faible | 21 | 21 | 24 | 25 |
 
-Après compression des modèles (§6), le scanner tombe à 🔴 7 : 1 avatar volontairement non compressé et 6 faux positifs vérifiés.
+Entre les deux passes, la compression des modèles et des textures (§6, §7) a fait tomber les 🔴 à 3.
+Après la 2e passe, les 2 🔴 restants sont des faux positifs vérifiés (outil de dev, commande « recommencer »).
+Les 🟠 restants sont au build, hors ligne (scripts Blender, textures sources) : non prioritaires.
 
 ## Constats confirmés (par impact décroissant)
 
@@ -24,6 +27,10 @@ Après compression des modèles (§6), le scanner tombe à 🔴 7 : 1 avatar vol
 | 6 | GS-REACT-003 écouteur clavier réabonné à chaque rendu | `src/ui/Hud.jsx` ×2, `Immersion.jsx`, `WorldHud.jsx` | CPU | par rendu React | 🟠 | ✅ corrigé |
 | 7 | GS-ASSET-002 textures JPEG lourdes | `public/textures/floor_*.jpg` | NET/GPU | par visiteur | 🟠 | ✅ corrigé (§7) |
 | 8 | GS-PY-001 `bpy.ops` en boucle | `blender/build_*.py` | CPU | au build (hors ligne) | 🟡 | ⏸ non prioritaire |
+| 9 | GS-ASSET-001 avatars non compressés (2,30 Mo) | `public/models/avatar_*.glb` | NET/GPU | par visiteur | 🔴 | ✅ corrigé, sans perte (§6) |
+| 10 | Signal manuel : 7 fonctions, 2 objets, 9 tableaux et 16 chaînes recréés par image | `src/world/GuideModel.jsx` (`useFrame`) | MEM | par image | 🟠 | ✅ corrigé (§8) |
+| 11 | GS-GEN-002 `name.includes('Blink')` pour chaque morph | `src/world/GuideModel.jsx` | CPU | par image × ~50 morphs | 🟡 | ✅ corrigé (§8) |
+| 12 | GS-R3F-004 tableau `years` recréé à chaque mise à jour du HUD | `src/world/RoomWorld.jsx` | MEM | par changement d'année | 🟡 | ✅ corrigé (§9) |
 
 ## Correctifs appliqués
 
@@ -94,15 +101,23 @@ Textures converties en WebP (qualité 85), géométrie compressée et quantifié
 | `arch_frame.glb` | 9,7 Ko | 6,7 Ko | −31 % |
 | **Total** | **14,00 Mo** | **4,37 Mo** | **−69 % (9,6 Mo de moins par visiteur)** |
 
-**Non compressés volontairement** : `avatar_male/female/hair.glb`. `makeShell()` (`src/world/Avatar.jsx`)
-décale les positions brutes le long des normales pour fabriquer les vêtements : une géométrie quantifiée
-changerait l'échelle de ce décalage. Ils n'ont pas de texture intégrée, donc WebP n'apporte rien (−0,4 %).
+**1re passe : avatars laissés non compressés** (`avatar_male/female/hair.glb`). `makeShell()`
+(`src/world/Avatar.jsx`) décale les positions brutes le long des normales pour fabriquer les vêtements : une
+géométrie quantifiée changerait l'échelle de ce décalage. Ils n'ont pas de texture intégrée, donc WebP n'apporte rien.
+**Vérification** : captures du build de production avant/après (hall, guide, socle, colonnes, vue depuis deux
+positions) : rendu identique à l'œil, aucune erreur JavaScript.
 
-**Mise à jour : avatars compressés sans perte** (`node blender/compress_avatars.mjs`, appelé par
-`compress_models.sh`). Pas de quantification : meshopt sur les float32 d'origine (codec sans perte), et retrait des
-attributs jamais lus (`COLOR_*`, `TEXCOORD_1+` : toutes les matières sont remplacées à l'exécution). Le script relit
-le fichier écrit et vérifie triangles, attributs utiles et skins **bit à bit**, nœuds à 1e-5 près (arrondi de
-l'écrivain glTF), sinon il n'écrit rien.
+#### 2e passe : avatars compressés sans perte (`blender/compress_avatars.mjs`)
+Appelé par `compress_models.sh`. Aucune quantification, donc `makeShell()` reste exact :
+- retrait des attributs jamais lus (`COLOR_0-3`, `TEXCOORD_1-4`) : toutes les matières sont remplacées à
+  l'exécution (pas de `vertexColors`), une seule UV sert (`map`, `normalMap`) ;
+- réordonnancement des sommets et des triangles (une permutation : sans perte) ;
+- `EXT_meshopt_compression` sur les float32 d'origine (filtre `NONE` : codec d'octets sans perte).
+
+Le script relit le fichier qu'il vient d'écrire et le compare à l'original : triangles, attributs utiles et skins
+**bit à bit**, transformations des nœuds à 1e-5 près (l'écrivain glTF ramène à 1 les échelles proches de 1 et
+renormalise les quaternions : écart max mesuré 5e-6, soit ~1 µm sur un os de 45 cm). En cas d'écart, il n'écrit
+rien. Relancé sur ses propres fichiers, il ne change rien (idempotent).
 
 | Modèle | Avant | Après | Gain |
 | --- | --- | --- | --- |
@@ -111,10 +126,13 @@ l'écrivain glTF), sinon il n'écrit rien.
 | `avatar_hair.glb` | 450 Ko | 271 Ko | −40 % |
 | **Total** | **2,30 Mo** | **0,91 Mo** | **−61 % (1,4 Mo de moins par visiteur)** |
 
-`gltf-transform optimize` est à proscrire ici : `join` fusionne les coiffures choisies par nom, `simplify` retire
-des sommets, `prune` supprime `TEXCOORD_0` (textures posées par le code) et la quantification fausse `makeShell()`.
-**Vérification** : captures du build de production avant/après (hall, guide, socle, colonnes, vue depuis deux
-positions) : rendu identique à l'œil, aucune erreur JavaScript.
+**`gltf-transform optimize` est à proscrire sur les avatars** (essayé, puis annulé) : `join` fusionne les
+coiffures choisies par nom (8 maillages → 3), `simplify` retire ~3,5 % des sommets, `prune` supprime
+`TEXCOORD_0` (les textures sont posées par le code) et la quantification fausse `makeShell()`. Le catalogue
+`references/catalog-assets.md` de la skill liste désormais ces pièges.
+**Vérification** : vérification bit à bit du script ; `tests/characters.test.jsx` charge les nouveaux fichiers
+avec le vrai `GLTFLoader` et le décodeur meshopt (joueur, hologrammes) ; scanner : plus de 🔴 sur `public/`.
+Contrôle visuel dans le navigateur : à faire (voir « Actions manuelles »).
 
 ### 7. Textures du sol en WebP
 `public/textures/floor_diff.jpg` et `floor_nor.jpg` (1024×1024) convertis en WebP avec sharp (qualité 85 pour la
@@ -129,21 +147,69 @@ couleur, 90 pour la carte de normales, plus sensible) ; chemin mis à jour dans 
 **Vérification** : le build de production charge `floor_diff.webp` et `floor_nor.webp` (200, `image/webp`),
 sans erreur JavaScript.
 
+### 8. Guide : plus aucune allocation récurrente dans l'animation
+Le `useFrame` de `GuideModel` recréait à chaque image 7 fonctions (`rot`, `R`, `C`, `plan`, `bound`, `solve`,
+`arm`), 2 objets (les pieds renvoyés par `plan`), 9 tableaux (`C(...qs)`), 16 chaînes (`` `thigh_${side}` ``…),
+le tableau `['l', 'r']` de `lerpPose`, et cherchait `'Blink'` dans le nom de chaque morph.
+- fonctions au niveau du module ; les valeurs de l'image passent par `G`, objet réutilisé (même modèle que
+  `tq`, `q1`… déjà au niveau du module), les pieds par `FL` / `FR` ;
+- `C(a, b, c)` à arité fixe, même ordre de multiplication ;
+- clés d'os par côté précalculées (`K[side].thigh`), constante `SIDES` ;
+- morphs de clignement repérés une fois dans `useMemo` (`rig.blink`, un `Set`).
+```diff
+-    const C = (...qs) => {
+-      const out = qs[0]
+-      for (let i = 1; i < qs.length; i++) out.multiply(qs[i])
+-      return out
+-    }
++const C = (a, b, c) => (c ? a.multiply(b).multiply(c) : a.multiply(b))
+ ...
+-    const fl = plan(p, -legs.hw * Math.sin(yaw))
++    const fl = plan(FL, p, -legs.hw * Math.sin(yaw))
+ ...
+-      rot(`thigh_${side}`, C(R(q1, AX, th), R(q2, AZ, -roll - sway * swayK), R(q3, AY, -yaw)))
++  rot(K[side].thigh, C(R(q1, AX, th), R(q2, AZ, -G.roll - G.sway * swayK), R(q3, AY, -G.yaw)))
+```
+**Gain estimé** (compte des appels dans le code, un guide monté) : 35 allocations par image (16 + 9 + 7 + 2 + 1), soit
+**~2 100 allocations/s** en moins, plus ~3 000 recherches de sous-chaîne/s.
+**Comportement vérifié bit à bit** : harnais temporaire (`@react-three/test-renderer`, vrai `guide.glb`,
+`Math.random` à graine fixe) jouant 320 images : immobile, marche lente, marche, course, parole avec gestes,
+regard, pointage, marche en parlant, pas de temps variables. 731 valeurs par image (rotation et position de
+chaque os, morphs du visage) : deux exécutions avant la refonte identiques entre elles, puis avant/après
+**identiques octet par octet**.
+
+### 9. Visite : années des étapes calculées une fois par salle
+`g.patch({ tour: { …, years: layout.stations.map((st) => st.y) } })` recréait le tableau à chaque changement
+d'année pendant la marche (patch déjà protégé par un test de changement). Remplacé par
+`stationYears = useMemo(() => layout.stations.map((st) => st.y), [layout])` : même contenu, même référence tant
+que la salle ne change pas ; personne ne modifie `tour.years` (`WorldHud` le lit seulement).
+**Gain estimé** : un tableau de n étapes en moins par changement d'année ; faible, mais le correctif est trivial.
+
 ## Faux positifs écartés (tri par la skill)
 
 | Règle | Emplacement | Raison |
 | --- | --- | --- |
-| GS-R3F-005 | `src/world/Guide.jsx:114, 146, 149, 166` | `setObj` ne notifie zustand que si l'objectif change |
-| GS-R3F-005 | `src/world/RoomWorld.jsx:1053` | branche de commande d'interface (un clic), pas chaque image |
+| GS-R3F-005 | `src/world/RoomWorld.jsx:991` | branche de commande d'interface (« recommencer », un clic), pas chaque image |
 | GS-R3F-005 | `src/dev/PropGallery.jsx:26` | outil de dev, appelé seulement au changement de temps |
-| GS-R3F-004 | `src/world/RoomWorld.jsx:1316` | dans `if (… changé)` : exécuté à chaque étape, pas à chaque image |
+| GS-R3F-005 | `src/world/Guide.jsx` (`setObj`) | 1re passe : ne notifie zustand que si l'objectif change (plus signalé depuis le découpage par phase) |
+| GS-R3F-006 | `src/dev/PropGallery.jsx:61`, `PropSheet.jsx:28` | outils de dev, props du `<Canvas>` lues au montage |
 | GS-PY-001 | `blender/build_*.py` (render, read_factory_settings) | un rendu / une réinitialisation par fichier : normal |
-| GS-GEN-002 | 17 constats 🟡 | collections petites (< 50) ou calculs faits une fois au chargement |
+| GS-GEN-002 | `blender/compress_avatars.mjs` ×2 | script de build ; tableaux de 3 et 5 éléments |
+| GS-GEN-002 | `src/world/GuideModel.jsx` (`rig.blink`) | marqué `greenskill-ignore` : une seule fois, dans `useMemo` |
+| GS-GEN-002 / GS-GEN-005 | 17 + 4 constats 🟡 (`env/*`, `props/*`, `data/*`, `ui/*`) | collections petites (< 50) ou calculs faits une fois au chargement |
+
+1re passe, `RoomWorld.jsx` (`years`) : écarté car protégé par un test de changement ; la 2e passe l'a quand
+même corrigé (§9), puisque le tableau était recréé à chaque changement d'année.
 
 ## Actions manuelles recommandées
 
 1. **Relancer `blender/compress_models.sh` après chaque export Blender** : sinon les glb redeviennent lourds.
-2. **Cache HTTP** : déjà en place dans `firebase.json` (`immutable` sur les fichiers versionnés) : rien à faire.
+   Il compresse aussi les avatars, sans perte (`compress_avatars.mjs`).
+2. **Ne jamais passer les avatars à `gltf-transform optimize`** (§6) : coiffures fusionnées, UV supprimées,
+   vêtements faussés.
+3. **Contrôle visuel de la 2e passe, à faire** (`npm run dev`) : texture de peau, chaque coiffure et la barbe,
+   hologrammes homme et femme, marche ; guide qui marche, parle, fait des gestes et pointe.
+4. **Cache HTTP** : déjà en place dans `firebase.json` (`immutable` sur les fichiers versionnés) : rien à faire.
 
 ## Vérification
 - Scanner relancé : 9 constats corrigés disparus, aucun nouveau constat.
@@ -151,3 +217,11 @@ sans erreur JavaScript.
 - `npm run lint` : 192 avertissements, comme avant (aucun nouveau) · `npm run build` : ok.
 - Test dans le navigateur (Playwright, build de production) : le musée se charge et la visite démarre, sans
   erreur JavaScript (seul le serveur de voix local, absent en prévisualisation, répond 502 comme prévu).
+
+**2e passe** (après fusion de `main`) :
+- Scanner relancé : face à `main`, disparaissent le 🔴 `avatar_female.glb`, le 🟠 `years` et le 🟡 `Blink` ;
+  2 nouveaux 🟡, faux positifs (`compress_avatars.mjs`, script de build).
+- `npm test` : 295/295 · `npm run lint` : 228 avertissements, comme `main` (aucun nouveau) · `npm run build` : ok.
+- Avatars : vérification bit à bit par `compress_avatars.mjs` (§6). Guide : 320 images identiques octet par
+  octet avant/après (§8).
+- Navigateur : pas encore fait pour la 2e passe (action manuelle 3).
