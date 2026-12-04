@@ -31,12 +31,15 @@ server/.cache
 firebase-debug.log
 env_import
 
-# Outils locaux (sauf les skills, commandes, agents et permissions partagées de l'équipe)
+# Outils locaux (sauf les skills, commandes, agents, hooks et permissions partagées de l'équipe)
 .claude/*
 !.claude/skills/
 !.claude/commands/
 !.claude/agents/
+!.claude/hooks/
 !.claude/settings.json
+# PR déjà relues automatiquement par .claude/hooks/after-pr.mjs
+.claude/.reviewed-prs
 
 # Tests
 coverage
