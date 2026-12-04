@@ -46,6 +46,13 @@ export function atBeat(b, idle, v0, v1 = v0, v2 = v1, v3 = v2) {
 }
 
 /** Rang de v parmi des seuils croissants : 0 sous le premier, 1 sous le second… limits.length au-delà. */
+/** Facteur de densité selon le réglage de qualité graphique (élevée par défaut). */
+export function qualityScale(quality) {
+  if (quality === 'low') return 0.5
+  if (quality === 'medium') return 0.8
+  return 1
+}
+
 export function band(v, limits) {
   let i = 0
   while (i < limits.length && v >= limits[i]) i++
