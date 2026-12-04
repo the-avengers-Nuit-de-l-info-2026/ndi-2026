@@ -17,7 +17,7 @@ import {
   sideOf,
   world,
 } from '../src/world/state'
-import { clamp, easeInOut, easeOut, lerp, pulse, rng, roundRect, smooth, wrapText } from '../src/world/props/common'
+import { atBeat, band, clamp, easeInOut, easeOut, lerp, pulse, qualityScale, rng, roundRect, smooth, wrapText } from '../src/world/props/common'
 
 describe('géométrie du musée', () => {
   it('alterne les côtés des salles', () => {
@@ -104,6 +104,26 @@ describe('outils d’animation', () => {
     expect(easeInOut(0.75)).toBeGreaterThan(0.75)
     expect(pulse(0)).toBeCloseTo(0.5)
     expect(pulse(0.25)).toBeCloseTo(1)
+  })
+
+  it('atBeat : valeur au repos puis par temps du récit, la dernière se prolonge', () => {
+    expect(atBeat(-1, 'repos', 'a', 'b', 'c', 'd')).toBe('repos')
+    expect([0, 1, 2, 3].map((b) => atBeat(b, 'repos', 'a', 'b', 'c', 'd'))).toEqual(['a', 'b', 'c', 'd'])
+    expect([0, 1, 2, 3].map((b) => atBeat(b, 9, 0, 0.5))).toEqual([0, 0.5, 0.5, 0.5])
+    expect([0, 1, 2, 3].map((b) => atBeat(b, 9, 7))).toEqual([7, 7, 7, 7])
+  })
+
+  it('band : rang d’une valeur parmi des seuils croissants (seuil inclus)', () => {
+    const cuts = [0.55, 0.8, 0.92]
+    expect([0, 0.549, 0.55, 0.79, 0.8, 0.92, 1].map((v) => band(v, cuts))).toEqual([0, 0, 1, 1, 2, 3, 3])
+    expect(band(5, [])).toBe(0)
+  })
+
+  it('qualityScale : densité selon la qualité graphique', () => {
+    expect(qualityScale('low')).toBe(0.5)
+    expect(qualityScale('medium')).toBe(0.8)
+    expect(qualityScale('high')).toBe(1)
+    expect(qualityScale(undefined)).toBe(1)
   })
 
   it('rng est déterministe et dans [0, 1)', () => {

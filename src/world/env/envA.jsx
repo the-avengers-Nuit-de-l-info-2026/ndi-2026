@@ -10,8 +10,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { rng, UI_FONT } from '../props/common'
+import { qualityScale, rng, UI_FONT } from '../props/common'
 import { useGame } from '../../store'
+
+const BARK = { plane: '#8b8270', pine: '#6b4a34' }
+
+/** Bout de rame : avant (1) pour la première voiture, arrière (-1) pour la dernière, 0 entre les deux. */
+function trainEnd(i, n) {
+  if (i === 0) return 1
+  if (i === n - 1) return -1
+  return 0
+}
 
 /* ============================================================== outils de base */
 
@@ -795,7 +804,9 @@ function useNight(apply) {
   const st = useRef(0)
   useFrame((_, rawDt) => {
     const y = useGame.getState().tour?.year ?? 2006
-    const target = y <= 2018 ? 0 : y <= 2026 ? 1 : 2
+    let target = 2
+    if (y <= 2026) target = 1
+    if (y <= 2018) target = 0
     st.current += (target - st.current) * (1 - Math.exp(-Math.min(rawDt, 0.05) * 1.2))
     apply(clamp01(st.current - 1), st.current)
   })
@@ -850,7 +861,7 @@ function makeSite(layout, quality) {
   }
   const B = {}
   bands.forEach((b) => (B[b.era] = b))
-  const q = quality === 'low' ? 0.5 : quality === 'medium' ? 0.8 : 1
+  const q = qualityScale(quality)
   const st = stations.map((s) => ({ x: s.p.x, z: s.p.z, y: s.y, era: s.era }))
   /** Plage z utile d'une époque : [début (z grand), fin (z petit)]. */
   const zr = (era) => {
@@ -886,7 +897,7 @@ function useWorld(build, site, room) {
 function treeGeo(type, seed = 1) {
   const K = new Kit()
   const R = rng(seed)
-  const bark = type === 'plane' ? '#8b8270' : type === 'pine' ? '#6b4a34' : '#5a4636'
+  const bark = BARK[type] ?? '#5a4636'
   const G = {
     broad: ['#4d6b35', '#5b7a3c', '#43602f', '#6a8644'],
     plane: ['#5a7a3a', '#6b8a45', '#4d6c33', '#77924c'],
@@ -942,14 +953,16 @@ function vehicleGeo(kind) {
       K.box(k, s * w * 0.38, y, zb, w * 0.18, 0.12, 0.05, { c: '#b32018', e: E.red })
     })
   }
-  if (kind === 'sedan' || kind === 'hatch') {
+  const car = () => {
     const L = kind === 'sedan' ? 4.5 : 3.9
     const W = 1.75
     K.box(k, 0, 0.28, 0, W, 0.66, L, { c: body, tw: 0.97, td: 0.97 })
     K.box(k, 0, 0.94, kind === 'sedan' ? -0.15 : -0.35, W * 0.9, 0.56, kind === 'sedan' ? 2.5 : 2.3, { c: glass, tw: 0.86, td: kind === 'sedan' ? 0.62 : 0.78, sz: kind === 'sedan' ? 0 : -0.2, tc: body })
     wheels([-0.78, 0.78], [-L * 0.32, L * 0.32])
     lights(W, 0.62, L / 2, -L / 2 - 0.03)
-  } else if (kind === 'ev') {
+  }
+  if (kind === 'sedan' || kind === 'hatch') car()
+  else if (kind === 'ev') {
     const L = 4.7
     const W = 1.88
     K.box(k, 0, 0.3, 0, W, 0.62, L, { c: body, tw: 0.97, td: 0.96 })
@@ -1501,6 +1514,20 @@ function waterTower(K, x, z) {
 }
 
 /** Pavillon d'apprentissage ouvert (futur) : poteaux bois, toiture végétale, lumière chaude. */
+/** Étal d'un pavillon : comptoir et bancs, ou étagère de livres. */
+function stall(K, cx, cz, ry, counter) {
+  if (counter) {
+    K.box('solid', cx, 0.14, cz, 1.8, 0.62, 0.8, { ry, c: '#d3b48a' })
+    for (const o of [-0.7, 0.7]) {
+      const [sx, sz] = loc(cx, cz, ry, 0, o)
+      K.box('solid', sx, 0.14, sz, 1.6, 0.31, 0.32, { ry, c: '#5d4a3a' })
+    }
+    return
+  }
+  K.box('solid', cx, 0.14, cz, 1.6, 1.3, 0.4, { ry, c: '#8a6a4a' })
+  for (let k = 0; k < 3; k++) K.box('solid', cx, 0.3 + k * 0.38, cz, 1.5, 0.26, 0.42, { ry, c: ['#7a2e24', '#2f4a6a', '#c9a24b'][k] })
+}
+
 function pavilion(K, x, z, w, d, ry) {
   const h = 3.6
   const nx = Math.max(2, Math.round(w / 4))
@@ -1516,16 +1543,7 @@ function pavilion(K, x, z, w, d, ry) {
     for (let j = 0; j < nz; j++) {
       const [cx, cz] = loc(x, z, ry, ((i + 0.5) / nx - 0.5) * w, ((j + 0.5) / nz - 0.5) * d)
       K.box('solid', cx, h - 0.06, cz, 1.4, 0.05, 1.4, { ry, c: '#fff4e0', e: E.warm })
-      if ((i + j) % 2 === 0) {
-        K.box('solid', cx, 0.14, cz, 1.8, 0.62, 0.8, { ry, c: '#d3b48a' })
-        for (const o of [-0.7, 0.7]) {
-          const [sx, sz] = loc(cx, cz, ry, 0, o)
-          K.box('solid', sx, 0.14, sz, 1.6, 0.31, 0.32, { ry, c: '#5d4a3a' })
-        }
-      } else {
-        K.box('solid', cx, 0.14, cz, 1.6, 1.3, 0.4, { ry, c: '#8a6a4a' })
-        for (let k = 0; k < 3; k++) K.box('solid', cx, 0.3 + k * 0.38, cz, 1.5, 0.26, 0.42, { ry, c: ['#7a2e24', '#2f4a6a', '#c9a24b'][k] })
-      }
+      stall(K, cx, cz, ry, (i + j) % 2 === 0)
     }
   const [gx, gz] = loc(x, z, ry, -w / 2 + 0.3, 0)
   K.box('glass', gx, 0.14, gz, 0.05, h - 0.2, d * 0.5, { ry, c: '#c8dcea' })
@@ -3092,7 +3110,7 @@ function trainGeo(n = 8, body = '#e8eaeb', band = '#33507a') {
     const z1 = tot / 2 - i * (L + g)
     const z0 = z1 - L
     const zc = (z0 + z1) / 2
-    const nose = i === 0 ? 1 : i === n - 1 ? -1 : 0
+    const nose = trainEnd(i, n)
     const bz0 = nose < 0 ? z0 + 7 : z0
     const bz1 = nose > 0 ? z1 - 7 : z1
     K.box(k, 0, 0.95, (bz0 + bz1) / 2, 2.9, 3.0, bz1 - bz0, { tw: 0.92, c: body })
@@ -3120,7 +3138,7 @@ function maglevGeo(n = 5) {
   for (let i = 0; i < n; i++) {
     const z1 = tot / 2 - i * (L + g)
     const z0 = z1 - L
-    const nose = i === 0 ? 1 : i === n - 1 ? -1 : 0
+    const nose = trainEnd(i, n)
     const bz0 = nose < 0 ? z0 + nl : z0
     const bz1 = nose > 0 ? z1 - nl : z1
     K.box(k, 0, 0.2, (bz0 + bz1) / 2, 3.0, 3.1, bz1 - bz0, { tw: 0.84, c: '#eef0f2' })

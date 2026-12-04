@@ -11,7 +11,22 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { rng } from '../props/common'
+import { band, qualityScale, rng } from '../props/common'
+
+// essences tirées au sort le long des voies : seuils du tirage, puis taille de base et amplitude
+const VERGE_CUTS = [0.38, 0.62]
+const VERGE_KINDS = ['small', 'street', 'shrub']
+const VERGE_SIZE = { small: [0.8, 0.8], street: [0.45, 0.4], shrub: [0.8, 0.6] }
+const AVENUE_CUTS = [0.55, 0.8]
+const AVENUE_KINDS = ['broad', 'column', 'street']
+
+/** Rayon d'encombrement au sol d'un arbre. */
+function crownRadius(base, s) {
+  if (base === 'shrub') return 0.6 * s
+  if (base === 'small') return 0.8 * s
+  if (base === 'palm') return 1
+  return 1.6 * s
+}
 
 /* =====================================================================================
  * PLAN : x du chemin, couloir libre, bandes d'époque
@@ -1862,7 +1877,7 @@ function makeCtx(plan, lib, quality) {
   const stand = []
   const seat = []
   const extra = []
-  const dens = quality === 'low' ? 0.5 : quality === 'medium' ? 0.8 : 1
+  const dens = qualityScale(quality)
   const occ = []
   const ctx = {
     R: rng(1),
@@ -1925,7 +1940,7 @@ function makeCtx(plan, lib, quality) {
     tree(kind, x, z, o = {}) {
       const s = o.s ?? 1
       const base = kind.split(':')[0]
-      const r = base === 'shrub' ? 0.6 * s : base === 'small' ? 0.8 * s : base === 'palm' ? 1 : 1.6 * s
+      const r = crownRadius(base, s)
       if (!o.force && !ctx.ok(x, z, r)) return false
       treeLists[kind] ??= []
       treeLists[kind].push({ x, y: o.y ?? 0, z, s, ry: o.ry ?? x * 7.1 + z * 3.3, c: o.c ?? '#5a7d3a', b: o.b ?? '#6a5a4a' })
@@ -2493,7 +2508,9 @@ function buildMedecine(ctx) {
   for (let i = 0; i < ctx.n(46); i++) {
     const side = R() < 0.5 ? -1 : 1
     const z = zF - R() * (zF - zE + 40)
-    ctx.tree(R() < 0.6 ? 'broad' : R() < 0.5 ? 'street' : 'column', px(z) + side * (11 + Math.pow(R(), 1.3) * 60), z, { s: 0.8 + R() * 0.45, c: pick(R, gFut), b: '#5a4a3e' })
+    let kind = 'broad'
+    if (R() >= 0.6) kind = R() < 0.5 ? 'street' : 'column'
+    ctx.tree(kind, px(z) + side * (11 + Math.pow(R(), 1.3) * 60), z, { s: 0.8 + R() * 0.45, c: pick(R, gFut), b: '#5a4a3e' })
   }
   for (let z = zF - 3; z > zE - 6; z -= 12)
     for (const s of [-1, 1]) {
@@ -2563,27 +2580,29 @@ function boscoTower(ctx, R, x, z, w, floors, fh, key, tile, greens) {
   const h = floors * fh
   ctx.bld({ x, z, w, d: w, h, key, tile, roof: '#5a5650', parapet: 1.0, parapetColor: '#4a4642' })
   ctx.block(x, z, w + 6, w + 6, 0, 0)
+  // balcon planté d'un étage, sur une face
+  const balcony = (f, y, side) => {
+  const ry = (side * Math.PI) / 2
+  const slot = (f + side) % 2
+  const off = (slot ? 0.24 : -0.24) * w
+  const bw = w * 0.44
+  const [bx, bz] = loc(x, z, ry, off, w / 2 + 1.35)
+  kit.box('struct', bx, y - 0.3, bz, bw, 0.3, 2.7, { ry, color: '#d6d2ca' })
+  const [qx, qz] = loc(x, z, ry, off, w / 2 + 2.35)
+  kit.box('struct', qx, y, qz, bw, 0.85, 0.7, { ry, color: '#5e5852' })
+  for (let t = 0; t < 2; t++) {
+    if (t && R() > ctx.dens) continue
+    const [tx, tz] = loc(x, z, ry, off + (t - 0.5) * bw * 0.55, w / 2 + 2.3)
+    ctx.tree('small:far', tx, tz, { y: y + 0.85, force: true, noShadow: true, s: 1.0 + R() * 0.7, c: pick(R, greens) })
+  }
+  if (R() < ctx.dens) {
+    const [sx, sz] = loc(x, z, ry, off + (R() - 0.5) * bw * 0.8, w / 2 + 2.55)
+    ctx.tree('shrub:far', sx, sz, { y: y + 0.3, force: true, noShadow: true, s: 0.8 + R() * 0.5, c: pick(R, greens) })
+  }
+  }
   for (let f = 1; f < floors; f++) {
     const y = f * fh
-    for (let side = 0; side < 4; side++) {
-      const ry = (side * Math.PI) / 2
-      const slot = (f + side) % 2
-      const off = (slot ? 0.24 : -0.24) * w
-      const bw = w * 0.44
-      const [bx, bz] = loc(x, z, ry, off, w / 2 + 1.35)
-      kit.box('struct', bx, y - 0.3, bz, bw, 0.3, 2.7, { ry, color: '#d6d2ca' })
-      const [qx, qz] = loc(x, z, ry, off, w / 2 + 2.35)
-      kit.box('struct', qx, y, qz, bw, 0.85, 0.7, { ry, color: '#5e5852' })
-      for (let t = 0; t < 2; t++) {
-        if (t && R() > ctx.dens) continue
-        const [tx, tz] = loc(x, z, ry, off + (t - 0.5) * bw * 0.55, w / 2 + 2.3)
-        ctx.tree('small:far', tx, tz, { y: y + 0.85, force: true, noShadow: true, s: 1.0 + R() * 0.7, c: pick(R, greens) })
-      }
-      if (R() < ctx.dens) {
-        const [sx, sz] = loc(x, z, ry, off + (R() - 0.5) * bw * 0.8, w / 2 + 2.55)
-        ctx.tree('shrub:far', sx, sz, { y: y + 0.3, force: true, noShadow: true, s: 0.8 + R() * 0.5, c: pick(R, greens) })
-      }
-    }
+    for (let side = 0; side < 4; side++) balcony(f, y, side)
   }
   return h
 }
@@ -2685,8 +2704,9 @@ function miyawaki(ctx, R, x, z, w, d, greens, n) {
     const tx = x + (R() - 0.5) * (w - 0.8)
     const tz = z + (R() - 0.5) * (d - 0.8)
     const r = R()
-    const kind = r < 0.38 ? 'small' : r < 0.62 ? 'street' : 'shrub'
-    const s = kind === 'street' ? 0.45 + R() * 0.4 : kind === 'small' ? 0.8 + R() * 0.8 : 0.8 + R() * 0.6
+    const kind = VERGE_KINDS[band(r, VERGE_CUTS)]
+    const [s0, ds] = VERGE_SIZE[kind]
+    const s = s0 + R() * ds
     ctx.tree(kind, tx, tz, { s, c: pick(R, greens), noShadow: true })
   }
   kit.shadow(x, z, w + 2, d + 2, 0, false)
@@ -2916,7 +2936,7 @@ function buildForet(ctx) {
     const z = zF - R() * (zF - zE + 50)
     const far = z < zE - 15
     const r = R()
-    const kind = (r < 0.55 ? 'broad' : r < 0.8 ? 'column' : 'street') + (far ? ':far' : '')
+    const kind = AVENUE_KINDS[band(r, AVENUE_CUTS)] + (far ? ':far' : '')
     ctx.tree(kind, px(z) + side * (11 + Math.pow(R(), 1.2) * 60), z, { s: 0.85 + R() * 0.5, c: pick(R, gFut), b: '#4a3a30' })
   }
   for (let z = zF - 3; z > zE - 6; z -= 12)

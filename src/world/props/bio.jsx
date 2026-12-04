@@ -10,7 +10,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { clamp, easeInOut, lerp, mat, rng, roundRect, smooth, UI_FONT, useScreen } from './common'
+import { band, clamp, easeInOut, lerp, mat, rng, roundRect, smooth, UI_FONT, useScreen } from './common'
 
 /* ================================================================== outils communs */
 
@@ -857,17 +857,20 @@ function helixPart(K, i0, i1, seq, M, special, specialMats) {
     out.compose(pos, _q, ONE)
     return out
   }
+  const addSpecial = () => {
+  for (let h = 0; h < 2; h++) {
+    const o = new THREE.Mesh(M.capsule, specialMats[h])
+    place(h ? B : A, _m4).decompose(o.position, o.quaternion, o.scale)
+    g.add(o)
+  }
+  }
   let r = 0
   for (let i = i0; i <= i1; i++) {
     helixPt(i, 0, A)
     helixPt(i, 1, B)
     mid.addVectors(A, B).multiplyScalar(0.5)
     if (i === special) {
-      for (let h = 0; h < 2; h++) {
-        const o = new THREE.Mesh(M.capsule, specialMats[h])
-        place(h ? B : A, _m4).decompose(o.position, o.quaternion, o.scale)
-        g.add(o)
-      }
+      addSpecial()
       continue
     }
     rungs.setMatrixAt(r, place(A, _m4))
@@ -1323,7 +1326,8 @@ function drawCovaxMap(ctx, W, H, st) {
     const c = clamp((s - S2) / 2.5)
     ctx.fillStyle = '#e9fff8'
     ctx.font = `700 44px ${UI_FONT}`
-    ctx.fillText(c < 1 ? `≈ ${(c * 2).toFixed(1).replace('.', ',')} milliard${c > 0.5 ? 's' : ''} de doses` : '≈ 2 milliards de doses', P.mx, H - 34)
+    const plural = c > 0.5 ? 's' : ''
+    ctx.fillText(c < 1 ? `≈ ${(c * 2).toFixed(1).replace('.', ',')} milliard${plural} de doses` : '≈ 2 milliards de doses', P.mx, H - 34)
     ctx.fillStyle = '#9fc7d4'
     ctx.font = `500 24px ${UI_FONT}`
     ctx.fillText('livrées dans plus de 140 pays', P.mx + 560, H - 36)
@@ -1787,6 +1791,24 @@ const PROT_SSE = [
 const SPR = 5 // échantillons du tube par résidu
 const RS = 10 // segments radiaux
 const CONF = ['#1f5fbf', '#5fb3e6', '#e8c84a', '#e8834f'] // confiance AlphaFold : très élevée → très faible
+const CONF_CUTS = [0.55, 0.8, 0.92] // tirage uniforme → rang de confiance
+// largeur et épaisseur du ruban : hélice (H), brin (E), boucle (autres)
+const RIBBON = { H: [0.03, 0.007], E: [0.034, 0.008] }
+const COIL = [0.0075, 0.0075]
+
+/** Axe local d'un élément de structure secondaire. */
+function sseAxis(type) {
+  if (type === 'E') return new THREE.Vector3(1, 0, 0)
+  if (type === 'H') return new THREE.Vector3(0, -1, 0)
+  return new THREE.Vector3(0, 0, 1)
+}
+
+/** Rang de confiance : extrémités N/C très faibles, boucles intermédiaires, éléments structurés très élevés. */
+function sseConf(type, k) {
+  if (type === 'N' || type === 'C') return 3
+  if (type === 'L') return k % 3 === 1 ? 2 : 1
+  return 0
+}
 const AA_COL = ['#8fa3a0', '#5fa8a0', '#c98a96', '#7f96c4', '#c8b27a']
 
 function buildFold() {
@@ -1801,8 +1823,8 @@ function buildFold() {
     for (let k = 0; k < n; k++) {
       types.push(type)
       P.push(null)
-      G.push(type === 'E' ? new THREE.Vector3(1, 0, 0) : type === 'H' ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 0, 1))
-      conf.push(type === 'N' || type === 'C' ? 3 : type === 'L' ? (k % 3 === 1 ? 2 : 1) : 0)
+      G.push(sseAxis(type))
+      conf.push(sseConf(type, k))
       if (type === 'E') P[i0 + k] = new THREE.Vector3(a, -0.1 + k * 0.04, k % 2 ? 0.006 : -0.006)
       if (type === 'H') {
         const ang = k * 1.745
@@ -1893,9 +1915,8 @@ const _pw = new THREE.Vector3()
 const _g = new THREE.Vector3()
 
 /** P : positions des résidus (3N), Gd : guides de largeur (3N). Les largeurs/couleurs par échantillon sont déjà dans rb.sw/sh/sc. */
-function updateRibbon(rb, N, P, Gd) {
-  const { sp, ns } = rb
-  // 1. Catmull-Rom uniforme sur les résidus
+/** Spline de Catmull-Rom uniforme sur les résidus (SPR points par résidu). */
+function catmullRom(sp, P, N) {
   for (let i = 0; i < N - 1; i++) {
     const i0 = Math.max(0, i - 1) * 3
     const i1 = i * 3
@@ -1915,6 +1936,12 @@ function updateRibbon(rb, N, P, Gd) {
       }
     }
   }
+}
+
+function updateRibbon(rb, N, P, Gd) {
+  const { sp, ns } = rb
+  // 1. Catmull-Rom uniforme sur les résidus
+  catmullRom(sp, P, N)
   const last = (ns - 1) * 3
   sp[last] = P[(N - 1) * 3]
   sp[last + 1] = P[(N - 1) * 3 + 1]
@@ -2021,8 +2048,8 @@ function buildProtein(accent) {
   // section repliée par échantillon (hélices en ruban, brins en flèches)
   const wF = new Float32Array(rb.ns)
   const hF = new Float32Array(rb.ns)
-  const resW = (i) => (F.types[i] === 'H' ? 0.03 : F.types[i] === 'E' ? 0.034 : 0.0075)
-  const resH = (i) => (F.types[i] === 'H' ? 0.007 : F.types[i] === 'E' ? 0.008 : 0.0075)
+  const resW = (i) => (RIBBON[F.types[i]] ?? COIL)[0]
+  const resH = (i) => (RIBBON[F.types[i]] ?? COIL)[1]
   for (let s = 0; s < rb.ns; s++) {
     const i = Math.min(N - 2, Math.floor(s / SPR))
     const f = s / SPR - i
@@ -2070,7 +2097,7 @@ function buildProtein(accent) {
       const p = new THREE.Vector3(Math.cos(a) * r, (rg() - 0.5) * 0.08, Math.sin(a) * r)
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rg() * TAU, rg() * TAU, 0))
       const u = rg()
-      im.setColorAt(j, _c.set(CONF[u < 0.55 ? 0 : u < 0.8 ? 1 : u < 0.92 ? 2 : 3]))
+      im.setColorAt(j, _c.set(CONF[band(u, CONF_CUTS)]))
       data.push({ p, q, at: 0.3 + ((r - 0.36) / 0.4) * 3 + rg() * 0.4, sc: 0.8 + rg() * 0.6 })
       _m4.compose(p, q, _v.setScalar(0.001))
       im.setMatrixAt(j, _m4)
@@ -2088,7 +2115,9 @@ function buildProtein(accent) {
     const r = 0.3 + 0.5 * Math.sqrt(rg())
     const a = arm * Math.PI + r * 3.2 + (rg() - 0.5) * 1.1
     dpos.set([Math.cos(a) * r, (rg() - 0.5) * 0.06, Math.sin(a) * r], i * 3)
-    _c.set(CONF[rg() < 0.7 ? (rg() < 0.6 ? 0 : 1) : rg() < 0.5 ? 2 : 3])
+    const sure = rg() < 0.7 // deux tirages : la classe, puis le rang dans la classe
+    const roll = rg()
+    _c.set(CONF[sure ? Number(roll >= 0.6) : 2 + Number(roll >= 0.5)])
     dcol.set([_c.r, _c.g, _c.b], i * 3)
   }
   const dgeo = K.g(new THREE.BufferGeometry())
@@ -2649,7 +2678,10 @@ function Spine({ clock, accent }) {
 
     // marche : amplitude lissée ; la cadence tourne dès que le pont numérique est actif
     const bridge = s >= S1 + 1.2
-    const want = s < S1 ? 0 : s < S2 ? smooth(b1, 3, 6.5) : s < S3 ? 1 : 0.85
+    let want = 0.85
+    if (s < S3) want = 1
+    if (s < S2) want = smooth(b1, 3, 6.5)
+    if (s < S1) want = 0
     st.walk = damp(st.walk, want, 1.6, dt)
     if (bridge) st.gp += dt / GAIT
     const w = st.walk
@@ -3497,12 +3529,14 @@ function Bioreactor({ clock, accent }) {
       v.g.scale.setScalar(0.4 * smooth(x, V_X0 - 0.001, V_X0 + 0.08) * (1 - smooth(x, V_X0 + span - 0.12, V_X0 + span - 0.02)))
       const atFill = Math.abs(x - FILL_X) < 0.004 && f > 0.8
       const atCap = Math.abs(x - CAP_X) < 0.004 && f > 0.8
-      const lvl = x > FILL_X + 0.004 ? 1 : atFill ? dwell : 0
+      let lvl = atFill ? dwell : 0
+      if (x > FILL_X + 0.004) lvl = 1
       if (atFill) filling = st.run
       if (atCap) capping = st.run
       v.liquid.scale.y = Math.max(0.0001, 0.15 * lvl)
       v.liquid.visible = lvl > 0.001
-      const cap = x > CAP_X + 0.004 ? 1 : atCap ? smooth(dwell, 0.15, 0.6) : 0
+      let cap = atCap ? smooth(dwell, 0.15, 0.6) : 0
+      if (x > CAP_X + 0.004) cap = 1
       v.cap.visible = cap > 0
       v.cap.position.y = 0.12 * (1 - cap)
     }
@@ -4699,7 +4733,10 @@ function drawTouchScreen(ctx, W, H, st) {
   ctx.fillStyle = '#d6ece8'
   ctx.font = `600 30px ${UI_FONT}`
   ctx.fillText('Main sensible · 1 000 capteurs', 24, 33)
-  const pill = !live ? ['en veille', '#7fa8a4'] : on > 0.5 ? ['toucher : actif', acc] : ['toucher : aucun', '#e88a7c']
+  let pill
+  if (!live) pill = ['en veille', '#7fa8a4']
+  else if (on > 0.5) pill = ['toucher : actif', acc]
+  else pill = ['toucher : aucun', '#e88a7c']
   ctx.font = `600 22px ${UI_FONT}`
   const pw = ctx.measureText(pill[0]).width + 32
   roundRect(ctx, W - pw - 20, 14, pw, 38, 19)
@@ -4730,7 +4767,8 @@ function drawTouchScreen(ctx, W, H, st) {
   }
   ctx.lineCap = 'butt'
   for (const d of HAND_DIAG.dots) {
-    const v = press && on > 0.05 ? press[d[2]] * (d[2] < 5 && !d[3] ? 0.35 : 1) : 0
+    const gain = d[2] < 5 && !d[3] ? 0.35 : 1
+    const v = press && on > 0.05 ? press[d[2]] * gain : 0
     if (on < 0.05) ctx.fillStyle = '#26333b'
     else if (v < 0.03) ctx.fillStyle = `rgba(70,150,150,${(0.25 + 0.35 * on).toFixed(2)})`
     else {
@@ -4786,7 +4824,10 @@ function drawTouchScreen(ctx, W, H, st) {
   }
   ctx.textAlign = 'right'
   ctx.font = `700 40px ${UI_FONT}`
-  ctx.fillStyle = F > 6.5 ? '#e88a7c' : F > 1.5 ? acc : '#b9d3cf'
+  let forceCol = '#b9d3cf'
+  if (F > 1.5) forceCol = acc
+  if (F > 6.5) forceCol = '#e88a7c'
+  ctx.fillStyle = forceCol
   ctx.fillText(`${fmt1(F)} N`, GX1, 92)
 
   // sensations transmises aux nerfs
@@ -4965,6 +5006,18 @@ function closestSample(dg, C) {
 }
 
 /** Préhension adaptative : flexion couplée jusqu'au premier contact, puis les phalanges suivantes se referment une à une. */
+/** Revient juste avant le contact, puis replie les phalanges suivantes jusqu'au contact. */
+function closeAfterContact(dg, a, jc, C) {
+  for (let j = 0; j < 3; j++) a[j] = Math.max(dg.open[j], a[j] - 0.01 * COUPLE[j])
+  for (let j = jc + 1; j < 3; j++) {
+    while (a[j] < dg.max[j]) {
+      a[j] += 0.01
+      setDigit(dg, a)
+      if (digitHit(dg, j, C) >= 0) break
+    }
+  }
+}
+
 function solveDigit(dg, C) {
   const a = dg.open.slice()
   let jc = -1
@@ -4978,17 +5031,7 @@ function solveDigit(dg, C) {
     jc = digitHit(dg, 0, C)
     if (!free) break
   }
-  if (jc >= 0) {
-    // revenir juste avant le contact
-    for (let j = 0; j < 3; j++) a[j] = Math.max(dg.open[j], a[j] - 0.01 * COUPLE[j])
-    for (let j = jc + 1; j < 3; j++) {
-      while (a[j] < dg.max[j]) {
-        a[j] += 0.01
-        setDigit(dg, a)
-        if (digitHit(dg, j, C) >= 0) break
-      }
-    }
-  }
+  if (jc >= 0) closeAfterContact(dg, a, jc, C)
   setDigit(dg, a)
   return a
 }
@@ -5266,7 +5309,9 @@ function Hand({ clock, accent }) {
       const pad = i < 5 ? R.digits[i].pad : R.palmPad
       pad.emissive.setRGB(_heat[0] / 255, _heat[1] / 255, _heat[2] / 255)
       pad.emissiveIntensity = 0.04 + st.on * (0.35 + 1.4 * smooth(p, 0, 0.5))
-      R.dentU.uDent.value[i].w = i < 5 ? (R.digits[i].touch ? st.dent : 0) : st.dent * 0.6
+      let dent = st.dent * 0.6
+      if (i < 5) dent = R.digits[i].touch ? st.dent : 0
+      R.dentU.uDent.value[i].w = dent
       const sp = R.heat[i]
       const a = st.on * smooth(p, 0.05, 0.35) * (i < 5 ? 1 : 0.5)
       sp.material.color.setRGB(_heat[0] / 255, _heat[1] / 255, _heat[2] / 255)

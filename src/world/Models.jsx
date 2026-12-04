@@ -44,7 +44,9 @@ function useOverridden(url, overrides) {
     const clone = scene.clone(true)
     clone.traverse((o) => {
       if (!o.isMesh) return
-      const key = overrides[o.name] ? o.name : overrides[o.parent?.name] ? o.parent.name : null
+      let key = null
+      if (overrides[o.name]) key = o.name
+      else if (overrides[o.parent?.name]) key = o.parent.name
       if (key) o.material = overrides[key]
     })
     return clone

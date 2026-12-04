@@ -10,7 +10,11 @@ export const Y1 = 2046
 export const PRESENT = 2026
 
 /** Passé jusqu'en 2018, présent de 2019 à 2026, futur ensuite. */
-export const eraOf = (year) => (year <= 2018 ? 'past' : year <= PRESENT ? 'present' : 'future')
+export function eraOf(year) {
+  if (year <= 2018) return 'past'
+  if (year <= PRESENT) return 'present'
+  return 'future'
+}
 export const ERA_LABEL = { past: 'Passé', present: 'Présent', future: 'Futur imaginé' }
 
 /** Personne réelle : nom, rôle, distinction éventuelle. */
