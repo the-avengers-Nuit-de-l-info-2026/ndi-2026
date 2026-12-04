@@ -1732,11 +1732,10 @@ function flight(a, b, cruise, T, t, out) {
   // 0-0.08 attente en A, 0.08-0.5 vol A→B, 0.5-0.58 attente en B, 0.58-1 vol B→A
   let from = a
   let to = b
-  let f = 0
-  if (u < 0.08) f = 0
-  else if (u < 0.5) f = (u - 0.08) / 0.42
-  else if (u < 0.58) f = 1
-  else {
+  let f = 0 // attente en A tant que u < 0.08
+  if (u >= 0.08 && u < 0.5) f = (u - 0.08) / 0.42
+  else if (u >= 0.5 && u < 0.58) f = 1
+  else if (u >= 0.58) {
     from = b
     to = a
     f = (u - 0.58) / 0.42
@@ -1928,7 +1927,8 @@ function makeCtx(plan, lib, quality) {
       const base = kind.split(':')[0]
       const r = base === 'shrub' ? 0.6 * s : base === 'small' ? 0.8 * s : base === 'palm' ? 1 : 1.6 * s
       if (!o.force && !ctx.ok(x, z, r)) return false
-      ;(treeLists[kind] ??= []).push({ x, y: o.y ?? 0, z, s, ry: o.ry ?? x * 7.1 + z * 3.3, c: o.c ?? '#5a7d3a', b: o.b ?? '#6a5a4a' })
+      treeLists[kind] ??= []
+      treeLists[kind].push({ x, y: o.y ?? 0, z, s, ry: o.ry ?? x * 7.1 + z * 3.3, c: o.c ?? '#5a7d3a', b: o.b ?? '#6a5a4a' })
       if (!o.noShadow && (o.y ?? 0) < 0.5) kit.shadow(x, z, r * 3.2, r * 3.2, 0, true)
       return true
     },

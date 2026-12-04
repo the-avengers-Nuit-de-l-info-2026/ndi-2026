@@ -49,7 +49,15 @@ const easeIn = (t) => clamp(t) * clamp(t)
 /** Avance vers target à au plus `rate` par seconde (rattrape un temps écourté sans saut), recule en douceur. */
 const approach = (v, target, rate, k, dt) => (target > v ? Math.min(target, v + rate * dt) : damp(v, target, k, dt))
 /** Nombre à la française : 1 000 000. */
-const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, NB)
+const fmt = (n) => {
+  const s = String(Math.round(n))
+  let out = ''
+  for (let i = 0; i < s.length; i++) {
+    if (i > 0 && s[i - 1] !== '-' && (s.length - i) % 3 === 0) out += NB
+    out += s[i]
+  }
+  return out
+}
 
 /** Ressources three créées une fois et libérées au démontage (matériaux, géométries, textures, InstancedMesh). */
 function useRes(make) {
@@ -1754,8 +1762,8 @@ function drawGlGraph(ctx, W, H, s) {
   const x1 = -2.4 + 4.8 * p
   if (p > 0) {
     ctx.beginPath()
-    for (let x = -2.4; x <= x1 + 1e-6; x += 0.05) {
-      if (x === -2.4) ctx.moveTo(ox + x * sx, f(x))
+    for (let x = -2.4, first = true; x <= x1 + 1e-6; x += 0.05, first = false) {
+      if (first) ctx.moveTo(ox + x * sx, f(x))
       else ctx.lineTo(ox + x * sx, f(x))
     }
     ctx.strokeStyle = '#ffffff'

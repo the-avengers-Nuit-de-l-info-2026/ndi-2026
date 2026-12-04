@@ -988,7 +988,7 @@ export default function RoomWorld({ index }) {
         else if (s.k + 1 < layout.n) walkTo(s.k + 1)
         else if (s.phase !== 'done') walkTo(layout.n)
       } else if (cmd === 'prev') {
-        const k = Math.max(0, (s.phase === 'walk' ? s.k - 1 : s.k - 1))
+        const k = Math.max(0, s.k - 1)
         talkAt(k)
       } else if (typeof cmd === 'object' && cmd.goto !== undefined) {
         talkAt(clamp(cmd.goto, 0, layout.n - 1))

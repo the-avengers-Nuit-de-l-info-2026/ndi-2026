@@ -749,8 +749,8 @@ export const eventsOf = (roomId) => TIMELINE[roomId] ?? []
 
 export const initials = (name) =>
   name
-    .split(/\s+et\s+|\s+/)
-    .filter(Boolean)
+    .split(/\s+/)
+    .filter((w) => w && w !== 'et')
     .slice(0, 2)
     .map((w) => w[0])
     .join('')

@@ -505,7 +505,8 @@ class Kit {
     this.cache = new Map()
   }
   buf(k) {
-    return (this.b[k] ??= { p: [], n: [], u: [], c: [], i: [] })
+    this.b[k] ??= { p: [], n: [], u: [], c: [], i: [] }
+    return this.b[k]
   }
   G(kind, ...a) {
     const key = kind + ':' + a.join(',')
@@ -689,7 +690,8 @@ class Kit {
   }
   /** Instance : [x, y, z, lacet, échelle, couleur, échelle verticale]. */
   put(key, x, y, z, ry = 0, s = 1, c = null, sy = s) {
-    ;(this.I[key] ??= []).push([x, y, z, ry, s, c, sy])
+    this.I[key] ??= []
+    this.I[key].push([x, y, z, ry, s, c, sy])
   }
   single(k) {
     const g = toGeo(this.buf(k))
@@ -2439,7 +2441,6 @@ function buildOcean(site, room) {
   {
     const fz = zF - 20
     const fx0 = fit(site, px(fz) + 17, fz, 2, 30)
-    let n = 0
     for (let i = 0; i < 9; i++)
       for (let j = 0; j < 14; j++) {
         if ((i * 14 + j) % 2 && q < 1) continue
@@ -2447,10 +2448,8 @@ function buildOcean(site, room) {
         const z = fz + 14 - j * 2.3
         if (!site.free(x, z, 1.2)) continue
         K.put('fsolar', x, wy, z, PI / 2, 1)
-        n++
       }
     for (let i = 0; i <= 9; i++) K.quad('glow', fx0 - 2.2 + i * 4.4, fz - 2, 0.07, 32, { c: acc, y: 0.06 })
-    void n
   }
   // côte future : plage, village éco (toits verts, fenêtres chaudes), liseré bioluminescent
   {
@@ -2461,8 +2460,7 @@ function buildOcean(site, room) {
     for (let z = cz0; z > cz0 - 100; z -= 4) K.quad('reef', cxe + 0.6 + Math.sin(z * 0.3) * 0.8, z - 2, 2.2, 4.4, { uv: [0, 0.5, 1, 0.5], y: wy + 0.02, c: '#2ff0d0' })
     for (let i = 0; i < 9; i++) {
       const z = cz0 - 6 - i * 10
-      const b = building(K, 'timber', F.timber, cxe - 30 - (i % 2) * 8, z, 10 + R() * 4, 8, 2 + (i % 3), { y: 1.2, green: true, pc: '#6a5038', ry: PI / 2 })
-      void b
+      building(K, 'timber', F.timber, cxe - 30 - (i % 2) * 8, z, 10 + R() * 4, 8, 2 + (i % 3), { y: 1.2, green: true, pc: '#6a5038', ry: PI / 2 })
     }
     for (let i = 0; i < 16; i++) K.put(i % 3 ? 'pine' : 'shrub', cxe - 14 - R() * 40, 1.2, cz0 - R() * 100, R() * TAU, 0.9 + R() * 0.4, pick(R, TINT_NIGHT))
     for (let i = 0; i < 6; i++) streetLamp(K, cxe - 6, cz0 - 8 - i * 16, { ry: PI / 2, h: 5.3, arm: 0.5, pool: '#ffb870', py: 0.87 })

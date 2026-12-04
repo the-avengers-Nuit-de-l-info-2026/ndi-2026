@@ -419,7 +419,7 @@ class AudioEngine {
 }
 
 /** Les voix « naturelles » en ligne (Edge, Chrome) sonnent bien mieux que les voix locales ; on écarte les voix féminines. */
-const FEMALE = /denise|eloise|éloise|hortense|julie|amelie|amélie|marie|sylvie|audrey|aurelie|aurélie|brigitte|vivienne|caroline|paulina|female|femme|google français$/i
+const FEMALE = /denise|eloise|éloise|hortense|julie|amelie|amélie|marie|sylvie|audrey|aurelie|aurélie|brigitte|vivienne|caroline|paulina|female|femme|(?:google français$)/i
 const MALE = /henri|remy|rémy|claude|paul|thomas|antoine|guillaume|jean|male|homme|lucas|mathieu|nicolas/i
 function bestFrenchMaleVoice() {
   if (!('speechSynthesis' in window)) return null

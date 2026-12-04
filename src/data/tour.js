@@ -75,7 +75,10 @@ const NUM = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', '
 /** Phrase des personnes (temps 4) : jamais de citation, toujours la mention « imaginé » pour la fiction. */
 function whoLine(people) {
   if (!people.length) return ''
-  const desc = (p) => `${p.name}, ${lc(p.role)}${p.award ? `, ${lc(p.award)}` : ''}`
+  const desc = (p) => {
+    const award = p.award ? ', ' + lc(p.award) : ''
+    return `${p.name}, ${lc(p.role)}${award}`
+  }
   if (people.some((p) => p.fiction)) {
     const many = people.length > 1
     return `Ce chapitre est imaginé : ${people.map(desc).join(', et ')}, ${many ? 'sont des personnages inventés' : 'est un personnage inventé'} pour ce musée.`
