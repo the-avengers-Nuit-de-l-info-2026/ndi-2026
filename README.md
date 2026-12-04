@@ -20,7 +20,8 @@ au futur imaginé.
 
 Équipe **the-avengers**. Sujet national : « Le musée des réussites de l'Humanité » ([notre réponse](docs/SUJET.md)).
 Documentation : [architecture](docs/ARCHITECTURE.md) · [défis](docs/defis/README.md) · [feuille de route](docs/ROADMAP.md).
-Pour contribuer (avec ou sans Claude Code) : lire [CLAUDE.md](CLAUDE.md).
+Pour contribuer : [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) (nommage des branches, commits, PR) et, avec
+Claude Code, [CLAUDE.md](CLAUDE.md).
 
 ## Défis relevés
 

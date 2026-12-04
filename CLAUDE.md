@@ -99,9 +99,36 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 3. `npm run build` succeeds.
 4. A test is added or updated for the behaviour you changed.
 5. One small commit per logical change, with a Conventional Commit message (`feat(ui): …`, `fix(world): …`, `docs: …`).
-6. Work on a branch and open a PR to `main`; never push to `main` directly.
+6. Work on a branch named as in "Git workflow" and open a PR to `main`.
 
 `/preflight` runs steps 1 to 3 plus the audit.
+
+## Git workflow
+
+**Never use `claude/...` branch names**, in any session. Every branch is `<prefix>/<short-kebab-case-description>`:
+lowercase, 40 characters at most, no session ID and no random suffix.
+
+| Prefix | Use for |
+| --- | --- |
+| `feat/` | new feature (`feat/chatbot-detective`) |
+| `fix/` | bug fix (`fix/guide-lipsync-offset`) |
+| `docs/` | documentation only (`docs/claude-setup`) |
+| `refactor/` | code restructure, no behaviour change |
+| `perf/` | performance / GreenSkill optimisations |
+| `test/` | tests or coverage only |
+| `ci/` | workflows, SonarCloud, build pipeline |
+| `chore/` | deps, config, tooling |
+| `style/` | UI/CSS/visual only (Brandak integration) |
+
+- The prefix must match the Conventional Commit type of the branch's main commit.
+- **Never push directly to `main`.** One PR per branch, one topic per PR.
+- Small Conventional Commits, pushed regularly: commit regularity is scored by the TPS défi.
+- If a session starts on a `claude/*` branch, rename it before the first push (`git branch -m <old> <new>`).
+  If the environment only accepts `claude/*` pushes: push, open the PR, then rename the branch on GitHub
+  (`gh api -X POST repos/<owner>/<repo>/branches/<old>/rename -f new_name=<new>`); the PR follows the rename.
+- Only delete a remote branch that the current task created. Never delete anyone else's branch.
+
+Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 
 ## Performance and accessibility guardrails
 
