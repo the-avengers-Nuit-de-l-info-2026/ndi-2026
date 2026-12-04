@@ -116,6 +116,10 @@ sequenceDiagram
 - **Prénom du visiteur.** La salutation et l'adieu sont enregistrés avec « Voyageur » et sans prénom ; pour un
   prénom choisi, `alt` désigne la version sans prénom. Le sous-titre, lui, garde le prénom.
 - La voix du navigateur ne sert plus qu'aux textes sans enregistrement (répliques de l'inspectrice).
+- Le même serveur porte `/api/detective` (`server/detective.js`, testé par `tests/detective-server.test.js`) : avec
+  un modèle réglé dans `.env` (gratuit : Ollama, Groq, Gemini, OpenRouter ; ou Claude), il écrit les répliques de
+  l'inspectrice du jeu « Humain ou IA ? ». Sans serveur ou sans modèle réglé, le moteur hors ligne de `src/chatbot/` répond seul
+  ([fiche du défi](defis/chatbot-detective.md)).
 - Les sous-titres suivent l'avancement de la voix, quel que soit le moteur. Le niveau sonore anime la bouche du guide.
 
 ## 3. Backend : Cloud Firestore

@@ -20,7 +20,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text-summary', 'lcov'],
       // tout le code JS du dépôt analysé par Sonar (hors tests et fixtures)
-      include: ['src/**/*.{js,jsx}', 'server/**/*.js', 'blender/**/*.mjs', 'docs/**/*.mjs', '.claude/skills/*/scripts/**/*.mjs'],
+      include: ['src/**/*.{js,jsx}', 'server/**/*.js', 'blender/**/*.mjs', 'docs/**/*.mjs', '.claude/skills/*/scripts/**/*.mjs', '.claude/hooks/**/*.mjs'],
     },
   },
 })

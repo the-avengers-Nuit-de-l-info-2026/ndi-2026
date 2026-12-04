@@ -81,6 +81,7 @@ npm run build
 | Hébergement | Firebase Hosting (offre Spark, gratuite) | `firebase.json` |
 | Backend / base de données | Cloud Firestore (offre Spark) + règles de sécurité | `firestore.rules`, `src/services/backend.js` |
 | Voix du guide (option locale) | Petit serveur Node qui garde la clé ElevenLabs | `server/index.js` |
+| Répliques de l'inspectrice (option locale) | Le même serveur, qui garde la clé du modèle de langage (gratuit ou payant, au choix) | `server/detective.js` |
 
 Le backend n'a pas de serveur à faire tourner : le navigateur parle directement à Firestore et **les règles de
 sécurité, exécutées par Google, valident chaque écriture**.
@@ -132,6 +133,23 @@ La clé reste côté serveur (`server/index.js`, écoute sur 127.0.0.1 seulement
 `server/.cache` : elle n'est facturée qu'une fois. Sans clé (et sur le site en ligne), le guide lit ses répliques
 enregistrées. La voix du navigateur ne sert plus qu'aux textes sans enregistrement (un prénom choisi par le
 visiteur est simplement omis de la salutation ; les répliques de l'inspectrice restent lues par le navigateur).
+
+## Modèle de langage pour « Humain ou IA ? » (en local)
+
+Le jeu fonctionne sans cela : hors ligne, tout se joue dans le navigateur. En local, un modèle de langage peut
+écrire les répliques de l'inspectrice (les questions, le score et le verdict restent calculés dans le navigateur).
+
+1. Copier `.env.example` en `.env`.
+2. Choisir un modèle :
+   - **gratuit, sans compte** : installer [Ollama](https://ollama.com), lancer `ollama pull gemma3:4b`, puis mettre
+     `DETECTIVE_PROVIDER=ollama` ;
+   - **offre gratuite en ligne** : `DETECTIVE_PROVIDER=groq` (ou `gemini`, `openrouter`) et `DETECTIVE_API_KEY` ;
+   - **Claude** (payant) : `ANTHROPIC_API_KEY`, ou `DETECTIVE_LLM=on` sur un poste connecté par `ant auth login`.
+3. Relancer `npm run dev`.
+
+La clé reste côté serveur (`server/detective.js`, `server/index.js`). L'inspectrice prévient le visiteur, avant la
+première question, que ses réponses sont envoyées à un modèle. Si le modèle tarde ou échoue, le moteur hors ligne
+répond à sa place. Détails : [fiche du défi](docs/defis/chatbot-detective.md).
 
 ## Commandes
 

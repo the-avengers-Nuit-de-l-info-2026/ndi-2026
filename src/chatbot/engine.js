@@ -2,7 +2,7 @@
 // Tout tourne dans le navigateur. Rien n'est enregistré ni envoyé : l'état vit le temps de la partie.
 
 import { EXIT_LINE, INTENTS, INTRO, STUBBORN, UNRELIABLE_NOTE, VERDICT_LABELS, chooseQuestion, pick } from './questions'
-import { aside, leadObservation, localProvider, safeProvider } from './provider'
+import { aside, isValidReply, leadObservation, localProvider, safeProvider } from './provider'
 import { WEIGHTS, analyse, assess, excerpt } from './signals'
 
 export const MIN_REPLIES = 5
@@ -96,8 +96,13 @@ export function verdictText(v) {
  */
 export function createInterrogation({ replyProvider = localProvider, rng = Math.random, timeoutMs = 6000 } = {}) {
   const provider = safeProvider(replyProvider, { timeoutMs })
+  const offline = safeProvider(localProvider)
   const used = new Set()
-  const s = { phase: 'intro', replies: [], question: null, messages: [], verdict: null, busy: false, warned: false }
+  const s = { phase: 'intro', replies: [], question: null, messages: [], verdict: null, busy: false, warned: false, remote: false }
+  // un fournisseur distant vérifie pendant l'intro s'il est joignable ; sinon la partie se joue hors ligne
+  const external = replyProvider !== localProvider
+  if (external) Promise.resolve().then(() => replyProvider?.prepare?.()).catch(() => {})
+  const voice = () => (s.remote ? provider : offline)
 
   const say = (from, text, kind) => s.messages.push({ id: s.messages.length, from, text, kind })
   say('bot', pick(INTRO, rng), 'intro')
@@ -117,6 +122,7 @@ export function createInterrogation({ replyProvider = localProvider, rng = Math.
     verdict: s.verdict,
     busy: s.busy,
     provider: provider.name,
+    remote: s.remote,
   })
 
   return {
@@ -126,6 +132,10 @@ export function createInterrogation({ replyProvider = localProvider, rng = Math.
     start() {
       if (s.phase !== 'intro') return getState()
       s.phase = 'question'
+      // le choix se fait une fois, ici : une partie ne change pas de plume en cours de route
+      s.remote = external && replyProvider?.ready !== false
+      // si les réponses quittent le navigateur, l'inspectrice le dit avant la première question
+      if (s.remote && isValidReply(replyProvider?.notice)) say('bot', replyProvider.notice.trim(), 'note')
       ask()
       return getState()
     },
@@ -150,7 +160,7 @@ export function createInterrogation({ replyProvider = localProvider, rng = Math.
       const ctx = { reply, previous, lead, report, rng, used, history: s.replies.map((r) => ({ question: r.question.text, answer: r.text })) }
 
       s.busy = true
-      const reaction = await provider.reaction(ctx)
+      const reaction = await voice().reaction(ctx)
       if (s.phase !== 'question') return getState() // le visiteur est parti pendant l'attente
       say('bot', reaction, 'reaction')
       if (!reply.metrics.reliable && !s.warned) {
@@ -160,7 +170,7 @@ export function createInterrogation({ replyProvider = localProvider, rng = Math.
 
       if (done) {
         const verdict = buildVerdict(report, s.replies)
-        verdict.chute = await provider.punchline({ ...ctx, verdict })
+        verdict.chute = await voice().punchline({ ...ctx, verdict })
         if (s.phase !== 'question') return getState()
         s.verdict = verdict
         s.question = null

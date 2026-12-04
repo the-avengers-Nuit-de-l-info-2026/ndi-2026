@@ -53,16 +53,16 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 | `src/world/*` | **3D.** `state.js` (geometry + mutable per-frame `world`), `actions.js` (game actions), `layout.js` (pure world layout), `Player`, `Guide`, `Avatar`, `Gate`, `RoomWorld` (tour director) |
 | `src/world/props/*` · `src/world/env/*` | 3D objects of each step (registry key = `obj` in `timeline.js`) · themed scenery per room. Contracts are in `props/common.js` and `env/index.js` |
 | `src/ui/*` | **HUD and menus.** `Ui.jsx` (primitives), `Menus.jsx` (title, pause, sheets), `Hud.jsx`, `WorldHud.jsx`, `Immersion.jsx`, `Hotspots.jsx`, `Detective.jsx` (chatbot dialog) |
-| `src/chatbot/*` | **"Humain ou IA ?" detective, pure and offline.** `engine.js` (state machine, 5 to 8 replies, verdict), `signals.js` (scoring), `questions.js` (bank + French lines), `provider.js` (`replyProvider` contract, wordlist, fallback) |
+| `src/chatbot/*` | **"Humain ou IA ?" detective, pure, offline by default.** `engine.js` (state machine, 5 to 8 replies, verdict), `signals.js` (scoring), `questions.js` (bank + French lines), `provider.js` (`replyProvider` contract, wordlist, fallback), `remote.js` (optional LLM provider, calls `/api/detective`) |
 | `src/audio.js` | Procedural Web Audio engine + guide voice (ElevenLabs through `/api/tts` in local dev, recorded lines of `public/voice/` everywhere else, browser TTS as last resort) |
 | `src/services/backend.js` | Firestore: `counters/*` (+1 only) and `wishes/*` ("Vœux pour 2046"). Never throws: returns `null` or `{ error }` |
-| `server/` | Local voice proxy. `voice.js` = pure, tested logic; `index.js` = wiring, ElevenLabs calls, disk cache. **Not deployed**. `record.js` + `record-cli.js` = `npm run voix` (pronunciation lexicon, Piper, mp3) |
+| `server/` | Local proxy for the voice and the detective's LLM. `voice.js`, `detective.js` = pure, tested logic; `index.js` = wiring, ElevenLabs and LLM calls (free: Ollama, Groq, Gemini, OpenRouter; or Claude, chosen in `.env`), disk cache. **Not deployed**. `record.js` + `record-cli.js` = `npm run voix` (pronunciation lexicon, Piper, mp3) |
 | `blender/` | Asset pipeline: `build_*.py` → `public/models/*.glb`, then `compress_models.sh` / `compress_avatars.mjs` |
 | `public/` | `models/` (GLB), `people/` (portraits), `textures/`, `voice/` (recorded guide lines + `index.json`, generated) |
 | `tests/` | Vitest suites; `setup.js` fakes canvas 2D, `drei-mock.js` fakes `useGLTF`/`useTexture` |
 | `firebase.json` · `firestore.rules` | Hosting config and cache headers · security rules (the only backend validation) |
 | `.github/workflows/ci.yml` | Lint → coverage → audit → build on every PR and on `main` |
-| `.claude/` | `skills/greenskill-analyser/` (défi GreenSkill), `commands/` (see below), `agents/` (PR reviewers, read-only), `settings.json` |
+| `.claude/` | `skills/greenskill-analyser/` (défi GreenSkill), `commands/` (see below), `agents/` (PR reviewers, read-only), `hooks/after-pr.mjs` (starts `/review-pr` after a PR is created), `settings.json` |
 
 ## Coding conventions (inferred from the code, follow them)
 
@@ -130,6 +130,8 @@ lowercase, 40 characters at most, no session ID and no random suffix.
   (`gh api -X POST repos/<owner>/<repo>/branches/<old>/rename -f new_name=<new>`); the PR follows the rename.
 - Only delete a remote branch that the current task created. Never delete anyone else's branch.
 - **After opening a PR, always run `/review-pr`.** Merge only when there's no BLOCKER and CI is green.
+  A hook triggers `/review-pr` automatically after PR creation. If it didn't fire, run it yourself before reporting
+  the PR as done.
   `/review-pr` posts one comment review (never an approval); `/fix-review <n>` applies its BLOCKER and MAJOR fixes.
 
 Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
@@ -154,8 +156,9 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 - **Never create or edit the Toyota call file** (`.github/workflows/call-tps-challenge.yml`). A teammate pastes the
   official template as is. Do not edit `ci.yml` without being asked either.
 - **Never read, print or commit `.env`**, and never put a secret in code, tests, docs or commit messages.
-- **No secret may reach the client:** the ElevenLabs key (and any future LLM key) stays in `server/`. Never give a secret
-  a `VITE_` prefix. `VITE_FIREBASE_API_KEY` is the only exception: it is a public web key, protected by `firestore.rules`.
+- **No secret may reach the client:** the ElevenLabs key and the LLM key (`DETECTIVE_API_KEY`, `ANTHROPIC_API_KEY`) stay in `server/`. Never
+  give a secret a `VITE_` prefix. `VITE_FIREBASE_API_KEY` is the only exception: it is a public web key, protected by
+  `firestore.rules`.
 - **Do not edit `.claude/skills/greenskill-analyser/`** without asking first: it is a judged deliverable.
 - Do not add Sonar exclusions, skip tests or lower a quality gate to get green.
 - Do not loosen `firestore.rules` without a matching test and a note in the PR.
@@ -167,7 +170,7 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 | Développez façon TPS (Toyota) | [docs/defis/tps-toyota.md](docs/defis/tps-toyota.md) | Partial: CI, tests and coverage done; call file, Sonar and branch protection missing |
 | GreenSkill (Salvia) | [docs/defis/greenskill.md](docs/defis/greenskill.md) | Done |
 | Designs pro sans designer (Brandak) | [docs/defis/brandak.md](docs/defis/brandak.md) | Not started |
-| To IA or not to BE (Deliwrapp) | [docs/defis/chatbot-detective.md](docs/defis/chatbot-detective.md) | Partial: offline engine, dialog, entry points and tests done (`src/chatbot/`, `src/ui/Detective.jsx`); LLM provider, live trials missing |
+| To IA or not to BE (Deliwrapp) | [docs/defis/chatbot-detective.md](docs/defis/chatbot-detective.md) | Partial: offline engine, dialog, entry points and tests done (`src/chatbot/`, `src/ui/Detective.jsx`); LLM provider wired for local use (`server/detective.js`, `src/chatbot/remote.js`; free or paid model chosen in `.env`), not yet tried with a real model; live trials missing |
 | Le pingouin prend la page ! (KPS) | [docs/defis/pingouin.md](docs/defis/pingouin.md) | To be confirmed (submissions may be closed) |
 
 ## Custom commands
@@ -178,3 +181,5 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 `/review-pr` runs the reviewer subagents of `.claude/agents/` in parallel: `code-reviewer`, `security-reviewer`,
 `test-reviewer` (always), plus `performance-reviewer`, `a11y-ux-reviewer`, `content-reviewer` and
 `defi-compliance-reviewer` when the changed paths call for them. Reviewers never edit, commit or push.
+The PostToolUse hook `.claude/hooks/after-pr.mjs` (registered in `.claude/settings.json`) starts it once per PR,
+right after Claude Code creates the PR; `/fix-review` re-runs the reviewers that had findings after its push.
