@@ -47,7 +47,7 @@ ils sont corrigés par E8.
 | E1 | SonarQube Cloud : Fiabilité D → A, 7 tests sans assertion, avertissements du lint | `fix/sonar-reliability` | 🟢 prête | 13 | 4 h 15 |
 | E1b | SonarQube Cloud : Sécurité C → A (une ligne de `ci.yml`) | `ci/npm-ci-ignore-scripts` | 🟠 prête, **accord et fusion humains** | 1 | 15 min |
 | E2 | Détective hors ligne : finition du verdict et transcriptions | `fix/chatbot-verdict-reasons` | 🟢 prête (le moteur est déjà sur `main`) | 6 | 1 h 45 |
-| E3 | Accessibilité de tout le musée | `feat/a11y-museum` | 🟢 prête | voir E3 | voir E3 |
+| E3 | Accessibilité de tout le musée | `feat/a11y-museum` | 🟢 prête | 16 (lot A) + 5 (lot B) | 6 h + 1 h 45 |
 | E4 | Détective : essai avec un vrai modèle | `feat/chatbot-llm` | 🔴 bloquée : fournisseur et clé | 3 | 1 h |
 | E5 | Intégration Brandak et note explicative | `style/brandak-integration` | 🔴 bloquée : lien du pack | 6 | 3 h |
 | E6 | Mini-jeu Pingu en HTML | `feat/pingu-game` | 🔴 bloquée : défi encore ouvert ? | 8 | 4 h |
@@ -70,6 +70,15 @@ flowchart LR
 
 **E0 → E1 → E2 → E3 → E8 → déploiement.** E1b avance en parallèle et n'attend qu'une fusion humaine.
 E4 à E7 ne sont pas sur le chemin : rien n'est commencé, rien n'est simulé tant qu'ils sont bloqués.
+
+Durée du chemin critique, en tâches de 30 minutes au plus (hors temps de CI et de relecture) : **13 h 30**
+(E1 4 h 15, E2 1 h 45, E3 lot A 6 h, E8 1 h 30). Si le temps manque, on coupe dans cet ordre, sans toucher au reste :
+
+1. le lot lint d'E1 (tâches 1.8 à 1.12, 2 h 05) : aucun point de défi n'en dépend ;
+2. le lot B d'E3 (1 h 45) : constats mineurs ;
+3. les tâches 2.1 et 2.2 d'E2 (55 min) : le verdict a déjà 3 raisons citées.
+
+Chemin court : **10 h 30**.
 
 Ordre imposé par les fichiers partagés : E1 et E2 touchent toutes deux `src/ui/Detective.jsx`, E2 et E3 touchent
 `src/ui/Menus.jsx` et `src/index.css`. Chaque épopée repart donc de `main` **après** la fusion de la précédente.
@@ -233,10 +242,113 @@ site en ligne, après déploiement.
 
 ## E3 · Accessibilité de tout le musée (`feat/a11y-museum`)
 
-Relevé des écarts en cours (audit clavier, focus, sous-titres, animations, contraste, version texte) :
-les tâches sont ajoutées par le commit suivant.
+**But.** Tenir « accessible au plus grand nombre » de bout en bout : visite complète au clavier, focus géré dans
+chaque panneau, tout ce que dit le guide lisible et annoncé, animations réduites partout, contraste AA, et une
+version texte complète qui prend le relais quand la 3D ne peut pas servir.
 
-<!-- e3:taches -->
+**Déjà conforme sur `main`** (relu dans le code) : chemin principal fait de vrais boutons ; Échap ferme les
+panneaux ; la narration du guide passe toujours par `subtitle` ; jetons principaux au-dessus de AA sur `--bg`
+(`--ivory-dim` 11:1, `--gold` 8,4:1, texte des boutons 5,1:1 au moins) ; `lang="fr"` ; `:focus-visible` jamais retiré.
+
+**Écarts relevés** (audit de lecture du 5 décembre, 2 bloquants, 9 majeurs, 9 mineurs).
+
+| # | Gravité | Écart | Où |
+| --- | --- | --- | --- |
+| A1 | bloquant | Page vide si WebGL échoue : aucune barrière d'erreur autour de la scène, aucun repli vers la version texte | `src/App.jsx:109`, `src/main.jsx:42` |
+| A2 | bloquant (à confirmer dans un navigateur) | Le vœu se tape en noir sur fond noir : `textarea` n'hérite pas de la couleur | `src/index.css:38`, `src/ui/Menus.jsx:453` |
+| A3 | majeur | Version texte incomplète : pas les quatre temps nommés, pas les 62 chiffres, personnes fusionnées, pas de crédit de portrait, un personnage fictif marque aussi la personne réelle à côté | `src/App.jsx:37-58` |
+| A4 | majeur | Aucun panneau ne prend le focus à l'ouverture, ne le retient, ni ne le rend à la fermeture | `src/ui/Menus.jsx:82,102,360`, `Hud.jsx:231`, `Immersion.jsx:99`, `WorldHud.jsx:216` |
+| A5 | majeur | Le fond reste tabulable sous un panneau ouvert ; pas de `aria-modal` | `src/App.jsx:115-133` |
+| A6 | majeur | 11 repères invisibles restent dans l'ordre de tabulation | `src/ui/Hotspots.jsx:8-12` |
+| A7 | majeur | Espace sur un bouton met le récit en pause au lieu d'activer le bouton | `src/ui/WorldHud.jsx:166`, `src/ui/Immersion.jsx:84` |
+| A8 | majeur | La caméra ne tourne qu'à la souris ou au doigt | `src/world/Player.jsx:74-94` |
+| A9 | majeur | « Parler à Aurélien » est un texte, pas un bouton : impossible au doigt | `src/ui/Hud.jsx:141` |
+| A10 | majeur | Les quatre temps d'une étape ne sont pas annoncés aux lecteurs d'écran | `src/ui/WorldHud.jsx:42,67,213` |
+| A11 | majeur | Le réglage « Réduire les animations » et `prefers-reduced-motion` ne se rejoignent pas ; l'intro GSAP joue toujours | `src/index.css:936`, `src/ui/Menus.jsx:35`, `src/world/Player.jsx:306` |
+| A12 | majeur | Cibles tactiles sous 44 px (points de frise 15 px, pastilles 28 px, onglets 30 px) | `src/index.css:1185,431,329,1391` |
+| A13 | mineur | Petits textes atténués par opacité (4,5:1 au mieux), texte indicatif sans style, champ du nom sans libellé visible | `src/index.css:1195,1242,1369,446` |
+| A14 | mineur | Zones vivantes montées en même temps que leur texte ; « Tester la voix » sans sous-titre ; voix sans sous-titre à l'ouverture d'une salle | `src/ui/Hud.jsx:23,35`, `src/ui/Menus.jsx:161`, `src/world/actions.js:25` |
+| A15 | mineur | Ctrl+C ouvre la Collection ; onglet « Commandes » incomplet ; état muet non exposé ; curseurs et couleurs mal nommés ; onglets sans flèches | `src/ui/Hud.jsx:65,102`, `src/ui/Menus.jsx:215`, `src/ui/Ui.jsx:118,156,188` |
+| A16 | mineur | Titre de page fixe, pas de repère `main`, scène 3D non masquée aux lecteurs d'écran ; version texte absente du menu pause et sans adresse | `index.html:15`, `src/App.jsx:106`, `src/ui/Menus.jsx:79` |
+
+### Tâches
+
+Lot A : bloquants et majeurs, obligatoire. Lot B : mineurs, seulement si le lot A est vert.
+
+| # | Lot | Tâche = un commit | Écart | Fichiers | Min |
+| --- | --- | --- | --- | --- | --- |
+| 3.1 | A | `fix(ui): rendre lisible la saisie d'un vœu` | A2 | `src/index.css`, `src/ui/Menus.jsx`, `tests/ui.test.jsx` | 15 |
+| 3.2 | A | `feat(app): basculer vers la version texte quand la 3D échoue` (barrière d'erreur, sonde WebGL, message) | A1 | `src/App.jsx`, `src/main.jsx`, `tests/app.test.jsx` | 30 |
+| 3.3 | A | `feat(app): écrire les quatre temps, le chiffre et les personnes dans la version texte` (`TextMuseum` sort dans `src/ui/TextMuseum.jsx`) | A3 | `src/ui/TextMuseum.jsx`, `src/App.jsx`, `tests/app.test.jsx` | 30 |
+| 3.4 | A | `feat(app): créditer les portraits et signaler chaque personnage fictif dans la version texte` | A3 | `src/ui/TextMuseum.jsx`, `tests/app.test.jsx` | 20 |
+| 3.5 | A | `feat(ui): gérer le focus d'un panneau avec useDialog` (focus initial, boucle de Tab, retour à l'ouvreur) | A4 | `src/ui/a11y.js` (nouveau), `tests/a11y.test.jsx` (nouveau) | 30 |
+| 3.6 | A | `feat(ui): brancher useDialog sur tous les panneaux` (`aria-modal`) | A4 | `src/ui/Menus.jsx`, `Hud.jsx`, `Immersion.jsx`, `WorldHud.jsx`, `Detective.jsx`, `tests/ui.test.jsx` | 30 |
+| 3.7 | A | `feat(app): rendre le fond inerte sous un panneau ouvert` | A5 | `src/App.jsx`, `tests/app.test.jsx` | 20 |
+| 3.8 | A | `fix(ui): sortir les repères invisibles de l'ordre de tabulation` | A6 | `src/ui/Hotspots.jsx`, `tests/ui.test.jsx` | 10 |
+| 3.9 | A | `fix(ui): laisser Espace aux boutons qui ont le focus` | A7 | `src/ui/WorldHud.jsx`, `src/ui/Immersion.jsx`, `tests/ui.test.jsx` | 20 |
+| 3.10 | A | `feat(world): tourner le regard au clavier` (fonction pure `stepLook`, sans allocation par image) | A8 | `src/world/Player.jsx`, `src/world/state.js`, `tests/world.test.js` | 30 |
+| 3.11 | A | `feat(ui): faire de « Parler à Aurélien » un bouton` | A9 | `src/ui/Hud.jsx`, `tests/ui.test.jsx` | 15 |
+| 3.12 | A | `feat(ui): annoncer chaque temps du récit` (zone vivante permanente, `aria-current`) | A10, A14 | `src/ui/WorldHud.jsx`, `src/ui/Hud.jsx`, `tests/ui.test.jsx` | 30 |
+| 3.13 | A | `feat(ui): réunir le réglage et prefers-reduced-motion` (`useReducedMotion`, attribut sur `html`, règle CSS) | A11 | `src/ui/a11y.js`, `src/store.js`, `src/index.css`, `tests/a11y.test.jsx`, `tests/setup.js` | 30 |
+| 3.14 | A | `feat(ui): couper l'intro animée et les effets de scène en animations réduites` | A11 | `src/ui/Menus.jsx`, `src/Scene.jsx`, `src/world/Player.jsx`, `tests/ui.test.jsx` | 25 |
+| 3.15 | A | `style(ui): porter les cibles tactiles à 44 px` | A12 | `src/index.css`, `tests/a11y.test.jsx` | 25 |
+| 3.16 | A | Relecture par `a11y-ux-reviewer` **avant** la PR, puis un commit par constat bloquant ou majeur | tous | selon les constats | 30 |
+| 3.17 | B | `style(ui): remonter le contraste des petits textes et du texte indicatif` | A13 | `src/index.css`, `src/ui/Menus.jsx`, `tests/a11y.test.jsx` | 20 |
+| 3.18 | B | `fix(audio): sous-titrer l'essai de voix et couper la voix à l'ouverture d'une salle` | A14 | `src/ui/Menus.jsx`, `src/world/actions.js`, `tests/actions.test.js` | 20 |
+| 3.19 | B | `fix(ui): compléter les commandes et les noms lus par un lecteur d'écran` (garde Ctrl et Cmd, `aria-pressed`, `aria-valuetext`, noms de couleurs, flèches dans les onglets) | A15 | `src/ui/Hud.jsx`, `src/ui/Menus.jsx`, `src/ui/Ui.jsx`, `tests/ui.test.jsx` | 30 |
+| 3.20 | B | `feat(app): titre de page par écran, repère main, version texte en pause et par ?text` | A16 | `src/App.jsx`, `src/ui/Menus.jsx`, `tests/app.test.jsx` | 25 |
+| 3.21 | B | `docs: décrire le parcours au clavier et la version texte` | | `docs/SUJET.md`, `docs/ARCHITECTURE.md`, `CLAUDE.md` (carte des fichiers) | 10 |
+
+### Critères d'acceptation
+
+- [ ] **3D indisponible.** Si la scène lève une erreur ou si `getContext('webgl2')` rend `null`, `App` affiche la
+  version texte et un message qui le dit (test avec une scène factice qui échoue).
+- [ ] **Version texte complète.** 62 titres d'étape ; pour chacune les quatre temps nommés (Avant, Le déclic,
+  Et alors ?, Les personnes) et son chiffre ; chaque personne sur sa propre ligne, « personnage imaginaire »
+  seulement sur les personnages déclarés par `fiction(...)` ; chaque adresse de crédit de `photos.js` présente.
+- [ ] **Focus.** Pour chaque panneau (paramètres, vœux, crédits, collection, personnalisation, pause, détective,
+  fiche de salle) : à l'ouverture le focus est dans le panneau ; Tab depuis le dernier contrôle revient au
+  premier ; Échap ferme et rend le focus à l'ouvreur ; le fond est `inert` (un test paramétré par panneau).
+- [ ] **Clavier seul.** Un test enchaîne, sans événement de souris : titre → commencer → pause → reprendre →
+  ouvrir une salle → étape suivante et précédente → fin → vœux → retour. Le regard tourne au clavier (`stepLook`
+  testé). Aucun repère masqué n'est focalisable. Espace sur un bouton ne met pas le récit en pause.
+- [ ] **Raccourcis existants intacts.** ZQSD, flèches, Maj, E, P, M, C, I, Espace et Échap : les tests actuels
+  passent sans être modifiés ; les nouvelles touches n'entrent en collision avec aucune (test sur la table).
+- [ ] **Sous-titres et annonces.** Changer de temps met le nouveau texte dans une zone `aria-live="polite"` déjà
+  présente dans la page ; la pastille active porte `aria-current`.
+- [ ] **Animations réduites.** Réglage activé **ou** `prefers-reduced-motion` : `html` porte
+  `data-reduce-motion`, l'intro GSAP n'est pas lancée (espion), le réglage prend la valeur du système au premier
+  lancement.
+- [ ] **Contraste AA.** Un test calcule le rapport des paires de jetons utilisées par le HUD et les menus : 4,5:1
+  au moins. `textarea` reçoit une couleur ; plus aucune opacité sous 1 sur un texte de moins de 0,75 rem.
+- [ ] **Cibles.** Les contrôles listés en A12 ont `min-height: 44px` (test sur la feuille de style) ; contrôle à
+  la main sur un écran de 360 px avant la PR.
+- [ ] `a11y-ux-reviewer` : 0 constat bloquant ou majeur avant l'ouverture de la PR.
+- [ ] Fichiers nouveaux couverts à 80 % au moins ; couverture globale ≥ point de départ ; paquets `Scene` et
+  `RoomWorld` toujours chargés à la demande.
+
+**Tests à ajouter.** `tests/a11y.test.jsx` : `useDialog` (focus initial, boucle, retour, ouvreur disparu),
+`useReducedMotion` (réglage, requête média simulée), contraste des jetons, règles CSS attendues.
+`tests/app.test.jsx` : repli quand la 3D échoue, version texte complète, fond inerte, `?text`.
+`tests/ui.test.jsx` : un cas par panneau, repères masqués, Espace sur un bouton, zone vivante des temps,
+bouton « Parler à Aurélien ». `tests/world.test.js` : `stepLook`.
+
+**Risques.**
+
+- `inert` posé sur un mauvais conteneur rend un menu inutilisable : test paramétré par panneau, puis essai à la
+  main du parcours complet avant la PR.
+- Le piège de focus et le verrouillage du pointeur se disputent Échap : l'ordre actuel (`App.jsx:73`) ne change pas.
+- jsdom ne calcule ni mise en page ni couleurs : cibles et contraste réel se vérifient aussi dans un navigateur
+  (Chromium est installé dans l'environnement).
+- A2 doit être confirmé dans un navigateur avant d'être corrigé : le relevé vient d'une lecture du CSS.
+- Tourner au clavier ajoute du travail par image : fonction pure, variables au niveau du module, aucune allocation.
+
+**Hors périmètre.** Contraste des textes posés directement sur la scène 3D (dépend du décor) ; essais avec un vrai
+lecteur d'écran (NVDA, VoiceOver, TalkBack) : à faire par l'équipe.
+
+**Dépendances.** E2 fusionnée (`Menus.jsx`, `index.css`). Changement de structure prévu : `TextMuseum` quitte
+`src/App.jsx` pour `src/ui/TextMuseum.jsx`, et un module `src/ui/a11y.js` apparaît.
+**Estimation : lot A 6 h, lot B 1 h 45.**
 
 ---
 
