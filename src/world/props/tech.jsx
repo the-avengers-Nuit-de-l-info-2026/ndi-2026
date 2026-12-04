@@ -773,6 +773,17 @@ function drawPerson(ctx, x, y, w, h, p, speak) {
   ctx.fill()
 }
 
+/** Image qui saute (connexion perdue) : bandes décalées et lignes colorées. */
+function glitchTile(ctx, x, y, w, h, seed) {
+  const r = rng(seed)
+for (let k = 0; k < 7; k++) {
+  const yy = y + r() * h
+  ctx.drawImage(ctx.canvas, x, yy, w, 8, x + (r() - 0.5) * 40, yy, w, 8)
+  ctx.fillStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},255,0.25)`
+  ctx.fillRect(x, y + r() * h, w, 3)
+}
+}
+
 function drawVisioTile(ctx, x, y, w, h, p, i, s) {
   const { beat, bt, time } = s
   ctx.save()
@@ -788,15 +799,7 @@ function drawVisioTile(ctx, x, y, w, h, p, i, s) {
     T(ctx, 'Pas de connexion', x + w / 2, y + h * 0.78, 20, '#b4b8bf', 600, 'center')
   } else {
     drawPerson(ctx, x, y, w, h, p, p.prof ? time : 0)
-    if (lostT >= 0) {
-      const r = rng(Math.floor(time * 12) + i)
-      for (let k = 0; k < 7; k++) {
-        const yy = y + r() * h
-        ctx.drawImage(ctx.canvas, x, yy, w, 8, x + (r() - 0.5) * 40, yy, w, 8)
-        ctx.fillStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},255,0.25)`
-        ctx.fillRect(x, y + r() * h, w, 3)
-      }
-    }
+    if (lostT >= 0) glitchTile(ctx, x, y, w, h, Math.floor(time * 12) + i)
   }
   ctx.restore()
   const lost = lostT >= 0.45
@@ -1224,6 +1227,15 @@ function voSince(beat, bt) {
   return last < 0 ? 99 : bt - last
 }
 
+/** Touches de l'icône calculatrice : 3 × 3, la dernière colonne en orange. */
+function calcKeys(ctx, x, y, s) {
+  for (let r = 0; r < 3; r++) {
+    for (let k = 0; k < 3; k++) {
+      dot(ctx, x + s * (0.25 + k * 0.25), y + s * (0.3 + r * 0.22), s * 0.085, k === 2 ? '#f59e0b' : '#6b7280')
+    }
+  }
+}
+
 function appIcon(ctx, kind, x, y, s) {
   const BG = {
     camera: ['#e5e7eb', '#9ca3af'], photos: ['#ffffff', '#eeeeee'], weather: ['#60a5fa', '#2563eb'], clock: ['#262626', '#000'],
@@ -1302,7 +1314,7 @@ function appIcon(ctx, kind, x, y, s) {
       dot(ctx, cx, cy, s * 0.13, '#d4d4d8')
       break
     case 'calc':
-      for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) dot(ctx, x + s * (0.25 + k * 0.25), y + s * (0.3 + r * 0.22), s * 0.085, k === 2 ? '#f59e0b' : '#6b7280')
+      calcKeys(ctx, x, y, s)
       break
     case 'books':
       ctx.fillStyle = W
