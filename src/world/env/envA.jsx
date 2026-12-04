@@ -3099,6 +3099,15 @@ function lightPlaneGeo(c = '#f4f4f2', stripe = '#2f6aa0') {
   return K.single(k)
 }
 
+/** Bout de motrice : nez profilé, phares, pantographe (nose = 1 en tête, −1 en queue). */
+function trainNose(K, k, nose, z0, z1, mid, body) {
+  const nz = nose > 0 ? z1 - 3.5 : z0 + 3.5
+  K.box(k, 0, 0.95, nz, 2.9, 3.0, 7, { tw: 0.75, td: 0.12, sz: -nose * 2.9, c: body })
+  for (const s of [-1, 1]) K.box(k, s * 0.95, 1.2, nose > 0 ? z1 - 0.1 : z0 + 0.1, 0.45, 0.16, 0.12, { c: '#ffffff', e: E.warm })
+  K.box(k, 0, 3.92, mid, 0.7, 0.3, 3, { c: '#33363a' })
+  K.rod(k, 0, 4.2, mid, 0, 5.0, mid - nose * 1.2, 0.04, 4, { c: '#55585c' })
+}
+
 /** Rame à grande vitesse (motrices profilées aux deux bouts), centrée sur l'origine, vers +z. */
 function trainGeo(n = 8, body = '#e8eaeb', band = '#33507a') {
   const K = new Kit()
@@ -3114,13 +3123,8 @@ function trainGeo(n = 8, body = '#e8eaeb', band = '#33507a') {
     const bz0 = nose < 0 ? z0 + 7 : z0
     const bz1 = nose > 0 ? z1 - 7 : z1
     K.box(k, 0, 0.95, (bz0 + bz1) / 2, 2.9, 3.0, bz1 - bz0, { tw: 0.92, c: body })
-    if (nose) {
-      const nz = nose > 0 ? z1 - 3.5 : z0 + 3.5
-      K.box(k, 0, 0.95, nz, 2.9, 3.0, 7, { tw: 0.75, td: 0.12, sz: -nose * 2.9, c: body })
-      for (const s of [-1, 1]) K.box(k, s * 0.95, 1.2, nose > 0 ? z1 - 0.1 : z0 + 0.1, 0.45, 0.16, 0.12, { c: '#ffffff', e: E.warm })
-      K.box(k, 0, 3.92, (bz0 + bz1) / 2, 0.7, 0.3, 3, { c: '#33363a' })
-      K.rod(k, 0, 4.2, (bz0 + bz1) / 2, 0, 5.0, (bz0 + bz1) / 2 - nose * 1.2, 0.04, 4, { c: '#55585c' })
-    } else for (const s of [-1, 1]) K.box(k, s * 1.455, 2.0, zc, 0.03, 0.75, L - 2.4, { c: '#1d232b', top: false })
+    if (nose) trainNose(K, k, nose, z0, z1, (bz0 + bz1) / 2, body)
+    else for (const s of [-1, 1]) K.box(k, s * 1.455, 2.0, zc, 0.03, 0.75, L - 2.4, { c: '#1d232b', top: false })
     for (const s of [-1, 1]) K.box(k, s * 1.46, 1.45, zc, 0.03, 0.18, L - 0.4, { c: band, top: false })
     for (const e of [z0 + 2.4, z1 - 2.4]) K.box(k, 0, 0.2, e, 2.4, 0.75, 3, { c: '#2a2c2e' })
   }
