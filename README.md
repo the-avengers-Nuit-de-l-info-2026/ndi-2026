@@ -18,10 +18,25 @@ au futur imaginé.
 
 **En ligne : https://nuitdinfo-fce77.web.app**
 
-## Défi GreenSkill (éco-conception)
+Équipe **the-avengers**. Sujet national : « Le musée des réussites de l'Humanité » ([notre réponse](docs/SUJET.md)).
+Documentation : [architecture](docs/ARCHITECTURE.md) · [défis](docs/defis/README.md) · [feuille de route](docs/ROADMAP.md).
+Pour contribuer : [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) (nommage des branches, commits, PR) et, avec
+Claude Code, [CLAUDE.md](CLAUDE.md).
 
-Une skill Claude `/greenskill-analyser` détecte et corrige le code qui gaspille CPU, mémoire, réseau ou GPU :
-voir [docs/greenskill/README.md](docs/greenskill/README.md) et le [rapport appliqué au musée](docs/greenskill/rapport-musee.md).
+## Défis relevés
+
+| Défi | En une ligne | Fiche |
+| --- | --- | --- |
+| Développez façon TPS (Toyota) | Discipline de production : CI, tests, couverture, petits commits, Kaizen | [tps-toyota.md](docs/defis/tps-toyota.md) |
+| GreenSkill (Salvia Développement) | La skill `/greenskill-analyser` détecte et corrige le code qui gaspille CPU, mémoire, réseau ou GPU | [greenskill.md](docs/defis/greenskill.md) |
+| Des designs pro, sans designer (Brandak) | Quelques designs du pack, intégrés là où ils servent, dont un détourné | [brandak.md](docs/defis/brandak.md) |
+| To IA or not to BE (Deliwrapp & Co) | Un détective qui décide, en 5 à 8 questions, si le visiteur est humain ou IA | [chatbot-detective.md](docs/defis/chatbot-detective.md) |
+| Le pingouin prend la page ! (KPS / ESIEA) | Un mini-jeu où les éléments HTML sont le décor (statut à confirmer) | [pingouin.md](docs/defis/pingouin.md) |
+
+L'état d'avancement de chaque défi est tenu dans [docs/defis/README.md](docs/defis/README.md).
+
+GreenSkill en détail : [docs/greenskill/README.md](docs/greenskill/README.md) et le
+[rapport appliqué au musée](docs/greenskill/rapport-musee.md).
 
 ## Lancer en local
 
@@ -30,7 +45,33 @@ npm install
 npm run dev
 ```
 
-Ouvrir http://localhost:5173 (interface + petit serveur de voix lancés ensemble).
+Ouvrir http://localhost:5173 (interface + petit serveur de voix lancés ensemble). Node 22, comme la CI.
+
+`npm run dev:web` lance l'interface seule (voix du navigateur) et `npm run dev:voix` le serveur de voix seul.
+
+## Qualité : lint, tests, couverture
+
+```bash
+npm run lint
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run coverage
+```
+
+```bash
+npm run build
+```
+
+- `npm run coverage` écrit le rapport LCOV dans `coverage/lcov.info`.
+- La CI (`.github/workflows/ci.yml`) lance sur chaque pull request et sur `main` : lint, tests avec couverture,
+  `npm audit --audit-level=high` et build.
+- Une contribution est prête quand ces commandes passent et qu'un test couvre le changement
+  (détail dans [CLAUDE.md](CLAUDE.md)).
 
 ## Architecture (100 % gratuite)
 
@@ -63,6 +104,10 @@ npx firebase deploy --project nuitdinfo-fce77
 
 (déploie le site et les règles Firestore ; `npx firebase login` une première fois).
 
+Avant `npm run build`, renseigner `VITE_FIREBASE_API_KEY` dans `.env` (voir `.env.example`) : sans cette clé,
+le site déployé n'affiche ni les compteurs ni le mur des vœux. Le serveur de voix n'est pas déployé : en ligne,
+le guide utilise la voix du navigateur.
+
 ## Voix ElevenLabs (en local)
 
 1. Copier `.env.example` en `.env`.
@@ -76,16 +121,19 @@ secours : la meilleure voix masculine française disponible (« Natural/Online �
 ## Commandes
 
 ZQSD / flèches : se déplacer · Maj : courir · E : lire une œuvre, parler au guide ou entrer dans un portail ·
-Échap : pause · M : couper la voix · C : collection.
+Échap ou P : pause · M : couper la voix · C : collection.
 Dans un monde : glisser pour regarder · Espace : pause · ← → : étapes · Échap : revenir au musée.
 Mobile : joystick à gauche, glisser à droite pour regarder.
 
 ## Contenu et modèles
 
-- Textes des salles : `src/data/rooms.js` ; frise 2006 → 2046 : `src/data/timeline.js` ; visite des mondes : `src/data/tour.js`.
+- Textes des salles : `src/data/rooms.js` ; frise 2006 → 2046 : `src/data/timeline.js` ; visite des mondes : `src/data/tour.js` ;
+  répliques du guide : `src/data/script.js` ; crédits des portraits : `src/data/photos.js`.
 - Scripts Blender (`blender/`) : architecture, avatars, et `build_animations.py` pour ajouter les animations
   capturées de la « Universal Animation Library » de Quaternius (CC0) dans `public/models/avatar_anims.glb`.
   Sans ce fichier, la marche est calculée (cinématique inverse, pieds posés au sol).
+- Après un export Blender, compresser les modèles : `bash blender/compress_models.sh` (WebP + meshopt ; les
+  avatars sont compressés sans perte par `blender/compress_avatars.mjs`).
 
 ## Crédits
 

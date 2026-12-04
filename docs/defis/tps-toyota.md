@@ -1,0 +1,143 @@
+# Défi « Développez façon TPS » (Toyota TMMF)
+
+Le défi note la **discipline de production**, pas les fonctionnalités : qualité intégrée, petits lots,
+amélioration continue. Classement : https://haingue.github.io/nuitdelinfo2026/
+
+## Exigences (checklist)
+
+État vérifié le 4 décembre 2026 sur `main` (`87887db`).
+
+- [x] Dépôt GitHub **public**
+- [ ] Branche `main` **protégée** : merge bloqué si le Quality Gate SonarCloud est rouge
+- [ ] **Fichier d'appel officiel Toyota** présent : 3 lignes, **identique au modèle, jamais modifié**, avec notre empreinte d'inscription
+- [ ] Secret **`SONAR_TOKEN`** (jeton de l'équipe) enregistré dans le dépôt (non vérifiable depuis le code)
+- [x] **Au moins 20 commits** pendant la nuit (76 commits datés du 4 décembre ; horaires officiels de la nuit à confirmer)
+- [x] **Tests** : 295 tests Vitest, 19 fichiers
+- [x] **Rapport de couverture LCOV** : `coverage/lcov.info` (93,7 % des lignes)
+
+## Critères du jury
+
+| Critère | Ce qui compte | Où nous en sommes |
+| --- | --- | --- |
+| Statut du Quality Gate | vert sur `main` | inconnu : aucun scan SonarCloud n'a encore tourné |
+| Tests | présents et qui passent | 295 tests verts |
+| Couverture | rapport LCOV lu par Sonar | rapport produit ; lecture par Sonar à vérifier |
+| Régularité des commits | des commits répartis sur toute la nuit, pas un gros paquet à la fin | voir « Discipline de commit » |
+| Trajectoire Kaizen | les indicateurs s'améliorent au fil des scans | voir le journal Kaizen |
+
+## Notre réponse / architecture
+
+| Principe TPS | Ce que nous faisons |
+| --- | --- |
+| **Poka-yoke** (anti-erreur) | `ci.yml` bloque chaque PR : lint, tests avec couverture, `npm audit --audit-level=high`, build |
+| **Jidoka** (arrêt à la source) | Une PR rouge n'est pas fusionnée ; on corrige la cause, on n'ajoute ni exclusion Sonar ni test désactivé |
+| **Flux en petits lots** | Un commit par changement logique, une PR par sujet, messages au format Conventional Commits |
+| **Kaizen** | Chaque palier (couverture, complexité, vulnérabilités) est mesuré avant et après, et consigné ci-dessous |
+| **Genchi genbutsu** (aller voir) | Les chiffres viennent d'une commande relancée, jamais d'une estimation |
+
+`ci.yml` est notre garde-fou. Le scan officiel Toyota est un **second** workflow, séparé, fourni par le défi.
+
+## Fichiers concernés
+
+| Fichier | Rôle |
+| --- | --- |
+| `.github/workflows/ci.yml` | Garde-fous de l'équipe, sur chaque PR et sur `main` |
+| `.github/workflows/call-tps-challenge.yml` | Fichier d'appel Toyota. **Absent.** Nom repris du commentaire de `ci.yml`, à confirmer avec le modèle officiel |
+| `vite.config.js` | Configuration Vitest : couverture V8, rapports `text-summary` et `lcov`, périmètre analysé |
+| `tests/` | Les 19 fichiers de tests |
+| `package.json` | Scripts `lint`, `test`, `coverage`, `build` ; `overrides` de sécurité |
+| `sonar-project.properties` | **Absent.** À créer seulement si le workflow Toyota le demande (voir plus bas) |
+
+## Statut
+
+🟠 **Partiel.** La qualité locale est en place et verte. Tout ce qui relie le dépôt au défi (fichier d'appel,
+SonarCloud, protection de branche) reste à faire : sans cela le défi vaut zéro.
+
+## Reste à faire
+
+Dans cet ordre. Les quatre premières lignes sont faites **à la main par un membre de l'équipe** : ni Claude ni un
+script ne crée ou ne modifie le fichier d'appel.
+
+1. [ ] **Fichier d'appel** : copier le modèle Toyota de 3 lignes, avec notre empreinte, dans `.github/workflows/`.
+   Ne rien changer : ni nom, ni espace, ni commentaire. Le commiter seul (`ci(tps): add official Toyota call file`).
+2. [ ] **SonarCloud** : importer le dépôt dans l'organisation de l'équipe et **désactiver l'analyse automatique**
+   (elle entre en conflit avec une analyse lancée par un workflow).
+3. [ ] **`SONAR_TOKEN`** : GitHub → Settings → Secrets and variables → Actions → New repository secret.
+   Le jeton ne se colle nulle part ailleurs (ni code, ni doc, ni message).
+4. [ ] **Premier scan** : fusionner sur `main`, ouvrir l'onglet Actions, lire le journal du workflow Toyota.
+5. [ ] **Chemin de couverture** : vérifier dans SonarCloud (Measures → Coverage) que la couverture n'est pas à 0 %.
+   Voir « Couverture : le point à vérifier ».
+6. [ ] **Protection de `main`** : Settings → Branches (ou Rulesets) :
+   - pull request obligatoire avant merge ;
+   - checks requis : `Lint, tests, audit, build` (job de `ci.yml`) et le check du Quality Gate SonarCloud
+     (son nom exact se lit sur la première PR analysée) ;
+   - pas de push direct ni de push forcé.
+7. [ ] Vérifier que l'équipe apparaît sur le classement.
+8. [ ] Tenir le journal Kaizen après chaque palier (`/kaizen`).
+
+### Couverture : le point à vérifier
+
+- Vitest écrit `coverage/lcov.info` (dossier par défaut), avec des chemins relatifs à la racine (`SF:src/...`).
+- Aujourd'hui, **rien dans le dépôt n'indique ce chemin à Sonar**, et le rapport est produit dans le job de
+  `ci.yml`, pas dans celui du workflow Toyota. Deux cas :
+  - le workflow Toyota lance lui-même les tests et connaît le chemin : rien à faire ;
+  - sinon la couverture sera à 0 % sur SonarCloud. Il faudra alors suivre la documentation du défi. La piste
+    habituelle est un `sonar-project.properties` à la racine :
+
+    ```properties
+    # PISTE À VALIDER avec la documentation Toyota avant de créer ce fichier.
+    sonar.javascript.lcov.reportPaths=coverage/lcov.info
+    sonar.tests=tests
+    ```
+
+- Ne jamais corriger une couverture basse par des exclusions : ajouter des tests.
+
+## Discipline de commit
+
+- **Format** : `type(portée): résumé à l'impératif`. Types : `feat`, `fix`, `docs`, `test`, `refactor`, `perf`,
+  `chore`, `ci`. Exemple : `fix(world): garder le joueur dans le couloir du hall`.
+- **Taille** : un commit = une idée, qui passe `npm run lint` et `npm test`.
+- **Rythme** : commiter dès qu'une étape est verte, au moins une fois par heure de travail. Pas de gros commit de fin de nuit.
+- **Flux** : branche → PR → CI verte → merge. Jamais de push direct ni forcé sur `main`.
+- **Avant chaque PR** : `/preflight`.
+
+Mesurer la régularité (nombre de commits par heure) :
+
+```bash
+git log --date=format:'%d/%m %Hh' --format='%ad' | sort | uniq -c
+```
+
+## Journal Kaizen
+
+Une ligne par palier. Les heures sont celles de la fusion (heure de Paris). `/kaizen` ajoute une ligne à la fin
+du tableau « Entrées » (le repère `kaizen:fin` marque cette fin : ne pas le supprimer).
+
+### Modèle d'entrée
+
+```markdown
+| JJ/MM HH:MM | Constat mesuré (le problème) | Cause | Action | Indicateur : avant → après | PR |
+```
+
+### Entrées
+
+| Quand | Constat | Cause | Action | Avant → après | PR |
+| --- | --- | --- | --- | --- | --- |
+| 04/12 07:31 | Pas de tests ni de CI ; 4 vulnérabilités hautes | Aucun outillage qualité au départ | Vitest + LCOV, `ci.yml`, `overrides` sur `@grpc/grpc-js` | 81 tests ajoutés ; vulnérabilités hautes 4 → 0 | [#2](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/2) |
+| 04/12 09:10 | Couverture à 2 % | Objets 3D, décors et interface non testés | Tests de rendu sans WebGL | Couverture 2 % → 77 % | [#5](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/5) |
+| 04/12 10:39 | Bugs et regex à risque (ReDoS) relevés par SonarJS en local | Non consignée | Corrections ciblées, tests du moteur audio et de la visite | Couverture 77 % → 85 % ; 227 tests | [#6](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/6) |
+| 04/12 14:12 | Outils hors application non couverts | Scripts en ligne de commande jamais importés par les tests | Tests des outils et de la galerie 3D | Couverture 85 % → 94 % | [#8](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/8) |
+| 04/12 19:33 | 176 ternaires imbriquées | Conditions empilées dans les objets 3D | Tables de correspondance et fonctions nommées | Ternaires imbriquées 176 → 0 | [#10](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/10), [#12](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/12) |
+| 04/12 21:21 | 53 fonctions au-dessus du seuil de complexité cognitive (15) | Fonctions de construction 3D trop longues | Découpage en fonctions nommées, rendu identique vérifié par empreintes | #13 : 11 fonctions repassées sous le seuil ; #14 : 53 → 38 ; 295 tests ; 93,7 % des lignes | [#13](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/13), [#14](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/14) |
+
+<!-- kaizen:fin -->
+
+## Preuves à fournir
+
+- [ ] Lien du dépôt public : https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026
+- [ ] Capture de la protection de `main` (checks requis visibles)
+- [ ] Capture d'une PR bloquée par un check rouge, puis débloquée
+- [ ] Lien du tableau de bord SonarCloud avec le Quality Gate vert
+- [ ] Ligne de l'équipe sur le classement : https://haingue.github.io/nuitdelinfo2026/
+- [ ] Sortie de `npm run coverage` (résumé) et artefact `coverage` de la CI
+- [ ] Graphe des commits (Insights → Commits) et sortie de la commande de régularité ci-dessus
+- [ ] Ce journal Kaizen
