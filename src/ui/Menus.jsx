@@ -4,7 +4,7 @@ import { audio } from '../audio'
 import { DEFAULT_PROFILE, useGame, useSettings } from '../store'
 import { ROMAN, ROOMS } from '../data/rooms'
 import { PHOTOS } from '../data/photos'
-import { GUIDE_NAME } from '../data/script'
+import { GUIDE_NAME, voiceTest } from '../data/script'
 import { openDetective, quitToTitle, resume, startGame } from '../world/actions'
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
 import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field, tick } from './Ui'
@@ -12,6 +12,21 @@ import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field, tic
 const fmt = (n) => n.toLocaleString('fr-FR')
 
 /* ---------- Menu principal ---------- */
+
+/** Ce que l'interface dit de la voix du guide, selon le moteur actif (`voiceEngine`). */
+const VOICE_ENGINES = {
+  elevenlabs: { name: 'ElevenLabs', hint: 'ElevenLabs', note: 'La voix naturelle ElevenLabs est active.' },
+  recorded: {
+    name: 'voix enregistrée',
+    hint: 'Enregistrée',
+    note: 'Voix enregistrée : la même sur tous les appareils, sans connexion à un service de synthèse.',
+  },
+  browser: {
+    name: 'voix du navigateur',
+    hint: 'Navigateur',
+    note: 'Aucun enregistrement disponible : la voix du navigateur est utilisée. Si elle reste muette, les sous-titres disent tout.',
+  },
+}
 
 export function TitleMenu() {
   const root = useRef(null)
@@ -22,6 +37,7 @@ export function TitleMenu() {
 
   useEffect(() => {
     let live = true
+    audio.fetchStatus() // annonce la bonne voix dès l'écran titre, sans attendre le premier clic
     readCount('visits').then((n) => live && setVisits(n))
     return () => {
       live = false
@@ -62,8 +78,8 @@ export function TitleMenu() {
         <Btn onClick={() => setOverlay('credits')}>Crédits</Btn>
       </nav>
       <p className="title__status">
-        <span className={`dot ${engine === 'elevenlabs' ? 'dot--on' : ''}`} />
-        Voix de {GUIDE_NAME} : {engine === 'elevenlabs' ? 'ElevenLabs' : 'voix du navigateur'}
+        <span className={`dot ${engine === 'elevenlabs' || engine === 'recorded' ? 'dot--on' : ''}`} />
+        Voix de {GUIDE_NAME} : {VOICE_ENGINES[engine]?.name ?? VOICE_ENGINES.browser.name}
         {visits > 0 && (
           <span className="title__visits">
             · {fmt(visits)} {visits > 1 ? 'visites' : 'visite'} du musée
@@ -152,13 +168,9 @@ export function SettingsSheet({ onClose }) {
           <Slider label="Musique" value={s.music} onChange={(v) => set('music', v)} format={pct} />
           <Slider label="Voix du guide" value={s.voice} onChange={(v) => set('voice', v)} format={pct} />
           <Slider label="Effets (pas, interface)" value={s.sfx} onChange={(v) => set('sfx', v)} format={pct} />
-          <Field label="Voix du guide" hint={engine === 'elevenlabs' ? 'ElevenLabs' : 'Navigateur'}>
-            <p className="note">
-              {engine === 'elevenlabs'
-                ? 'La voix naturelle ElevenLabs est active.'
-                : 'Clé ElevenLabs absente : voix du navigateur utilisée. Ajoutez la clé dans le fichier .env pour la voix naturelle.'}
-            </p>
-            <Btn onClick={() => audio.speak(`Bonjour, je suis ${GUIDE_NAME}, votre guide au musée de l'avenir.`)}>
+          <Field label="Voix du guide" hint={(VOICE_ENGINES[engine] ?? VOICE_ENGINES.browser).hint}>
+            <p className="note">{(VOICE_ENGINES[engine] ?? VOICE_ENGINES.browser).note}</p>
+            <Btn onClick={() => audio.speak(voiceTest)}>
               Tester la voix
             </Btn>
           </Field>
@@ -514,7 +526,8 @@ export function CreditsSheet({ onClose }) {
         l’Humanité entre 2006 et 2046.
       </p>
       <p className="note">
-        React, Three.js, GSAP et ElevenLabs pour la voix du guide. Musique et bruitages générés dans le navigateur.
+        React, Three.js et GSAP. Voix du guide : synthèse Piper, voix « UPMC Pierre » (données UPMC et MaryTTS,
+        licence CC BY-SA 4.0). Musique et bruitages générés dans le navigateur.
         Compteurs de visites et vœux pour 2046 : Cloud Firestore.
       </p>
       <p className="note">
