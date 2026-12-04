@@ -61,7 +61,8 @@ nothing else:
 3. exactly one line `Verdict: PASS | PASS WITH COMMENTS | CHANGES REQUESTED`, followed by a one-line summary.
 
 No preamble, no "how I checked", no "other checks" section, no list of what was fine: the merged review is read by
-people in a hurry. If you must say what you verified, it goes in the one-line summary.
+people in a hurry. If you must say what you verified, it goes in the one-line summary. The `Verdict:` line is the
+**last line** of your answer: nothing comes after it.
 
 Any `BLOCKER` or `MAJOR` → `CHANGES REQUESTED`. Only `MINOR` / `NIT` → `PASS WITH COMMENTS`. Nothing → `PASS`.
 
