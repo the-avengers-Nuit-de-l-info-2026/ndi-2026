@@ -34,6 +34,13 @@ for (const s of ['l', 'r']) {
     [`hand_${s}`]: `Bip01_${S}_Hand`,
   })
 }
+// côtés et clés d'os par côté, construits une fois : aucune chaîne ni tableau recréé à chaque image
+const SIDES = ['l', 'r']
+const K = {}
+for (const s of SIDES) {
+  K[s] = {}
+  for (const b of ['thigh', 'calf', 'foot', 'toe', 'clav', 'arm', 'fore', 'hand']) K[s][b] = `${b}_${s}`
+}
 const FINGERS = ['1', '11', '12', '2', '21', '22', '3', '31', '32', '4', '41', '42']
 const THUMB = ['0', '01', '02']
 
@@ -85,7 +92,7 @@ const q2 = new THREE.Quaternion()
 const q3 = new THREE.Quaternion()
 
 const lerpPose = (cur, want, k) => {
-  for (const side of ['l', 'r']) for (const key in want[side]) cur[side][key] += (want[side][key] - cur[side][key]) * k
+  for (const side of SIDES) for (const key in want[side]) cur[side][key] += (want[side][key] - cur[side][key]) * k
 }
 const copyPose = (p) => ({ l: { ...p.l }, r: { ...p.r } })
 
@@ -128,7 +135,9 @@ export default function GuideModel({ motion }) {
       for (const f of FINGERS) if (bones[`Bip01_${S}_Finger${f}`]) fingers[s].push(bones[`Bip01_${S}_Finger${f}`])
       fingers[s].thumb = THUMB.map((f) => bones[`Bip01_${S}_Finger${f}`]).filter(Boolean)
     }
-    return { obj, bones, get, legs, head, morph, fingers }
+    // morphs de clignement : repérés une fois, pas de recherche de sous-chaîne à chaque image
+    const blink = new Set(Object.keys(morph).filter((n) => n.includes('Blink'))) // greenskill-ignore : une fois, dans useMemo
+    return { obj, bones, get, legs, head, morph, blink, fingers }
   }, [scene])
 
   const st = useRef({
@@ -171,11 +180,8 @@ export default function GuideModel({ motion }) {
       b.quaternion.copy(tq)
     }
     const R = (q, ax, a) => q.setFromAxisAngle(ax, a)
-    const C = (...qs) => {
-      const out = qs[0]
-      for (let i = 1; i < qs.length; i++) out.multiply(qs[i])
-      return out
-    }
+    // 2 ou 3 rotations composées dans la première, sans tableau « ...qs » alloué à chaque appel
+    const C = (a, b, c) => (c ? a.multiply(b).multiply(c) : a.multiply(b))
 
     // ---------------- marche (pieds posés au sol, IK à deux os) ----------------
     const w = ss(sp, 0.05, 0.7)
@@ -233,10 +239,10 @@ export default function GuideModel({ motion }) {
       const k = Math.PI - Math.acos(clamp((la * la + lb * lb - d * d) / (2 * la * lb), -1, 1))
       const al = Math.acos(clamp((la * la + d * d - lb * lb) / (2 * la * d), -1, 1))
       const th = -(Math.atan2(f.x, v) + al)
-      rot(`thigh_${side}`, C(R(q1, AX, th), R(q2, AZ, -roll - sway * swayK), R(q3, AY, -yaw)))
-      rot(`calf_${side}`, R(q1, AX, k))
-      rot(`foot_${side}`, R(q1, AX, f.pitch - (th + k)))
-      rot(`toe_${side}`, R(q1, AX, -f.toe))
+      rot(K[side].thigh, C(R(q1, AX, th), R(q2, AZ, -roll - sway * swayK), R(q3, AY, -yaw)))
+      rot(K[side].calf, R(q1, AX, k))
+      rot(K[side].foot, R(q1, AX, f.pitch - (th + k)))
+      rot(K[side].toe, R(q1, AX, -f.toe))
     }
     solve('l', fl, 1)
     solve('r', fr, 1)
@@ -275,15 +281,15 @@ export default function GuideModel({ motion }) {
       const g = P[side]
       const a = g.a + (side === 'l' ? swing : -swing) - beatK * 0.08
       const f = g.f
-      rot(`clav_${side}`, R(q1, AZ, sg * -0.02 * beatK))
+      rot(K[side].clav, R(q1, AZ, sg * -0.02 * beatK))
       // abaisser le bras de la pose en A et l'écarter (f), le balancer (a) : axes du personnage ;
       // puis rotation de l'humérus sur lui-même (y), le coude et le poignet : axes propres des os
-      rot(`arm_${side}`, C(R(q1, AX, a), R(q2, AZ, sg * (-ARM_DOWN + f))))
-      get(`arm_${side}`).quaternion.multiply(R(q1, AX, sg * g.y * TWIST))
+      rot(K[side].arm, C(R(q1, AX, a), R(q2, AZ, sg * (-ARM_DOWN + f))))
+      get(K[side].arm).quaternion.multiply(R(q1, AX, sg * g.y * TWIST))
       const bend = g.e + ELBOW_REST - (side === 'l' ? Math.max(0, -swing) : Math.max(0, swing)) * 0.6 * w - beatK * 0.18
-      const fore = get(`fore_${side}`)
+      const fore = get(K[side].fore)
       fore.quaternion.copy(fore.userData.rest).multiply(R(q1, AZ, bend))
-      const hand = get(`hand_${side}`)
+      const hand = get(K[side].hand)
       hand.quaternion.copy(hand.userData.rest).multiply(R(q1, AZ, g.w * 0.6 + 0.1))
       // doigts : repli local autour de leur axe Z
       const curl = g.c
@@ -349,7 +355,7 @@ export default function GuideModel({ motion }) {
       const k = 1 - Math.exp(-dt * 22)
       for (const name in rig.morph) {
         const i = rig.morph[name]
-        inf[i] += ((W[name] || 0) - inf[i]) * (name.includes('Blink') ? 1 : k)
+        inf[i] += ((W[name] || 0) - inf[i]) * (rig.blink.has(name) ? 1 : k)
       }
     }
   })
