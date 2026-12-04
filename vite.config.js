@@ -15,6 +15,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['tests/**/*.test.{js,jsx}'],
     restoreMocks: true,
+    setupFiles: ['tests/setup.js'],
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'lcov'],
