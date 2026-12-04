@@ -161,13 +161,15 @@ function formules({ text, question }) {
   return null
 }
 
-const HEDGES = ['ca depend', 'cela depend', "d'un cote", "de l'autre", 'les deux', "ni l'un ni l'autre", 'chacun ses gouts', 'question de gout', 'subjectif', 'pas de bonne reponse', 'pas de mauvaise reponse', 'certains', "d'autres", 'avantages', 'inconvenients', 'nuance', 'a la fois', 'selon les', 'difficile a dire', 'difficile de trancher', 'peut-etre', "pas d'avis", 'aucun avis', 'neutre']
+// « les deux » ne refuse de trancher que si l'on demandait de choisir : ailleurs, c'est un simple « tous les deux »
+const NO_PICK = ['les deux', "ni l'un ni l'autre"]
+const HEDGES = ['ca depend', 'cela depend', "d'un cote", "de l'autre", 'chacun ses gouts', 'question de gout', 'subjectif', 'pas de bonne reponse', 'pas de mauvaise reponse', 'certains', "d'autres", 'avantages', 'inconvenients', 'nuance', 'a la fois', 'selon les', 'difficile a dire', 'difficile de trancher', 'peut-etre', "pas d'avis", 'aucun avis', 'neutre']
 const BLUNT = ['crime', 'progres', 'pour', 'contre', 'jamais', 'toujours', 'evidemment', 'carrement', 'beurk', 'horreur', 'sacrilege', 'team', 'chocolatine', 'heresie', 'oui', 'non', 'grave', 'clairement', 'adore', 'deteste']
 
 function prudence({ text, question }) {
   const f = flat(text)
-  const hedges = count(f, HEDGES)
   const opinion = question.intent === 'opinion'
+  const hedges = count(f, opinion ? [...HEDGES, ...NO_PICK] : HEDGES)
   if (hedges.length) {
     return { v: opinion ? (hedges.length > 1 ? 1 : 0.8) : 0.4, fact: `un refus de trancher (« ${hedges[0]} »)` }
   }

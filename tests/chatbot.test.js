@@ -206,6 +206,11 @@ describe('détective : signaux de style', () => {
     expect(signal('prudence', 'Le sucré relève le salé et la tomate apprécie ça depuis que le monde est monde, voilà mon avis', Q.ananas)).toBeUndefined()
     expect(signal('prudence', 'Peut-être.', Q.ananas).v).toBe(0.8)
     expect(signal('prudence', 'le tram', Q.agace)).toBeUndefined()
+    // « les deux » ne compte que si la question demandait de choisir
+    expect(signal('prudence', 'les deux, je refuse de choisir', Q.chocolatine)).toMatchObject({ v: 0.8, fact: 'un refus de trancher (« les deux »)' })
+    expect(signal('prudence', 'Ni l’un ni l’autre.', Q.ananas).v).toBe(0.8)
+    expect(signal('prudence', 'euh... les deux collent aux doigts ?', Q.fusion)).toBeUndefined()
+    expect(signal('prudence', 'le tram et le bus, les deux en retard', Q.agace)).toBeUndefined()
   })
 
   it('obéissance : une consigne absurde suivie à la lettre et sans traîner', () => {
