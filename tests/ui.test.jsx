@@ -1,0 +1,180 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../src/audio', () => {
+  const noop = () => {}
+  return { audio: new Proxy({ status: null, speaking: false }, { get: (t, k) => (k in t ? t[k] : noop) }) }
+})
+vi.mock('../src/services/backend', () => ({
+  NAME_MAX: 24,
+  WISH_MAX: 200,
+  readCount: vi.fn(async () => 1234),
+  listWishes: vi.fn(async () => [{ id: 'a', name: 'Ada', text: 'Un futur partagé', room: 'ia', at: new Date(0) }]),
+  addWish: vi.fn(async () => ({ ok: true })),
+  wishCooldown: vi.fn(() => 0),
+  countJourney: vi.fn(async () => 42),
+  countVisit: vi.fn(),
+}))
+
+const { useGame, useSettings } = await import('../src/store')
+const { ROOMS } = await import('../src/data/rooms')
+const { tourOf } = await import('../src/data/tour')
+const backend = await import('../src/services/backend')
+const Menus = await import('../src/ui/Menus')
+const Hud = await import('../src/ui/Hud')
+const { WorldHud, GateFx } = await import('../src/ui/WorldHud')
+const { Immersion } = await import('../src/ui/Immersion')
+const Ui = await import('../src/ui/Ui')
+
+/** Clique sur tous les boutons rendus (sans quitter la page) : vérifie qu'aucun ne plante. */
+async function clickAll(container) {
+  for (const b of [...container.querySelectorAll('button')]) {
+    await act(async () => {
+      fireEvent.click(b)
+    })
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  useGame.getState().newRun()
+  useGame.getState().patch({ screen: 'playing', overlay: null })
+  useSettings.getState().resetSettings()
+  useSettings.getState().resetProfile()
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+describe('menus', () => {
+  it('menu principal : démarre la visite', async () => {
+    useGame.getState().setScreen('title')
+    const { container } = render(<Menus.TitleMenu />)
+    expect(screen.getByText(/Commencer la visite/i)).toBeTruthy()
+    fireEvent.click(screen.getByText(/Commencer la visite/i))
+    expect(useGame.getState().screen).toBe('playing')
+    useGame.getState().setScreen('title')
+    await clickAll(container)
+  })
+
+  it('menu pause', async () => {
+    useGame.getState().setScreen('paused')
+    const { container } = render(<Menus.PauseMenu />)
+    await clickAll(container)
+  })
+
+  it.each(['SettingsSheet', 'CustomizeSheet', 'CollectionSheet', 'CreditsSheet'])('%s : tous les contrôles répondent', async (name) => {
+    const Sheet = Menus[name]
+    const onClose = vi.fn()
+    useGame.getState().patch({ seen: [0, 1] })
+    const { container } = render(<Sheet onClose={onClose} />)
+    await clickAll(container)
+    for (const input of container.querySelectorAll('input[type="range"]')) fireEvent.change(input, { target: { value: '0.3' } })
+    for (const input of container.querySelectorAll('input[type="text"], input:not([type])')) fireEvent.change(input, { target: { value: 'Ada' } })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('mur des vœux : liste puis publie un vœu', async () => {
+    const { container } = render(<Menus.WishesSheet onClose={() => {}} />)
+    expect(await screen.findByText(/Un futur partagé/)).toBeTruthy()
+    const area = container.querySelector('textarea')
+    fireEvent.change(area, { target: { value: 'Que chacun apprenne à son rythme' } })
+    const form = container.querySelector('form')
+    await act(async () => {
+      if (form) fireEvent.submit(form)
+      else await clickAll(container)
+    })
+    expect(backend.addWish).toHaveBeenCalled()
+    expect(await screen.findByText(/Merci/)).toBeTruthy()
+  })
+
+  it('mur des vœux : erreur d’envoi et mur injoignable', async () => {
+    backend.listWishes.mockResolvedValueOnce(null)
+    backend.addWish.mockResolvedValueOnce({ error: 'Les liens ne sont pas acceptés.' })
+    useGame.getState().patch({ wishRoom: 'ia' })
+    const { container } = render(<Menus.WishesSheet onClose={() => {}} />)
+    expect(await screen.findByText(/injoignable/)).toBeTruthy()
+    fireEvent.change(container.querySelector('textarea'), { target: { value: 'voir www.x.io' } })
+    await act(async () => fireEvent.submit(container.querySelector('form')))
+    expect(await screen.findByText('Les liens ne sont pas acceptés.')).toBeTruthy()
+  })
+})
+
+describe('HUD du musée', () => {
+  it('affiche les invites de proximité et les sous-titres', async () => {
+    useGame.getState().patch({ nearExhibit: 0, nearGuide: true, nearGate: 1, objective: 'Suivez le guide', subtitle: { text: 'Bonjour', p: 0.5 } })
+    useGame.getState().showZone('Grand Hall')
+    const { container } = render(
+      <>
+        <Hud.Hud />
+        <Hud.Subtitles />
+      </>,
+    )
+    expect(container.textContent).toContain('Bonjour')
+    await clickAll(container)
+  })
+
+  it('lecture plein écran d’une salle', async () => {
+    useGame.getState().openReading(1)
+    const { container } = render(<Hud.Reading />)
+    expect(container.textContent).toContain(ROOMS[1].title)
+    await clickAll(container)
+  })
+
+  it('immersion dans une salle', async () => {
+    const handlers = { onClose: vi.fn(), onRead: vi.fn(), onPrev: vi.fn(), onNext: vi.fn() }
+    const { container } = render(<Immersion index={2} hasPrev hasNext {...handlers} />)
+    await clickAll(container)
+    expect(handlers.onClose).toHaveBeenCalled()
+  })
+})
+
+describe('HUD des mondes', () => {
+  it.each([0, 1, 2, 3])('étape en cours, temps %i', async (beat) => {
+    const room = ROOMS[4]
+    const n = tourOf(room).steps.length
+    useGame.getState().patch({ portal: 4, tour: { k: 1, n, beat, phase: 'step', year: 2016, era: 'past', label: 'Avant' } })
+    const { container } = render(<WorldHud />)
+    expect(container.textContent).toContain(room.title)
+    await clickAll(container)
+  })
+
+  it('fin du voyage : compte les voyageurs', async () => {
+    useGame.getState().patch({ portal: 0, tour: { k: 0, n: 1, phase: 'done' } })
+    const { container } = render(<WorldHud />)
+    await act(async () => {})
+    expect(backend.countJourney).toHaveBeenCalledWith(ROOMS[0].id)
+    await clickAll(container)
+  })
+
+  it('fondu de passage du portail', () => {
+    useGame.getState().patch({ gateFx: { key: 1, to: 0, accent: '#fff', title: 'Titre', sub: 'De 2006 à 2046' } })
+    const { container } = render(<GateFx />)
+    expect(container.textContent).toContain('Titre')
+  })
+})
+
+describe('composants d’interface', () => {
+  it('contrôles de formulaire', () => {
+    const onChange = vi.fn()
+    const { container } = render(
+      <>
+        <Ui.Slider label="Volume" value={0.5} onChange={onChange} format={(v) => `${v * 100} %`} />
+        <Ui.Toggle label="Sous-titres" value onChange={onChange} hint="aide" />
+        <Ui.Segmented label="Qualité" value="high" options={[['low', 'Basse'], ['high', 'Haute']]} onChange={onChange} />
+        <Ui.Swatches label="Couleur" value="#fff" colors={['#fff', '#000']} onChange={onChange} />
+        <Ui.Field label="Nom" hint="24 max">
+          <input />
+        </Ui.Field>
+        <Ui.Btn onClick={onChange}>OK</Ui.Btn>
+        <Ui.RoundButton icon="close" label="Fermer" onClick={onChange} active />
+        <Ui.Icon name="inconnu" />
+      </>,
+    )
+    fireEvent.change(container.querySelector('input[type="range"]'), { target: { value: '0.2' } })
+    for (const b of container.querySelectorAll('button')) fireEvent.click(b)
+    expect(onChange).toHaveBeenCalled()
+    Ui.tick()
+  })
+})
