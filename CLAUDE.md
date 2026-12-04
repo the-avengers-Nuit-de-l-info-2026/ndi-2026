@@ -61,7 +61,7 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 | `tests/` | Vitest suites; `setup.js` fakes canvas 2D, `drei-mock.js` fakes `useGLTF`/`useTexture` |
 | `firebase.json` · `firestore.rules` | Hosting config and cache headers · security rules (the only backend validation) |
 | `.github/workflows/ci.yml` | Lint → coverage → audit → build on every PR and on `main` |
-| `.claude/` | `skills/greenskill-analyser/` (défi GreenSkill), `commands/` (see below), `agents/` (PR reviewers, read-only), `settings.json` |
+| `.claude/` | `skills/greenskill-analyser/` (défi GreenSkill), `commands/` (see below), `agents/` (PR reviewers, read-only), `hooks/after-pr.mjs` (starts `/review-pr` after a PR is created), `settings.json` |
 
 ## Coding conventions (inferred from the code, follow them)
 
@@ -129,6 +129,8 @@ lowercase, 40 characters at most, no session ID and no random suffix.
   (`gh api -X POST repos/<owner>/<repo>/branches/<old>/rename -f new_name=<new>`); the PR follows the rename.
 - Only delete a remote branch that the current task created. Never delete anyone else's branch.
 - **After opening a PR, always run `/review-pr`.** Merge only when there's no BLOCKER and CI is green.
+  A hook triggers `/review-pr` automatically after PR creation. If it didn't fire, run it yourself before reporting
+  the PR as done.
   `/review-pr` posts one comment review (never an approval); `/fix-review <n>` applies its BLOCKER and MAJOR fixes.
 
 Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
@@ -175,3 +177,5 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 `/review-pr` runs the reviewer subagents of `.claude/agents/` in parallel: `code-reviewer`, `security-reviewer`,
 `test-reviewer` (always), plus `performance-reviewer`, `a11y-ux-reviewer`, `content-reviewer` and
 `defi-compliance-reviewer` when the changed paths call for them. Reviewers never edit, commit or push.
+The PostToolUse hook `.claude/hooks/after-pr.mjs` (registered in `.claude/settings.json`) starts it once per PR,
+right after Claude Code creates the PR; `/fix-review` re-runs the reviewers that had findings after its push.
