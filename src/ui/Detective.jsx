@@ -2,10 +2,15 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { audio } from '../audio'
 import { MAX_CHARS, createInterrogation } from '../chatbot/engine'
 import { DETECTIVE_NAME } from '../chatbot/questions'
+import { createRemoteProvider } from '../chatbot/remote'
 import { useGame, useSettings } from '../store'
 import { closeDetective, isTouch } from '../world/actions'
 import { Sheet } from './Menus'
 import { Btn, Toggle } from './Ui'
+
+// Répliques écrites par un modèle de langage quand le serveur local en propose un ; sinon, moteur hors ligne.
+// L'état du serveur est déjà connu du moteur audio dans la plupart des visites : on évite une requête.
+const remoteProvider = createRemoteProvider({ known: () => audio.status })
 
 /** Dernière réplique de l'inspectrice dans le fil (pour la lire quand on active la voix). */
 const lastBot = (messages) => Math.max(0, messages.findLastIndex((m) => m.from === 'bot'))
@@ -60,10 +65,11 @@ export function CaseNote() {
 }
 
 /**
- * Fenêtre de l'interrogatoire « Humain ou IA ? ». Tout se joue dans le navigateur (aucun serveur, aucune clé).
- * `replyProvider` permet de brancher plus tard un modèle de langage : voir src/chatbot/provider.js.
+ * Fenêtre de l'interrogatoire « Humain ou IA ? ». Sur le site statique, tout se joue dans le navigateur.
+ * Avec le serveur local et une clé, un modèle de langage écrit les répliques (src/chatbot/remote.js) ;
+ * l'inspectrice le dit alors avant la première question.
  */
-export function DetectiveSheet({ onClose = closeDetective, replyProvider }) {
+export function DetectiveSheet({ onClose = closeDetective, replyProvider = remoteProvider }) {
   const [game, setGame] = useState(() => createInterrogation({ replyProvider }))
   const [view, setView] = useState(() => game.getState())
   const [draft, setDraft] = useState('')
@@ -241,7 +247,10 @@ export function DetectiveSheet({ onClose = closeDetective, replyProvider }) {
               </button>
             </div>
             <p className="chat__hint" id="chat-hint">
-              {left < 80 ? `${left} caractères restants. ` : ''}Pas de limite de temps. Rien n’est enregistré ni envoyé : tout se joue dans votre navigateur.
+              {left < 80 ? `${left} caractères restants. ` : ''}Pas de limite de temps.{' '}
+              {view.remote
+                ? 'Vos réponses sont envoyées à un modèle de langage, qui écrit les répliques : n’y mettez rien de personnel.'
+                : 'Rien n’est enregistré ni envoyé : tout se joue dans votre navigateur.'}
             </p>
           </form>
         )}
