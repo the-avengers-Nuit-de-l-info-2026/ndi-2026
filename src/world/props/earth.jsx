@@ -1303,6 +1303,30 @@ const SDG = ['#e5243b', '#dda63a', '#4c9f38', '#c5192d', '#ff3a21', '#26bde2', '
 
 let PROTECT_CANVAS = null
 /** Texture « haute mer » : R = limite des eaux nationales, G = ordre de propagation (0 = eaux nationales), B = aires protégées. */
+/** Remplit les pixels de la texture « haute mer » (R = eaux nationales, G = propagation, B = aires protégées). */
+/** Ordre de propagation (0–255) d'un point de la haute mer : distance angulaire à la graine la plus proche. */
+function seedOrder(lon, lat, seeds, v) {
+  llv(lon, lat, 1, v)
+  let best = -1
+  for (const s of seeds) best = Math.max(best, s.dot(v))
+  return Math.round(clamp(Math.acos(clamp(best, -1, 1)) / 0.95, 0.06, 1) * 255)
+}
+
+function protectPixels(d, B, O, M, W, H, seeds) {
+  const v = new THREE.Vector3()
+  for (let y = 0; y < H; y++) {
+    const lat = 90 - ((y + 0.5) / H) * 180
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4
+      const inBuf = B[i + 3] > 40
+      const g = inBuf ? 0 : seedOrder(((x + 0.5) / W) * 360 - 180, lat, seeds, v)
+      d[i] = O[i + 3] > 60 ? 255 : 0
+      d[i + 1] = g
+      d[i + 2] = inBuf ? 0 : M[i + 2]
+      d[i + 3] = 255
+    }
+}
+
 function protectCanvas() {
   if (PROTECT_CANVAS) return PROTECT_CANVAS
   const W = 1024
@@ -1375,24 +1399,7 @@ function protectCanvas() {
   const seeds = [
     [-135, 15], [-125, -30], [-35, 30], [-15, -25], [75, -25], [165, 25], [-100, -55], [40, -55], [150, -45], [0, 86], [-160, -10], [95, -45],
   ].map(([lo, la]) => llv(lo, la, 1))
-  const v = new THREE.Vector3()
-  for (let y = 0; y < H; y++) {
-    const lat = 90 - ((y + 0.5) / H) * 180
-    for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4
-      const inBuf = B[i + 3] > 40
-      let g = 0
-      if (!inBuf) {
-        llv(((x + 0.5) / W) * 360 - 180, lat, 1, v)
-        let best = -1
-        for (const s of seeds) best = Math.max(best, s.dot(v))
-        g = Math.round(clamp(Math.acos(clamp(best, -1, 1)) / 0.95, 0.06, 1) * 255)
-      }
-      d[i] = O[i + 3] > 60 ? 255 : 0
-      d[i + 1] = g
-      d[i + 2] = inBuf ? 0 : M[i + 2]
-      d[i + 3] = 255
-    }
+  protectPixels(d, B, O, M, W, H, seeds)
   }
   gx.putImageData(img, 0, 0)
   PROTECT_CANVAS = out
@@ -2063,6 +2070,50 @@ function buildBarrier() {
   const PC = new THREE.Vector3(0.0, WL, 0.25)
   const P2 = new THREE.Vector3(0.37, WL + 0.12, 0.31)
   const bagP = new THREE.Vector3()
+  /** Déchets : dérive, capture par le U, glissement vers la poche. */
+  const driftDebris = (time, X, form) => {
+    for (const d of deb) {
+      let fx = d.x + 0.01 * Math.sin(time * 0.17 + d.ph)
+      let fz = d.z + 0.01 * Math.cos(time * 0.13 + d.ph)
+      let sc = d.s
+      if (d.sc <= 1) {
+        const q = clamp((S.s - d.sc) / 0.2)
+        if (q > 0) {
+          const e = easeInOut(q)
+          const zz = d.z * (1 - e)
+          const pk = smooth(e, 0.75, 1)
+          const lx = lerp(xU(zz) + 0.014, -0.312 + d.jx * 0.028, pk)
+          const lz = lerp(zz, d.jz * 0.05, pk)
+          const w = smooth(q, 0, 0.12)
+          fx = lerp(fx, X + lx, w)
+          fz = lerp(fz, lz, w)
+          sc *= 1 - form
+        }
+      }
+      const h = hAt(fx, fz, time)
+      _e.set(d.rx + Math.sin(time * 0.7 + d.ph) * 0.25, d.ry + time * d.sp, Math.cos(time * 0.6 + d.ph) * 0.2)
+      _q.setFromEuler(_e)
+      _m.compose(_p.set(fx, WL + h - d.sink, fz), _q, _s.setScalar(Math.max(sc, 1e-4)))
+      debMesh[d.ty].setMatrixAt(d.i, _m)
+    }
+  }
+  /** Sac hissé à bord : traîné vers le navire, puis levé sur le pont. */
+  const hoistBag = (time, X, form, pull, lift) => {
+    if (lift > 0) {
+      const deck = A.g.position.y + A.H + 0.028
+      const k = easeInOut(lift)
+      bagP.copy(P1).lerp(P2, smooth(k, 0, 0.5))
+      bagP.lerp(_p.set(VX - 0.07, deck, VZ), smooth(k, 0.45, 1))
+    } else {
+      const k = easeInOut(pull)
+      const u = 1 - k
+      bagP.set(u * u * P0.x + 2 * u * k * PC.x + k * k * P1.x, WL - 0.006, u * u * P0.z + 2 * u * k * PC.z + k * k * P1.z)
+      bagP.y += hAt(X + bagP.x, bagP.z, time)
+    }
+    bag.position.copy(bagP)
+    bag.scale.set(1.25 * form, 0.82 * form, 1 * form)
+    bag.rotation.set(Math.sin(time * 1.3) * 0.15 * lift, time * 0.2, 0)
+  }
   K.update = (c, dt, time) => {
     water.update(time)
     for (let i = 0; i < NM; i++) {
@@ -2074,12 +2125,13 @@ function buildBarrier() {
     }
     micro.instanceMatrix.needsUpdate = true
 
-    const ts = atBeat(c.active ? c.beat : -1, 0, 0, easeInOut(win(c, 1, 0.4, 8.4)), 1)
+    const bt = c.active ? c.beat : -1
+    const ts = atBeat(bt, 0, 0, easeInOut(win(c, 1, 0.4, 8.4)), 1)
     S.prevS = S.s
     S.s = damp(S.s, ts, 3, dt)
     const speed = (Math.abs(S.s - S.prevS) * DX) / Math.max(dt, 1e-3)
     S.v = damp(S.v, speed, 4, dt)
-    S.bag = damp(S.bag, atBeat(c.active ? c.beat : -1, 0, 0, 0, win(c, 2, 0.2, 5.6), 1), 4, dt)
+    S.bag = damp(S.bag, atBeat(bt, 0, 0, 0, win(c, 2, 0.2, 5.6), 1), 4, dt)
     const form = smooth(S.bag, 0, 0.18)
     const pull = smooth(S.bag, 0.2, 0.55)
     const lift = smooth(S.bag, 0.58, 0.95)
@@ -2114,50 +2166,12 @@ function buildBarrier() {
     }
 
     // déchets : dérive, capture par le U, glissement vers la poche
-    for (const d of deb) {
-      let fx = d.x + 0.01 * Math.sin(time * 0.17 + d.ph)
-      let fz = d.z + 0.01 * Math.cos(time * 0.13 + d.ph)
-      let sc = d.s
-      if (d.sc <= 1) {
-        const q = clamp((S.s - d.sc) / 0.2)
-        if (q > 0) {
-          const e = easeInOut(q)
-          const zz = d.z * (1 - e)
-          const pk = smooth(e, 0.75, 1)
-          const lx = lerp(xU(zz) + 0.014, -0.312 + d.jx * 0.028, pk)
-          const lz = lerp(zz, d.jz * 0.05, pk)
-          const w = smooth(q, 0, 0.12)
-          fx = lerp(fx, X + lx, w)
-          fz = lerp(fz, lz, w)
-          sc *= 1 - form
-        }
-      }
-      const h = hAt(fx, fz, time)
-      _e.set(d.rx + Math.sin(time * 0.7 + d.ph) * 0.25, d.ry + time * d.sp, Math.cos(time * 0.6 + d.ph) * 0.2)
-      _q.setFromEuler(_e)
-      _m.compose(_p.set(fx, WL + h - d.sink, fz), _q, _s.setScalar(Math.max(sc, 1e-4)))
-      debMesh[d.ty].setMatrixAt(d.i, _m)
-    }
+    driftDebris(time, X, form)
     for (const m of debMesh) m.instanceMatrix.needsUpdate = true
 
     // sac hissé à bord
     bag.visible = form > 0.01
-    if (bag.visible) {
-      if (lift > 0) {
-        const deck = A.g.position.y + A.H + 0.028
-        const k = easeInOut(lift)
-        bagP.copy(P1).lerp(P2, smooth(k, 0, 0.5))
-        bagP.lerp(_p.set(VX - 0.07, deck, VZ), smooth(k, 0.45, 1))
-      } else {
-        const k = easeInOut(pull)
-        const u = 1 - k
-        bagP.set(u * u * P0.x + 2 * u * k * PC.x + k * k * P1.x, WL - 0.006, u * u * P0.z + 2 * u * k * PC.z + k * k * P1.z)
-        bagP.y += hAt(X + bagP.x, bagP.z, time)
-      }
-      bag.position.copy(bagP)
-      bag.scale.set(1.25 * form, 0.82 * form, 1 * form)
-      bag.rotation.set(Math.sin(time * 1.3) * 0.15 * lift, time * 0.2, 0)
-    }
+    if (bag.visible) hoistBag(time, X, form, pull, lift)
     // grue : flèche orientée vers le sac, câble de levage
     const yaw = bag.visible && pull > 0 ? Math.atan2(-(bagP.z - VZ), bagP.x - (VX - 0.02)) : 2.6
     A.yaw.rotation.y = damp(A.yaw.rotation.y, yaw, 5, dt)
@@ -3971,6 +3985,33 @@ function buildCompact(accent) {
 // 8. Aimant supraconducteur de 20 teslas (CFS / MIT, 2021)
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 
+/** Graduations du cadran (0 à 25 T), majeures tous les 5 avec leur valeur. */
+function dialTicks(dg, ang) {
+  for (let v = 0; v <= 25; v++) {
+    const a = ang(v)
+    const major = v % 5 === 0
+    const r0 = major ? 176 : 192
+    dg.strokeStyle = '#22262b'
+    dg.lineWidth = major ? 6 : 2.5
+    dg.beginPath()
+    dg.moveTo(256 + Math.cos(a) * r0, 256 - Math.sin(a) * r0)
+    dg.lineTo(256 + Math.cos(a) * 214, 256 - Math.sin(a) * 214)
+    dg.stroke()
+    if (major) txt(dg, String(v), 256 + Math.cos(a) * 140, 256 - Math.sin(a) * 140, 38, '#22262b', 700, 'center')
+  }
+}
+
+/** Points d'émission de la vapeur froide : sous l'aimant (1 sur 3) ou le long des tuyaux. */
+function vapourEmitters(r, NP, CX, YC, CZ) {
+  const EM = []
+  for (let i = 0; i < NP; i++) {
+    const k = r()
+    if (i % 3 === 0) EM.push([CX + (r() - 0.5) * 0.4, YC - 0.4, CZ + (r() - 0.5) * 0.12, r()])
+    else EM.push([lerp(CX + 0.3, 0.44, k), lerp(YC + 0.16, 0.36, k * k), -0.08 + (r() - 0.5) * 0.06 - 0.22 * k, r()])
+  }
+  return EM
+}
+
 function buildMagnet(o, accent) {
   const K = new Kit()
   const r = rng(71)
@@ -4110,12 +4151,7 @@ function buildMagnet(o, accent) {
   // vapeur froide qui tombe le long des tuyaux
   const NP = 36
   const vap = puffs(K, K.root, NP, { color: '#eef4f8', size: 0.09 })
-  const EM = []
-  for (let i = 0; i < NP; i++) {
-    const k = r()
-    if (i % 3 === 0) EM.push([CX + (r() - 0.5) * 0.4, YC - 0.4, CZ + (r() - 0.5) * 0.12, r()])
-    else EM.push([lerp(CX + 0.3, 0.44, k), lerp(YC + 0.16, 0.36, k * k), -0.08 + (r() - 0.5) * 0.06 - 0.22 * k, r()])
-  }
+  const EM = vapourEmitters(r, NP, CX, YC, CZ)
   // cadran du champ (0 à 25 T) et température
   const G = K.group(K.root, [0.47, 0.05, 0.3], [0, -0.35, 0])
   K.mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.02, 24), paint, G, [0, 0.01, 0])
@@ -4136,18 +4172,7 @@ function buildMagnet(o, accent) {
   dg.beginPath()
   dg.arc(256, 256, 206, -ang(19), -ang(21))
   dg.stroke()
-  for (let v = 0; v <= 25; v++) {
-    const a = ang(v)
-    const major = v % 5 === 0
-    const r0 = major ? 176 : 192
-    dg.strokeStyle = '#22262b'
-    dg.lineWidth = major ? 6 : 2.5
-    dg.beginPath()
-    dg.moveTo(256 + Math.cos(a) * r0, 256 - Math.sin(a) * r0)
-    dg.lineTo(256 + Math.cos(a) * 214, 256 - Math.sin(a) * 214)
-    dg.stroke()
-    if (major) txt(dg, String(v), 256 + Math.cos(a) * 140, 256 - Math.sin(a) * 140, 38, '#22262b', 700, 'center')
-  }
+  dialTicks(dg, ang)
   txt(dg, 'TESLAS', 256, 350, 34, '#22262b', 700, 'center')
   txt(dg, 'champ magnétique', 256, 392, 24, '#5b6067', 600, 'center')
   K.mesh(new THREE.CircleGeometry(0.11, 48), new THREE.MeshStandardMaterial({ map: canvasTexture(K, dc), roughness: 0.5 }), dial, [0, 0, 0.001])
@@ -4211,6 +4236,21 @@ function buildMagnet(o, accent) {
 // 9. National Ignition Facility : 192 lasers et l'allumage (2022)
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 
+/** Directions des ports laser (cônes polaires des deux hémisphères), hors de l'ouverture avant. */
+function conePorts(cones) {
+  const ports = []
+  for (const hemi of [1, -1])
+    for (const [pol, n, off] of cones)
+      for (let k = 0; k < n; k++) {
+        const th = (pol * Math.PI) / 180
+        const az = ((off + (k * 360) / n + (hemi < 0 ? 180 / n : 0)) * Math.PI) / 180
+        const d = new THREE.Vector3(Math.sin(th) * Math.sin(az), hemi * Math.cos(th), Math.sin(th) * Math.cos(az))
+        if (Math.abs(Math.atan2(d.x, d.z)) < (62 * Math.PI) / 180) continue
+        ports.push({ d, hemi })
+      }
+  return ports
+}
+
 function buildLasers(o, accent) {
   const K = new Kit()
   slab(K, K.root, 1.56, 1.12, 0.05, '#25231f')
@@ -4235,16 +4275,7 @@ function buildLasers(o, accent) {
     [44.5, 8, 22.5],
     [50, 8, 0],
   ]
-  const ports = []
-  for (const hemi of [1, -1])
-    for (const [pol, n, off] of CONES)
-      for (let k = 0; k < n; k++) {
-        const th = (pol * Math.PI) / 180
-        const az = ((off + (k * 360) / n + (hemi < 0 ? 180 / n : 0)) * Math.PI) / 180
-        const d = new THREE.Vector3(Math.sin(th) * Math.sin(az), hemi * Math.cos(th), Math.sin(th) * Math.cos(az))
-        if (Math.abs(Math.atan2(d.x, d.z)) < (62 * Math.PI) / 180) continue
-        ports.push({ d, hemi })
-      }
+  const ports = conePorts(CONES)
   const portGeo = new THREE.CylinderGeometry(0.017, 0.02, 0.05, 14)
   const foaGeo = new THREE.BoxGeometry(0.045, 0.06, 0.045)
   const tubeGeo = new THREE.CylinderGeometry(0.011, 0.011, 1, 8)
