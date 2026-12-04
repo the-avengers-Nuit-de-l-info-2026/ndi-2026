@@ -132,7 +132,7 @@ coiffures choisies par nom (8 maillages → 3), `simplify` retire ~3,5 % des som
 `references/catalog-assets.md` de la skill liste désormais ces pièges.
 **Vérification** : vérification bit à bit du script ; `tests/characters.test.jsx` charge les nouveaux fichiers
 avec le vrai `GLTFLoader` et le décodeur meshopt (joueur, hologrammes) ; scanner : plus de 🔴 sur `public/`.
-Contrôle visuel dans le navigateur : à faire (voir « Actions manuelles »).
+Contrôle visuel dans le navigateur : fait (voir « Vérification », 2e passe).
 
 ### 7. Textures du sol en WebP
 `public/textures/floor_diff.jpg` et `floor_nor.jpg` (1024×1024) convertis en WebP avec sharp (qualité 85 pour la
@@ -207,9 +207,7 @@ même corrigé (§9), puisque le tableau était recréé à chaque changement d'
    Il compresse aussi les avatars, sans perte (`compress_avatars.mjs`).
 2. **Ne jamais passer les avatars à `gltf-transform optimize`** (§6) : coiffures fusionnées, UV supprimées,
    vêtements faussés.
-3. **Contrôle visuel de la 2e passe, à faire** (`npm run dev`) : texture de peau, chaque coiffure et la barbe,
-   hologrammes homme et femme, marche ; guide qui marche, parle, fait des gestes et pointe.
-4. **Cache HTTP** : déjà en place dans `firebase.json` (`immutable` sur les fichiers versionnés) : rien à faire.
+3. **Cache HTTP** : déjà en place dans `firebase.json` (`immutable` sur les fichiers versionnés) : rien à faire.
 
 ## Vérification
 - Scanner relancé : 9 constats corrigés disparus, aucun nouveau constat.
@@ -224,4 +222,15 @@ même corrigé (§9), puisque le tableau était recréé à chaque changement d'
 - `npm test` : 295/295 · `npm run lint` : 228 avertissements, comme `main` (aucun nouveau) · `npm run build` : ok.
 - Avatars : vérification bit à bit par `compress_avatars.mjs` (§6). Guide : 320 images identiques octet par
   octet avant/après (§8).
-- Navigateur : pas encore fait pour la 2e passe (action manuelle 3).
+- Navigateur (Playwright, Chromium + SwiftShader, `npm run dev`) : page de test temporaire avec 9 personnages
+  (6 avatars : homme et femme, coiffures courte, raie, longue, chignon, chauve, barbe ; 2 hologrammes ; le guide),
+  temps figé (`frameloop="never"`, pas de 1/60 s) et `Math.random` à graine fixe, remise à zéro une fois tout
+  chargé (sinon les UUID créés pendant le chargement décalent la suite). Deux exécutions sur la branche :
+  identiques au pixel près. Puis `main` (anciens avatars, ancien guide) contre la branche, à l'arrêt, en marche
+  et en parlant :
+  - **guide : 0 pixel différent** dans les 3 phases ;
+  - **avatars : 2 à 9 pixels isolés par personnage** (≤ 0,02 % de leur surface), la moitié à ±1/255 (arrondi des
+    transformations d'os), le reste sur des bords où l'ordre des triangles départage deux surfaces : invisible.
+- Application complète sur la branche : accueil, puis un monde ouvert à une étape (`/?world=ecole&step=0`) :
+  aucune erreur JavaScript, les 9 glb servis (200), guide et frise des années affichés. Seule erreur : 502 du
+  serveur de voix local, absent ici, comme prévu.
