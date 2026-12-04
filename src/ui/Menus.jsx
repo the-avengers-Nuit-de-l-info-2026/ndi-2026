@@ -28,6 +28,8 @@ const VOICE_ENGINES = {
   },
 }
 
+const voiceInfo = (engine) => VOICE_ENGINES[engine] ?? VOICE_ENGINES.browser
+
 export function TitleMenu() {
   const root = useRef(null)
   const setOverlay = useGame((s) => s.setOverlay)
@@ -79,7 +81,7 @@ export function TitleMenu() {
       </nav>
       <p className="title__status">
         <span className={`dot ${engine === 'elevenlabs' || engine === 'recorded' ? 'dot--on' : ''}`} />
-        Voix de {GUIDE_NAME} : {VOICE_ENGINES[engine]?.name ?? VOICE_ENGINES.browser.name}
+        Voix de {GUIDE_NAME} : {voiceInfo(engine).name}
         {visits > 0 && (
           <span className="title__visits">
             · {fmt(visits)} {visits > 1 ? 'visites' : 'visite'} du musée
@@ -168,8 +170,8 @@ export function SettingsSheet({ onClose }) {
           <Slider label="Musique" value={s.music} onChange={(v) => set('music', v)} format={pct} />
           <Slider label="Voix du guide" value={s.voice} onChange={(v) => set('voice', v)} format={pct} />
           <Slider label="Effets (pas, interface)" value={s.sfx} onChange={(v) => set('sfx', v)} format={pct} />
-          <Field label="Voix du guide" hint={(VOICE_ENGINES[engine] ?? VOICE_ENGINES.browser).hint}>
-            <p className="note">{(VOICE_ENGINES[engine] ?? VOICE_ENGINES.browser).note}</p>
+          <Field label="Voix du guide" hint={voiceInfo(engine).hint}>
+            <p className="note">{voiceInfo(engine).note}</p>
             <Btn onClick={() => audio.speak(voiceTest)}>
               Tester la voix
             </Btn>
@@ -526,7 +528,7 @@ export function CreditsSheet({ onClose }) {
         l’Humanité entre 2006 et 2046.
       </p>
       <p className="note">
-        React, Three.js et GSAP. Voix du guide : synthèse Piper, voix « UPMC Pierre » (données UPMC et MaryTTS,
+        React, Three.js et GSAP. Voix du guide : synthèse Piper, voix «&nbsp;UPMC Pierre&nbsp;» (données UPMC et MaryTTS,
         licence CC BY-SA 4.0). Musique et bruitages générés dans le navigateur.
         Compteurs de visites et vœux pour 2046 : Cloud Firestore.
       </p>
