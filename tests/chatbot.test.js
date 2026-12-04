@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CONFIDENCE_STOP, MAX_CHARS, MAX_REPLIES, MIN_REPLIES, buildVerdict, createInterrogation, verdictText } from '../src/chatbot/engine'
 import { FORBIDDEN, aside, isRespectful, isValidReply, leadObservation, localProvider, safeProvider } from '../src/chatbot/provider'
 import { ASIDES, EXIT_LINE, INTENTS, INTRO, PUNCHLINES, QUESTIONS, REACTIONS, STUBBORN, UNRELIABLE_NOTE, chooseQuestion, fill, pick } from '../src/chatbot/questions'
-import { REMOTE_NOTICE, buildPayload, createRemoteProvider } from '../src/chatbot/remote'
+import { REMOTE_NOTICE, buildPayload, createRemoteProvider, remoteNotice } from '../src/chatbot/remote'
 import { parseRequest } from '../server/detective.js'
 import { WEIGHTS, analyse, assess, asWritten, excerpt, flat, regularity, similarity, words } from '../src/chatbot/signals'
 
@@ -817,6 +817,22 @@ describe('détective : fournisseur distant (/api/detective)', () => {
     expect((await ready({ fetchImpl, known: () => ({ elevenlabs: false, detective: true }) })).ready).toBe(true)
     expect((await ready({ fetchImpl, known: () => ({ elevenlabs: false }) })).ready).toBe(false)
     expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('l’avertissement nomme le service annoncé par le serveur, et lui seul', async () => {
+    expect(REMOTE_NOTICE).toContain('un modèle de langage m’aide')
+    for (const via of ['Claude, d’Anthropic', 'Ollama, sur cet ordinateur', 'hébergé par Groq', 'servi par llm.exemple.fr']) {
+      const provider = await ready({ fetchImpl: server({ status: { detective: true, detectiveVia: via } }) })
+      expect(provider.notice).toBe(remoteNotice(via))
+      expect(provider.notice).toContain(`un modèle de langage (${via}) m’aide`)
+      expect(isValidReply(provider.notice)).toBe(true)
+    }
+    // un nom de service douteux n'est jamais affiché : avertissement neutre
+    for (const via of ['<img src=x onerror=alert(1)>', 'x'.repeat(61), '', 42, null, 'ligne\nsuivante']) {
+      expect(remoteNotice(via)).toBe(REMOTE_NOTICE)
+    }
+    const known = await ready({ fetchImpl: server(), known: () => ({ detective: true, detectiveVia: 'Gemini, de Google' }) })
+    expect(known.notice).toContain('(Gemini, de Google)')
   })
 
   it('sans fetch fourni, utilise celui du navigateur', async () => {
