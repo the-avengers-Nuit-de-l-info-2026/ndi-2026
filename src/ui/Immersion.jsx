@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { audio } from '../audio'
 import { useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
+import { PHOTOS } from '../data/photos'
 import { ERA_LABEL, PRESENT, Y0, Y1, eraOf, eventsOf, initials } from '../data/timeline'
 import { world } from '../world/state'
 import { Icon, RoundButton } from './Ui'
@@ -113,9 +114,14 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
         <p>{cur.d}</p>
         {cur.p && (
           <div className="imm__person">
-            <span className={`imm__medal ${cur.p.fiction ? 'is-fiction' : ''}`} aria-hidden="true">
-              {initials(cur.p.n)}
-            </span>
+            {/* vraie personne : son portrait (sous licence libre, crédité dans les crédits du jeu) */}
+            {!cur.p.fiction && PHOTOS[cur.p.n] ? (
+              <img className="imm__photo" src={PHOTOS[cur.p.n].src} alt="" title={PHOTOS[cur.p.n].credit} />
+            ) : (
+              <span className={`imm__medal ${cur.p.fiction ? 'is-fiction' : ''}`} aria-hidden="true">
+                {initials(cur.p.n)}
+              </span>
+            )}
             <span className="imm__who">
               <strong>{cur.p.n}</strong>
               <small>{cur.p.r}</small>
