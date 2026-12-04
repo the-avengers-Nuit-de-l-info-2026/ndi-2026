@@ -1,0 +1,269 @@
+import { useEffect, useMemo, useState } from 'react'
+import { audio } from '../audio'
+import { useGame, useSettings } from '../store'
+import { ROOMS } from '../data/rooms'
+import { GUIDE_NAME, duration, narration } from '../data/script'
+import { closeRoom, enterPortal, openRoom, pause } from '../world/actions'
+import { Icon, RoundButton } from './Ui'
+import { Immersion } from './Immersion'
+
+const N = ROOMS.length
+
+/** Découpe un texte en phrases pour les sous-titres. */
+function sentences(text) {
+  return text.match(/[^.!?]+[.!?]*\s*/g)?.map((s) => s.trim()) ?? [text]
+}
+
+export function Subtitles() {
+  const sub = useGame((s) => s.subtitle)
+  const enabled = useSettings((s) => s.subtitles)
+  const size = useSettings((s) => s.subtitleSize)
+  const text = sub?.text
+  const parts = useMemo(() => (text ? sentences(text) : []), [text])
+  if (!sub || !enabled) return null
+  const total = parts.reduce((n, s) => n + s.length, 0)
+  let acc = 0
+  let idx = parts.length - 1
+  for (let i = 0; i < parts.length; i++) {
+    acc += parts[i].length / total
+    if (sub.p <= acc) {
+      idx = i
+      break
+    }
+  }
+  return (
+    <p className={`subtitle subtitle--${size}`} aria-live="polite">
+      <span className="subtitle__who">{GUIDE_NAME}</span>
+      {parts[idx]}
+    </p>
+  )
+}
+
+export function Hud() {
+  const seen = useGame((s) => s.seen)
+  const zone = useGame((s) => s.zoneTitle)
+  const objective = useGame((s) => s.objective)
+  const nearExhibit = useGame((s) => s.nearExhibit)
+  const nearGuide = useGame((s) => s.nearGuide)
+  const nearGate = useGame((s) => s.nearGate)
+  const voice = useSettings((s) => s.voice)
+  const setSetting = useSettings((s) => s.setSetting)
+  const setOverlay = useGame((s) => s.setOverlay)
+  const muted = voice === 0
+
+  const toggleSound = () => setSetting('voice', muted ? 1 : 0)
+  const openCollection = () => {
+    pause()
+    setOverlay('collection')
+  }
+
+  useEffect(() => {
+    const onKey = (e) => {
+      const g = useGame.getState()
+      if (g.screen !== 'playing' || g.reading !== null) return
+      if (e.code === 'KeyM') toggleSound()
+      if (e.code === 'KeyC') openCollection()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // « Collection mise à jour » quand une nouvelle salle est vue
+  const [toast, setToast] = useState(null)
+  const seenCount = seen.length
+  useEffect(() => {
+    if (seenCount === 0) return
+    const last = useGame.getState().seen[seenCount - 1]
+    setToast(ROOMS[last]?.title ?? null)
+    const t = setTimeout(() => setToast(null), 3200)
+    return () => clearTimeout(t)
+  }, [seenCount])
+
+  // le titre de zone disparaît tout seul
+  useEffect(() => {
+    if (!zone) return
+    const t = setTimeout(() => useGame.getState().patch({ zoneTitle: null }), 3600)
+    return () => clearTimeout(t)
+  }, [zone])
+
+  const exhibitPrompt = nearExhibit >= 0 ? `Voyager dans le temps · ${ROOMS[nearExhibit].title}` : null
+
+  return (
+    <div className="hud">
+      <div className="hud__top">
+        <div className="hud__left">
+          <RoundButton icon="stack" label="Collection (C)" onClick={openCollection} />
+          <RoundButton icon={muted ? 'waveOff' : 'wave'} label="Couper la voix (M)" active={!muted} onClick={toggleSound} />
+        </div>
+        {objective && <p className="hud__objective">{objective}</p>}
+        <button className="pill" onClick={pause} aria-label="Menu (Échap)">
+          <Icon name="menu" />
+        </button>
+      </div>
+
+      {toast && (
+        <p className="toast" key={toast}>
+          Collection mise à jour<small>{toast}</small>
+        </p>
+      )}
+
+      {zone && (
+        <h2 className="zone" key={zone.key}>
+          {zone.text}
+        </h2>
+      )}
+
+      <div className="crosshair" aria-hidden="true" />
+
+      <div className="hud__prompts">
+        {nearGate >= 0 && (
+          <button className="prompt prompt--gate" style={{ '--accent': ROOMS[nearGate].accent }} onClick={() => enterPortal(nearGate)}>
+            <kbd>E</kbd> Entrer dans le portail · {ROOMS[nearGate].title}
+          </button>
+        )}
+        {nearGate < 0 && exhibitPrompt && (
+          <button className="prompt" onClick={() => openRoom(nearExhibit)}>
+            <kbd>E</kbd> {exhibitPrompt}
+          </button>
+        )}
+        {nearGuide && !exhibitPrompt && nearGate < 0 && (
+          <span className="prompt">
+            <kbd>E</kbd> Parler à {GUIDE_NAME}
+          </span>
+        )}
+      </div>
+
+      <Subtitles />
+
+      <div className="counter" aria-label={`${seen.length} salles vues sur ${N}`}>
+        <strong>
+          {seen.length}/{N}
+        </strong>
+        <small>vues</small>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Lecture plein écran d'une œuvre ---------- */
+
+export function Reading() {
+  const i = useGame((s) => s.reading)
+  const listening = useGame((s) => s.listening)
+  const openReading = useGame((s) => s.openReading)
+  const patch = useGame((s) => s.patch)
+  const [progress, setProgress] = useState(0)
+  const [view, setView] = useState('timeline')
+  const room = ROOMS[i]
+
+  useEffect(() => {
+    setView('timeline')
+  }, [i === null])
+
+  const go = (n) => {
+    audio.stopVoice()
+    setProgress(0)
+    patch({ listening: null })
+    audio.click()
+    openReading(n)
+  }
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') closeRoom()
+      if (view !== 'text') return
+      if (e.key === 'ArrowRight' && i < N - 1) go(i + 1)
+      if (e.key === 'ArrowLeft' && i > 0) go(i - 1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const listen = () => {
+    audio.click()
+    if (listening === i) {
+      audio.stopVoice()
+      setProgress(0)
+      patch({ listening: null })
+      return
+    }
+    patch({ listening: i })
+    audio
+      .speak(narration(i), { onProgress: setProgress })
+      .then((r) => {
+        if (r === 'ended') patch({ listening: null })
+      })
+  }
+
+  if (i === null || !room) return null
+  const paragraphs = splitParagraphs(room.text)
+  const on = listening === i
+
+  if (view === 'timeline') {
+    return (
+      <Immersion
+        index={i}
+        onClose={closeRoom}
+        onRead={() => setView('text')}
+        onPrev={() => go(i - 1)}
+        onNext={() => go(i + 1)}
+        hasPrev={i > 0}
+        hasNext={i < N - 1}
+      />
+    )
+  }
+
+  return (
+    <div className="reading" role="dialog" aria-modal="true" aria-labelledby="reading-title">
+      <div className="reading__top">
+        <span className="reading__count">
+          {i + 1}/{N}
+          <button className="imm__link" onClick={() => { audio.stopVoice(); patch({ listening: null }); setView('timeline') }}>
+            <Icon name="play" /> Chronologie
+          </button>
+        </span>
+        <RoundButton icon="close" label="Fermer (Échap)" onClick={closeRoom} />
+      </div>
+
+      <div className="reading__content">
+        <div className="reading__head">
+          <h2 id="reading-title">{room.title}</h2>
+          <span className="reading__time">{duration(narration(i))}</span>
+          <button
+            className={`round round--solid ${on ? 'is-active' : ''}`}
+            onClick={listen}
+            aria-label={on ? 'Arrêter l’audio-guide' : 'Écouter l’audio-guide'}
+            aria-pressed={on}
+          >
+            <Icon name={on ? 'pause' : 'headphones'} />
+          </button>
+        </div>
+        <p className="reading__meta">
+          {room.year} · {room.subtitle}
+        </p>
+        {on && <div className="reading__bar"><span style={{ width: `${progress * 100}%` }} /></div>}
+        {paragraphs.map((p, k) => (
+          <p key={k} className="reading__text">
+            {p}
+          </p>
+        ))}
+        <ul className="reading__tags">
+          {room.tags.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="reading__nav">
+        <RoundButton icon="prev" label="Salle précédente" onClick={() => go(i - 1)} disabled={i === 0} />
+        <RoundButton icon="next" label="Salle suivante" onClick={() => go(i + 1)} disabled={i === N - 1} />
+      </div>
+    </div>
+  )
+}
+
+function splitParagraphs(text) {
+  const s = sentences(text)
+  const cut = Math.ceil(s.length / 2)
+  return [s.slice(0, cut).join(' '), s.slice(cut).join(' ')].filter(Boolean)
+}

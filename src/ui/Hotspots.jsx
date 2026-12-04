@@ -1,0 +1,53 @@
+import { useEffect, useRef } from 'react'
+import { useGame } from '../store'
+import { ROOMS } from '../data/rooms'
+import { openRoom } from '../world/actions'
+import { world } from '../world/state'
+
+/** Marqueurs d'œuvres : œil, vignette et nom, ancrés sur chaque œuvre (comme dans la référence). */
+export default function Hotspots() {
+  const refs = useRef([])
+  const nearRoom = useGame((s) => s.nearRoom)
+  const seen = useGame((s) => s.seen)
+
+  useEffect(() => {
+    let raf
+    const loop = () => {
+      refs.current.forEach((el, i) => {
+        if (!el) return
+        const h = world.hotspots[i]
+        const show = h?.visible && Math.abs(nearRoom - i) <= 1
+        el.style.opacity = show ? '1' : '0'
+        el.style.pointerEvents = show ? 'auto' : 'none'
+        if (h) el.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -50%)`
+      })
+      raf = requestAnimationFrame(loop)
+    }
+    loop()
+    return () => cancelAnimationFrame(raf)
+  }, [nearRoom])
+
+  return (
+    <div className="hotspots">
+      {ROOMS.map((room, i) => (
+        <button
+          key={room.id}
+          ref={(el) => (refs.current[i] = el)}
+          className={`hotspot${seen.includes(i) ? ' is-seen' : ''}`}
+          onClick={() => openRoom(i)}
+          aria-label={`Découvrir : ${room.title}`}
+          style={{ opacity: 0 }}
+        >
+          <span className="hotspot__thumb" style={{ '--accent': room.accent }} />
+          <span className="hotspot__eye" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </span>
+          <span className="hotspot__label">{room.title}</span>
+        </button>
+      ))}
+    </div>
+  )
+}

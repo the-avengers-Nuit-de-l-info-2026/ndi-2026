@@ -1,0 +1,534 @@
+import { useEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
+import { audio } from '../audio'
+import { DEFAULT_PROFILE, useGame, useSettings } from '../store'
+import { ROMAN, ROOMS } from '../data/rooms'
+import { PHOTOS } from '../data/photos'
+import { GUIDE_NAME } from '../data/script'
+import { quitToTitle, resume, startGame } from '../world/actions'
+import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
+import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field, tick } from './Ui'
+
+const fmt = (n) => n.toLocaleString('fr-FR')
+
+/* ---------- Menu principal ---------- */
+
+export function TitleMenu() {
+  const root = useRef(null)
+  const setOverlay = useGame((s) => s.setOverlay)
+  const setScreen = useGame((s) => s.setScreen)
+  const engine = useGame((s) => s.voiceEngine)
+  const [visits, setVisits] = useState(null)
+
+  useEffect(() => {
+    let live = true
+    readCount('visits').then((n) => live && setVisits(n))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap
+        .timeline({ defaults: { ease: 'power3.out' } })
+        .from('.title__eyebrow', { opacity: 0, y: 12, duration: 0.9 }, 0.2)
+        .from('.title__word', { opacity: 0, y: 50, stagger: 0.12, duration: 1.1 }, 0.4)
+        .from('.title__lead', { opacity: 0, y: 12, duration: 0.9 }, 1.0)
+        .from('.title__menu > *', { opacity: 0, x: -24, stagger: 0.08, duration: 0.7 }, 1.2)
+    }, root)
+    return () => ctx.revert()
+  }, [])
+
+  return (
+    <div className="title" ref={root}>
+      <p className="title__eyebrow">Nuit de l’Info 2026 · 20ème édition</p>
+      <h1 className="title__name" aria-label="Musée de l’Avenir">
+        <span className="title__word">Musée</span>
+        <span className="title__word title__word--thin">de l’Avenir</span>
+      </h1>
+      <p className="title__lead">Les réussites de l’Humanité, de 2006 à 2046.</p>
+      <nav className="title__menu" aria-label="Menu principal">
+        <Btn variant="primary" onClick={startGame}>Commencer la visite</Btn>
+        <Btn onClick={() => setOverlay('customize')}>Personnaliser</Btn>
+        <Btn onClick={() => setOverlay('wishes')}>Vœux pour 2046</Btn>
+        <Btn onClick={() => setOverlay('settings')}>Paramètres</Btn>
+        <Btn onClick={() => setScreen('text')}>Version texte accessible</Btn>
+        <Btn onClick={() => setOverlay('credits')}>Crédits</Btn>
+      </nav>
+      <p className="title__status">
+        <span className={`dot ${engine === 'elevenlabs' ? 'dot--on' : ''}`} />
+        Voix de {GUIDE_NAME} : {engine === 'elevenlabs' ? 'ElevenLabs' : 'voix du navigateur'}
+        {visits > 0 && (
+          <span className="title__visits">
+            · {fmt(visits)} {visits > 1 ? 'visites' : 'visite'} du musée
+          </span>
+        )}
+      </p>
+    </div>
+  )
+}
+
+/* ---------- Pause ---------- */
+
+export function PauseMenu() {
+  const setOverlay = useGame((s) => s.setOverlay)
+  return (
+    <div className="pause" role="dialog" aria-label="Menu pause">
+      <div className="card">
+        <p className="card__kicker">Pause</p>
+        <h2 className="card__title">Musée de l’Avenir</h2>
+        <div className="card__list">
+          <Btn variant="primary" onClick={resume}>Reprendre</Btn>
+          <Btn onClick={() => setOverlay('collection')}>Collection</Btn>
+          <Btn onClick={() => setOverlay('wishes')}>Vœux pour 2046</Btn>
+          <Btn onClick={() => setOverlay('customize')}>Personnaliser</Btn>
+          <Btn onClick={() => setOverlay('settings')}>Paramètres</Btn>
+          <Btn onClick={quitToTitle}>Quitter vers le menu</Btn>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Panneau latéral (paramètres, personnalisation…) ---------- */
+
+export function Sheet({ title, onClose, children, wide }) {
+  return (
+    <aside className={`sheet ${wide ? 'sheet--wide' : ''}`} role="dialog" aria-label={title}>
+      <header className="sheet__head">
+        <h2>{title}</h2>
+        <RoundButton icon="close" label="Fermer" onClick={onClose} />
+      </header>
+      <div className="sheet__body">{children}</div>
+    </aside>
+  )
+}
+
+/* ---------- Paramètres ---------- */
+
+const TABS = [
+  ['audio', 'Son'],
+  ['graphics', 'Image'],
+  ['controls', 'Commandes'],
+  ['access', 'Accessibilité'],
+]
+
+export function SettingsSheet({ onClose }) {
+  const [tab, setTab] = useState('audio')
+  const s = useSettings()
+  const engine = useGame((g) => g.voiceEngine)
+  const set = s.setSetting
+  const pct = (v) => `${Math.round(v * 100)} %`
+
+  return (
+    <Sheet title="Paramètres" onClose={onClose}>
+      <div className="tabs" role="tablist">
+        {TABS.map(([k, label]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            className={tab === k ? 'is-on' : ''}
+            onClick={() => {
+              tick()
+              setTab(k)
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'audio' && (
+        <>
+          <Slider label="Volume général" value={s.master} onChange={(v) => set('master', v)} format={pct} />
+          <Slider label="Musique" value={s.music} onChange={(v) => set('music', v)} format={pct} />
+          <Slider label="Voix du guide" value={s.voice} onChange={(v) => set('voice', v)} format={pct} />
+          <Slider label="Effets (pas, interface)" value={s.sfx} onChange={(v) => set('sfx', v)} format={pct} />
+          <Field label="Voix du guide" hint={engine === 'elevenlabs' ? 'ElevenLabs' : 'Navigateur'}>
+            <p className="note">
+              {engine === 'elevenlabs'
+                ? 'La voix naturelle ElevenLabs est active.'
+                : 'Clé ElevenLabs absente : voix du navigateur utilisée. Ajoutez la clé dans le fichier .env pour la voix naturelle.'}
+            </p>
+            <Btn onClick={() => audio.speak(`Bonjour, je suis ${GUIDE_NAME}, votre guide au musée de l'avenir.`)}>
+              Tester la voix
+            </Btn>
+          </Field>
+        </>
+      )}
+
+      {tab === 'graphics' && (
+        <>
+          <Segmented
+            label="Qualité graphique"
+            value={s.quality}
+            onChange={(v) => set('quality', v)}
+            options={[
+              { value: 'low', label: 'Basse' },
+              { value: 'medium', label: 'Moyenne' },
+              { value: 'high', label: 'Haute' },
+            ]}
+          />
+          <p className="note">Basse : sans reflets au sol, pour les ordinateurs modestes.</p>
+          <Slider
+            label="Champ de vision"
+            value={s.fov}
+            onChange={(v) => set('fov', v)}
+            min={55}
+            max={100}
+            step={1}
+            format={(v) => `${v}°`}
+          />
+        </>
+      )}
+
+      {tab === 'controls' && (
+        <>
+          <Segmented
+            label="Caméra"
+            value={s.cameraMode}
+            onChange={(v) => set('cameraMode', v)}
+            options={[
+              { value: 'first', label: 'Première personne' },
+              { value: 'third', label: 'Troisième personne' },
+            ]}
+          />
+          <Slider
+            label="Sensibilité de la souris"
+            value={s.sensitivity}
+            onChange={(v) => set('sensitivity', v)}
+            min={0.3}
+            max={2.5}
+            step={0.05}
+            format={(v) => `${v.toFixed(2)}×`}
+          />
+          <Toggle label="Inverser l’axe vertical" value={s.invertY} onChange={(v) => set('invertY', v)} />
+          <Toggle label="Balancement de la caméra" value={s.headBob} onChange={(v) => set('headBob', v)} />
+          <div className="keys">
+            <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> / flèches : se déplacer</p>
+            <p><kbd>Maj</kbd> : courir · <kbd>E</kbd> : lire une œuvre ou parler au guide</p>
+            <p><kbd>Échap</kbd> : pause · <kbd>M</kbd> : couper le son</p>
+            <p>Mobile : joystick à gauche, glisser à droite pour regarder.</p>
+          </div>
+        </>
+      )}
+
+      {tab === 'access' && (
+        <>
+          <Toggle label="Sous-titres du guide" value={s.subtitles} onChange={(v) => set('subtitles', v)} />
+          <Segmented
+            label="Taille des sous-titres"
+            value={s.subtitleSize}
+            onChange={(v) => set('subtitleSize', v)}
+            options={[
+              { value: 'small', label: 'Petite' },
+              { value: 'medium', label: 'Moyenne' },
+              { value: 'large', label: 'Grande' },
+            ]}
+          />
+          <Toggle
+            label="Réduire les animations"
+            hint="Moins de mouvements de caméra"
+            value={s.reducedMotion}
+            onChange={(v) => set('reducedMotion', v)}
+          />
+        </>
+      )}
+
+      <div className="sheet__foot">
+        <Btn onClick={s.resetSettings}>Réinitialiser</Btn>
+        <Btn variant="primary" onClick={onClose}>Terminé</Btn>
+      </div>
+    </Sheet>
+  )
+}
+
+/* ---------- Personnalisation du visiteur ---------- */
+
+const SKINS = ['#f1c9a5', '#e0ac86', '#c68863', '#a1664a', '#7a4a34', '#4e2f22']
+const HAIRS = ['#1b1411', '#3a2a1e', '#6b4a2b', '#b88a4a', '#c9c4bb', '#8a2b2b', '#3b5b8c']
+const OUTFITS = ['#2f4b7c', '#5a0f1e', '#2d5a3d', '#6b5a2a', '#3a3a40', '#7a3b6b', '#c9a24b']
+const PANTS = ['#2b2b33', '#3b2f2a', '#1f2f45', '#4a4a4a', '#6b5a46']
+const pick = (a) => a[Math.floor(Math.random() * a.length)]
+
+export function CustomizeSheet({ onClose }) {
+  const { profile, setProfile, resetProfile } = useSettings()
+  return (
+    <Sheet title="Personnaliser" onClose={onClose}>
+      <Field label="Votre nom" hint="Le guide s’adressera à vous">
+        <input
+          className="input"
+          value={profile.name}
+          maxLength={16}
+          onChange={(e) => setProfile({ name: e.target.value })}
+          onBlur={() => !profile.name.trim() && setProfile({ name: DEFAULT_PROFILE.name })}
+          aria-label="Votre nom"
+        />
+      </Field>
+      <Segmented
+        label="Silhouette"
+        value={profile.body || 'male'}
+        onChange={(v) => setProfile({ body: v })}
+        options={[
+          { value: 'male', label: 'Masculine' },
+          { value: 'female', label: 'Féminine' },
+        ]}
+      />
+      <Swatches label="Teint" value={profile.skin} colors={SKINS} onChange={(v) => setProfile({ skin: v })} />
+      <Segmented
+        label="Coiffure"
+        value={profile.hairStyle}
+        onChange={(v) => setProfile({ hairStyle: v })}
+        options={[
+          { value: 'short', label: 'Courts' },
+          { value: 'parted', label: 'Coiffés' },
+          { value: 'long', label: 'Longs' },
+          { value: 'bun', label: 'Chignon' },
+          { value: 'bald', label: 'Aucun' },
+        ]}
+      />
+      {(profile.body || 'male') === 'male' && (
+        <Segmented
+          label="Barbe"
+          value={profile.beard ? 'yes' : 'no'}
+          onChange={(v) => setProfile({ beard: v === 'yes' })}
+          options={[
+            { value: 'no', label: 'Non' },
+            { value: 'yes', label: 'Oui' },
+          ]}
+        />
+      )}
+      <Swatches label="Cheveux" value={profile.hair} colors={HAIRS} onChange={(v) => setProfile({ hair: v })} />
+      <Swatches label="Veste" value={profile.outfit} colors={OUTFITS} onChange={(v) => setProfile({ outfit: v })} />
+      <Swatches label="Pantalon" value={profile.pants} colors={PANTS} onChange={(v) => setProfile({ pants: v })} />
+      <Segmented
+        label="Accessoire"
+        value={profile.accessory}
+        onChange={(v) => setProfile({ accessory: v })}
+        options={[
+          { value: 'none', label: 'Aucun' },
+          { value: 'glasses', label: 'Lunettes' },
+          { value: 'cap', label: 'Casquette' },
+          { value: 'hat', label: 'Chapeau' },
+        ]}
+      />
+      <p className="note">
+        Visible en caméra troisième personne (Paramètres &gt; Commandes) et dans les reflets du sol.
+      </p>
+      <div className="sheet__foot">
+        <Btn
+          onClick={() =>
+            setProfile({
+              skin: pick(SKINS),
+              hair: pick(HAIRS),
+              outfit: pick(OUTFITS),
+              pants: pick(PANTS),
+              body: pick(['male', 'female']),
+              beard: Math.random() < 0.3,
+              hairStyle: pick(['short', 'parted', 'long', 'bun', 'bald']),
+              accessory: pick(['none', 'glasses', 'cap', 'hat']),
+            })
+          }
+        >
+          Aléatoire
+        </Btn>
+        <Btn onClick={resetProfile}>Réinitialiser</Btn>
+        <Btn variant="primary" onClick={onClose}>Valider</Btn>
+      </div>
+    </Sheet>
+  )
+}
+
+/* ---------- Collection (grille de cartes, comme la référence) ---------- */
+
+export function CollectionSheet({ onClose }) {
+  const seen = useGame((s) => s.seen)
+  const openReading = useGame((s) => s.openReading)
+  const setScreen = useGame((s) => s.setScreen)
+  const setOverlay = useGame((s) => s.setOverlay)
+  const pct = Math.round((seen.length / ROOMS.length) * 100)
+
+  return (
+    <div className="collmodal" role="dialog" aria-label="Collection">
+      <div className="collmodal__panel">
+        <button className="collmodal__close" onClick={() => { tick(); onClose() }} aria-label="Fermer">
+          <Icon name="close" size={18} />
+        </button>
+        <h2>Collection</h2>
+        <p className="collmodal__sub">Explorez le musée pour compléter la collection.</p>
+        <div className="collmodal__progress">
+          <span>Salles</span>
+          <div className="collmodal__bar"><i style={{ width: `${pct}%` }} /></div>
+          <strong>{pct} %</strong>
+        </div>
+        <ul className="cards">
+          {ROOMS.map((r, i) => {
+            const ok = seen.includes(i)
+            return (
+              <li key={r.id}>
+                <button
+                  className={`card-item ${ok ? 'is-seen' : ''}`}
+                  disabled={!ok}
+                  onClick={() => {
+                    tick()
+                    setOverlay(null)
+                    setScreen('playing')
+                    openReading(i)
+                  }}
+                  style={{ '--accent': r.accent }}
+                >
+                  <span className="card-item__name">{ok ? r.title : `Salle ${ROMAN[i]}`}</span>
+                  <span className="card-item__sub">{ok ? `${r.year} · ${r.subtitle}` : r.year}</span>
+                  <span className="card-item__art">{ok ? <i /> : '?'}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Vœux pour 2046 (enregistrés dans Firestore) ---------- */
+
+const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
+function ago(d) {
+  if (!d) return 'à l’instant'
+  const s = (d.getTime() - Date.now()) / 1000
+  for (const [unit, n] of [['day', 86400], ['hour', 3600], ['minute', 60]]) {
+    if (Math.abs(s) >= n) return rtf.format(Math.round(s / n), unit)
+  }
+  return 'à l’instant'
+}
+
+export function WishesSheet({ onClose }) {
+  const { profile } = useSettings()
+  const roomId = useGame((s) => s.wishRoom) ?? ''
+  const room = ROOMS.find((r) => r.id === roomId)
+  const [name, setName] = useState(profile.name === DEFAULT_PROFILE.name ? '' : profile.name)
+  const [text, setText] = useState('')
+  const [wishes, setWishes] = useState(null)
+  const [state, setState] = useState({ busy: false, msg: '', ok: false })
+
+  const load = () => listWishes(30).then((w) => setWishes(w ?? false))
+  useEffect(() => {
+    load()
+    // le monde d'origine ne vaut que pour cette ouverture du panneau (Échap compris)
+    return () => useGame.getState().patch({ wishRoom: null })
+  }, [])
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (state.busy) return
+    setState({ busy: true, msg: '', ok: false })
+    const res = await addWish({ name, text, room: roomId })
+    if (res.ok) {
+      audio.click()
+      setText('')
+      setState({ busy: false, msg: 'Merci ! Votre vœu rejoint le mur de 2046.', ok: true })
+      load()
+    } else setState({ busy: false, msg: res.error, ok: false })
+  }
+
+  const left = WISH_MAX - text.length
+  return (
+    <Sheet title="Vœux pour 2046" onClose={onClose} wide>
+      <p className="note">
+        Ce futur n’est pas écrit. Laissez un vœu pour le monde de 2046{room ? ` (souvenir de « ${room.title} »)` : ''} : il
+        sera visible par tous les visiteurs. Pas de données personnelles, pas de liens.
+      </p>
+      <form className="wishform" onSubmit={submit}>
+        <textarea
+          className="input wishform__text"
+          value={text}
+          maxLength={WISH_MAX}
+          rows={3}
+          placeholder="En 2046, j’espère que…"
+          onChange={(e) => setText(e.target.value)}
+          aria-label="Votre vœu pour 2046"
+          required
+        />
+        <div className="wishform__row">
+          <input
+            className="input"
+            value={name}
+            maxLength={NAME_MAX}
+            placeholder="Prénom ou pseudo (facultatif)"
+            onChange={(e) => setName(e.target.value)}
+            aria-label="Prénom ou pseudo"
+          />
+          <button className="btn btn--primary" type="submit" disabled={state.busy || text.trim().length < 3}>
+            <Icon name="star" size={18} /> {state.busy ? 'Envoi…' : 'Envoyer'}
+          </button>
+        </div>
+        <p className={`wishform__msg ${state.ok ? 'is-ok' : ''}`} role="status">
+          {state.msg || (left < 40 ? `${left} caractères restants` : '')}
+          {!state.msg && wishCooldown() > 0 ? ` Prochain vœu possible dans ${wishCooldown()} s.` : ''}
+        </p>
+      </form>
+
+      <h3 className="wishes__head">Le mur des vœux</h3>
+      {wishes === null && <p className="note">Chargement des vœux…</p>}
+      {wishes === false && <p className="note">Le mur des vœux est injoignable pour le moment.</p>}
+      {wishes && wishes.length === 0 && <p className="note">Aucun vœu pour l’instant : soyez le premier !</p>}
+      {wishes && wishes.length > 0 && (
+        <ul className="wishes">
+          {wishes.map((w) => {
+            const r = ROOMS.find((x) => x.id === w.room)
+            return (
+              <li key={w.id} className="wish" style={r ? { '--accent': r.accent } : undefined}>
+                <p className="wish__text">« {w.text} »</p>
+                <p className="wish__meta">
+                  <strong>{w.name}</strong>
+                  {r && <span> · {r.title}</span>}
+                  <span> · {ago(w.at)}</span>
+                </p>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Sheet>
+  )
+}
+
+/* ---------- Crédits ---------- */
+
+export function CreditsSheet({ onClose }) {
+  return (
+    <Sheet title="Crédits" onClose={onClose}>
+      <p className="note">
+        Musée de l’Avenir, créé pour la Nuit de l’Info 2026 (20ème édition) : un voyage dans les réussites de
+        l’Humanité entre 2006 et 2046.
+      </p>
+      <p className="note">
+        React, Three.js, GSAP et ElevenLabs pour la voix du guide. Musique et bruitages générés dans le navigateur.
+        Compteurs de visites et vœux pour 2046 : Cloud Firestore.
+      </p>
+      <p className="note">
+        Aurélien, le guide : personnage Microsoft Rocketbox (licence MIT). Visiteurs : Quaternius (CC0).
+        Les étapes du passé et du présent racontent des faits réels ; celles du futur sont imaginées, comme leurs
+        personnages, et l’interface l’indique toujours. Aucune citation n’est prêtée aux personnes réelles.
+      </p>
+      <details className="credits__photos">
+        <summary>Portraits ({Object.keys(PHOTOS).length}) : Wikimedia Commons, licences libres</summary>
+        <ul>
+          {Object.entries(PHOTOS).map(([name, ph]) => (
+            <li key={name}>
+              <a href={ph.url} target="_blank" rel="noreferrer">
+                {name}
+              </a>{' '}
+              : {ph.credit}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <div className="sheet__foot">
+        <Btn variant="primary" onClick={onClose}>Retour</Btn>
+      </div>
+    </Sheet>
+  )
+}

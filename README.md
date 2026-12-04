@@ -1,1 +1,92 @@
-# ndi-2026
+# Musée de l'Avenir · Nuit de l'Info 2026
+
+Visite 3D d'un musée des grandes avancées de 2006 à 2046 : intelligence artificielle, médecine, climat, énergie,
+espace… Réalisé avec React, Three.js et GSAP, et commenté par un guide qui parle.
+Chaque salle a son **portail** : on y entre, et le guide Aurélien fait traverser le monde de la salle, du passé
+au futur imaginé.
+
+- **Un récit en quatre temps à chaque étape** :
+  - *Avant* : le problème ;
+  - *Le déclic* : l'innovation ;
+  - *Et alors ?* : l'impact, avec un chiffre ;
+  - *Les personnes* : qui l'a fait.
+- **De vrais objets animés** sur chaque socle : GPU d'ImageNet, partie de go d'AlphaGo, CRISPR, vaccin à ARNm,
+  repliement des protéines, fusion, satellites…
+- **De vraies personnes**, avec leurs portraits sous licence libre et crédités. Aucune citation n'est inventée.
+  Les personnages du futur sont fictifs et toujours signalés comme tels.
+- **Un guide réaliste** : synchronisation des lèvres, regard, gestes et marche pieds posés au sol.
+
+**En ligne : https://nuitdinfo-fce77.web.app**
+
+## Lancer en local
+
+```powershell
+npm install
+npm run dev
+```
+
+Ouvrir http://localhost:5173 (interface + petit serveur de voix lancés ensemble).
+
+## Architecture (100 % gratuite)
+
+| Partie | Technologie | Où |
+| --- | --- | --- |
+| Site (front) | React 19, Three.js (@react-three/fiber), GSAP, Vite | `src/` |
+| Hébergement | Firebase Hosting (offre Spark, gratuite) | `firebase.json` |
+| Backend / base de données | Cloud Firestore (offre Spark) + règles de sécurité | `firestore.rules`, `src/services/backend.js` |
+| Voix du guide (option locale) | Petit serveur Node qui garde la clé ElevenLabs | `server/index.js` |
+
+Le backend n'a pas de serveur à faire tourner : le navigateur parle directement à Firestore et **les règles de
+sécurité, exécutées par Google, valident chaque écriture**.
+
+- `counters/{id}` : nombre de visites du musée et de voyages terminés par monde. On ne peut qu'ajouter 1
+  (impossible de fixer une valeur, de supprimer ou d'inventer un compteur).
+- `wishes/{id}` : « Vœux pour 2046 », le mur public des visiteurs. 3 à 200 caractères, pseudo facultatif,
+  liens refusés, date imposée par le serveur, jamais modifiables ; lecture par pages de 50 au plus.
+
+Sans connexion, le jeu fonctionne normalement : seuls ces compteurs et le mur des vœux sont masqués.
+
+La configuration web de Firebase (`src/services/firebaseConfig.js`) est publique par conception ; la sécurité vient
+des règles.
+
+## Déployer
+
+```powershell
+npm run build
+npx firebase deploy --project nuitdinfo-fce77
+```
+
+(déploie le site et les règles Firestore ; `npx firebase login` une première fois).
+
+## Voix ElevenLabs (en local)
+
+1. Copier `.env.example` en `.env`.
+2. Renseigner `ELEVENLABS_API_KEY` (et, si besoin, `ELEVENLABS_VOICE_ID`).
+3. Relancer `npm run dev`.
+
+La clé reste côté serveur (`server/index.js`, écoute sur 127.0.0.1 seulement). Chaque réplique est mise en cache dans
+`server/.cache` : elle n'est facturée qu'une fois. Sans clé (et sur le site en ligne), la voix du navigateur sert de
+secours : la meilleure voix masculine française disponible (« Natural/Online » sous Edge, sinon Paul sous Windows).
+
+## Commandes
+
+ZQSD / flèches : se déplacer · Maj : courir · E : lire une œuvre, parler au guide ou entrer dans un portail ·
+Échap : pause · M : couper la voix · C : collection.
+Dans un monde : glisser pour regarder · Espace : pause · ← → : étapes · Échap : revenir au musée.
+Mobile : joystick à gauche, glisser à droite pour regarder.
+
+## Contenu et modèles
+
+- Textes des salles : `src/data/rooms.js` ; frise 2006 → 2046 : `src/data/timeline.js` ; visite des mondes : `src/data/tour.js`.
+- Scripts Blender (`blender/`) : architecture, avatars, et `build_animations.py` pour ajouter les animations
+  capturées de la « Universal Animation Library » de Quaternius (CC0) dans `public/models/avatar_anims.glb`.
+  Sans ce fichier, la marche est calculée (cinématique inverse, pieds posés au sol).
+
+## Crédits
+
+- Guide : Microsoft Rocketbox (licence MIT, voir `public/models/LICENSE-rocketbox.txt`).
+- Visiteurs : Quaternius (CC0).
+- Textures : Poly Haven (CC0).
+- Portraits : Wikimedia Commons (CC BY, CC BY-SA ou domaine public). Chaque auteur et sa licence sont listés dans
+  `src/data/photos.js` et dans les crédits du jeu.
+- Musique et bruitages : générés dans le navigateur.

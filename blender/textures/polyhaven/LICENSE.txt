@@ -1,0 +1,5 @@
+Textures de Poly Haven (https://polyhaven.com), licence CC0 (domaine public).
+- marble_01 (Rob Tuytel) : https://polyhaven.com/a/marble_01
+- marble_tiles : https://polyhaven.com/a/marble_tiles
+- marble_mosaic_tiles : https://polyhaven.com/a/marble_mosaic_tiles
+Licence : https://polyhaven.com/license
