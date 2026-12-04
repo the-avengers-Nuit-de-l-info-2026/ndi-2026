@@ -1274,29 +1274,8 @@ const FLIGHT = 1.8 // durée d'un vol de caisse (s)
 const LOAD = 0.8 // chargement avant décollage
 const GAP = 1.0 // une caisse par seconde
 
-function drawCovaxMap(ctx, W, H, st) {
-  const P = MAP_PANEL
-  ctx.fillStyle = '#0b1620'
-  ctx.fillRect(0, 0, W, H)
-  ctx.fillStyle = '#a9d6e5'
-  ctx.font = `600 30px ${UI_FONT}`
-  ctx.textAlign = 'left'
-  ctx.fillText('COVAX : partager les vaccins', P.mx, 50)
-  const s = st.s ?? 0
-  const t = st.t ?? 0
-  drawWorld(ctx, P.mx, P.my, P.mw, P.mh, 'rgba(120,150,172,0.38)', 3.4)
-  // temps 0 : les pays riches servis en premier
-  const rich = s > 0.5 && s < S1 + 1.5 ? 1 : 0
-  if (rich) {
-    ctx.fillStyle = 'rgba(240,176,90,0.9)'
-    for (const [lon, lat] of richDots()) {
-      ctx.beginPath()
-      ctx.arc(mapX(lon, P.mx, P.mw), mapY(lat, P.my, P.mh), 4, 0, TAU)
-      ctx.fill()
-    }
-  }
-  // destinations livrées
-  const arrived = st.arrived ?? 0
+/** Destinations livrées : point lumineux, puis onde à l'arrivée. */
+function drawDeliveries(ctx, P, st, arrived) {
   for (let n = 0; n < Math.min(arrived, 64); n++) {
     const [lon, lat] = COVAX_DEST[n % COVAX_DEST.length]
     const x = mapX(lon, P.mx, P.mw)
@@ -1321,6 +1300,32 @@ function drawCovaxMap(ctx, W, H, st) {
       ctx.stroke()
     }
   }
+}
+
+function drawCovaxMap(ctx, W, H, st) {
+  const P = MAP_PANEL
+  ctx.fillStyle = '#0b1620'
+  ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = '#a9d6e5'
+  ctx.font = `600 30px ${UI_FONT}`
+  ctx.textAlign = 'left'
+  ctx.fillText('COVAX : partager les vaccins', P.mx, 50)
+  const s = st.s ?? 0
+  const t = st.t ?? 0
+  drawWorld(ctx, P.mx, P.my, P.mw, P.mh, 'rgba(120,150,172,0.38)', 3.4)
+  // temps 0 : les pays riches servis en premier
+  const rich = s > 0.5 && s < S1 + 1.5 ? 1 : 0
+  if (rich) {
+    ctx.fillStyle = 'rgba(240,176,90,0.9)'
+    for (const [lon, lat] of richDots()) {
+      ctx.beginPath()
+      ctx.arc(mapX(lon, P.mx, P.mw), mapY(lat, P.my, P.mh), 4, 0, TAU)
+      ctx.fill()
+    }
+  }
+  // destinations livrées
+  const arrived = st.arrived ?? 0
+  drawDeliveries(ctx, P, st, arrived)
   ctx.textAlign = 'left'
   if (s >= S2) {
     const c = clamp((s - S2) / 2.5)
@@ -1631,6 +1636,41 @@ function Vial({ o, clock, accent }) {
   const map = useScreen(MAP_PANEL.cw, MAP_PANEL.ch, drawCovaxMap)
   const pstate = useRef({ s: 0, t: 0, b1: 0, arrived: 0 })
 
+  // COVAX : chargement, décollage, vol en arc vers la carte
+  const flyCovax = (R, ps, s, b1, t) => {
+  const P = MAP_PANEL
+  const active = s >= S1
+  let arrived = 0
+  if (active) arrived = Math.max(0, Math.floor((b1 - LOAD - FLIGHT) / GAP) + 1)
+  ps.arrived = arrived
+  map.tick(t, ps, 12)
+  for (let j = 0; j < R.fly.length; j++) {
+    const f = R.fly[j]
+    // vol n ≡ j (mod 6) le plus récent
+    const tj = b1 - j * GAP
+    const n = j + 6 * Math.floor(tj / (6 * GAP))
+    const u = b1 - n * GAP // temps depuis le début du chargement de ce vol
+    const on = active && tj >= 0 && u >= 0 && u < LOAD + FLIGHT
+    f.g.visible = on
+    if (!on) continue
+    const [lon, lat] = COVAX_DEST[n % COVAX_DEST.length]
+    const tx = ((mapX(lon, P.mx, P.mw) / P.cw) - 0.5) * P.w + P.x
+    const ty = P.y + (0.5 - mapY(lat, P.my, P.mh) / P.ch) * P.h
+    const appear = smooth(u, 0, 0.25)
+    f.v.g.position.set(0, 0.1 - 0.1 * smooth(u, 0.25, 0.55), 0)
+    f.v.g.visible = u < 0.7
+    f.lid.rotation.x = -1.9 * (1 - smooth(u, 0.5, 0.78))
+    const p = easeInOut(seg(u, LOAD, LOAD + FLIGHT))
+    const q = 1 - p
+    // courbe de Bézier quadratique : pile → au-dessus → point de la carte
+    const cx = (R.launch.x + tx) / 2
+    const cy = Math.max(R.launch.y, ty) + 0.45
+    const cz = 0.25
+    f.g.position.set(q * q * R.launch.x + 2 * q * p * cx + p * p * tx, q * q * R.launch.y + 2 * q * p * cy + p * p * ty, q * q * R.launch.z + 2 * q * p * cz + p * p * (P.z + 0.06))
+    f.g.rotation.set(0.3 * bump(p, 0, 1), 0.5 * p, 0.2 * Math.sin(p * Math.PI))
+    f.g.scale.setScalar(appear * (1 - 0.8 * smooth(p, 0.55, 1)))
+  }
+  }
   useFrame((state, delta) => {
     const R = ref.current
     const ps = pstate.current
@@ -1700,41 +1740,7 @@ function Vial({ o, clock, accent }) {
       show(L.mrna, k * smooth(b1, 3.4, 4.0) * (1 - smooth(b1, 6.0, 6.6)), R.C.x - 0.02, R.C.y + 0.1, 0.25)
       show(L.spike, k * smooth(b1, 4.6, 5.2) * (1 - smooth(s, S2 + 4, S2 + 5)), R.C.x + 0.16, R.C.y + 0.25, 0.12)
       show(L.ab, k * smooth(b1, 6.4, 7.0), R.C.x - 0.2, R.C.y - 0.24, 0.2)
-    } else {
-      // COVAX : chargement, décollage, vol en arc vers la carte
-      const P = MAP_PANEL
-      const active = s >= S1
-      let arrived = 0
-      if (active) arrived = Math.max(0, Math.floor((b1 - LOAD - FLIGHT) / GAP) + 1)
-      ps.arrived = arrived
-      map.tick(t, ps, 12)
-      for (let j = 0; j < R.fly.length; j++) {
-        const f = R.fly[j]
-        // vol n ≡ j (mod 6) le plus récent
-        const tj = b1 - j * GAP
-        const n = j + 6 * Math.floor(tj / (6 * GAP))
-        const u = b1 - n * GAP // temps depuis le début du chargement de ce vol
-        const on = active && tj >= 0 && u >= 0 && u < LOAD + FLIGHT
-        f.g.visible = on
-        if (!on) continue
-        const [lon, lat] = COVAX_DEST[n % COVAX_DEST.length]
-        const tx = ((mapX(lon, P.mx, P.mw) / P.cw) - 0.5) * P.w + P.x
-        const ty = P.y + (0.5 - mapY(lat, P.my, P.mh) / P.ch) * P.h
-        const appear = smooth(u, 0, 0.25)
-        f.v.g.position.set(0, 0.1 - 0.1 * smooth(u, 0.25, 0.55), 0)
-        f.v.g.visible = u < 0.7
-        f.lid.rotation.x = -1.9 * (1 - smooth(u, 0.5, 0.78))
-        const p = easeInOut(seg(u, LOAD, LOAD + FLIGHT))
-        const q = 1 - p
-        // courbe de Bézier quadratique : pile → au-dessus → point de la carte
-        const cx = (R.launch.x + tx) / 2
-        const cy = Math.max(R.launch.y, ty) + 0.45
-        const cz = 0.25
-        f.g.position.set(q * q * R.launch.x + 2 * q * p * cx + p * p * tx, q * q * R.launch.y + 2 * q * p * cy + p * p * ty, q * q * R.launch.z + 2 * q * p * cz + p * p * (P.z + 0.06))
-        f.g.rotation.set(0.3 * bump(p, 0, 1), 0.5 * p, 0.2 * Math.sin(p * Math.PI))
-        f.g.scale.setScalar(appear * (1 - 0.8 * smooth(p, 0.55, 1)))
-      }
-    }
+    } else flyCovax(R, ps, s, b1, t)
   })
 
   return (
@@ -2178,6 +2184,36 @@ function drawConfidence(ctx, W, H) {
   }
 }
 
+/** Section (largeur, épaisseur) et couleur de confiance du ruban, par échantillon. */
+function ribbonSection(R, rb, eS, N, colK) {
+  for (let sI = 0; sI < rb.ns; sI++) {
+    const fi = sI / SPR
+    const i = Math.min(N - 2, Math.floor(fi))
+    const f = fi - i
+    const e = lerp(eS[i], eS[i + 1], f)
+    const end = sI === 0 || sI === rb.ns - 1
+    rb.sw[sI] = end ? 0.002 : lerp(0.0075, R.wF[sI], e)
+    rb.sh[sI] = end ? 0.002 : lerp(0.0075, R.hF[sI], e)
+    const ri = f < 0.5 ? i : i + 1
+    rb.sc[sI * 3] = lerp(R.neutral.r, R.confC[ri * 3], colK)
+    rb.sc[sI * 3 + 1] = lerp(R.neutral.g, R.confC[ri * 3 + 1], colK)
+    rb.sc[sI * 3 + 2] = lerp(R.neutral.b, R.confC[ri * 3 + 2], colK)
+  }
+}
+
+/** La galaxie des structures prédites apparaît mini-protéine par mini-protéine. */
+function growMinis(minis, b2) {
+  for (const mm of minis) {
+    for (let j = 0; j < mm.data.length; j++) {
+      const d = mm.data[j]
+      const a = smooth(b2, d.at, d.at + 0.8)
+      _m4.compose(d.p, d.q, _v.setScalar(Math.max(0.001, a * d.sc)))
+      mm.im.setMatrixAt(j, _m4)
+    }
+    mm.im.instanceMatrix.needsUpdate = true
+  }
+}
+
 function Protein({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildProtein(accent))
@@ -2247,19 +2283,7 @@ function Protein({ clock, accent }) {
     R.beads.visible = foldAll < 0.999
     // section et couleurs par échantillon
     const colK = smooth(b1, 4.2, 7.0)
-    for (let sI = 0; sI < rb.ns; sI++) {
-      const fi = sI / SPR
-      const i = Math.min(N - 2, Math.floor(fi))
-      const f = fi - i
-      const e = lerp(eS[i], eS[i + 1], f)
-      const end = sI === 0 || sI === rb.ns - 1
-      rb.sw[sI] = end ? 0.002 : lerp(0.0075, R.wF[sI], e)
-      rb.sh[sI] = end ? 0.002 : lerp(0.0075, R.hF[sI], e)
-      const ri = f < 0.5 ? i : i + 1
-      rb.sc[sI * 3] = lerp(R.neutral.r, R.confC[ri * 3], colK)
-      rb.sc[sI * 3 + 1] = lerp(R.neutral.g, R.confC[ri * 3 + 1], colK)
-      rb.sc[sI * 3 + 2] = lerp(R.neutral.b, R.confC[ri * 3 + 2], colK)
-    }
+    ribbonSection(R, rb, eS, N, colK)
     updateRibbon(rb, N, P, Gd)
 
     // rotation de la structure repliée
@@ -2278,15 +2302,7 @@ function Protein({ clock, accent }) {
     const gal = smooth(b2, 0, 1)
     R.galaxy.visible = b2 > 0
     R.spin.rotation.y = t * 0.05
-    for (const mm of R.minis) {
-      for (let j = 0; j < mm.data.length; j++) {
-        const d = mm.data[j]
-        const a = smooth(b2, d.at, d.at + 0.8)
-        _m4.compose(d.p, d.q, _v.setScalar(Math.max(0.001, a * d.sc)))
-        mm.im.setMatrixAt(j, _m4)
-      }
-      mm.im.instanceMatrix.needsUpdate = true
-    }
+    growMinis(R.minis, b2)
     R.dustMat.opacity = 0.85 * gal
 
     show(L.chain, k * smooth(s, 0.5, 1.5) * (1 - smooth(b1, 1.5, 2.3)), -0.3, 1.2, 0.15)
