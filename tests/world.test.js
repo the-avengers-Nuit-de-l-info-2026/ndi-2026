@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import {
+  ATRIUM,
+  BOUNDS,
+  HALL_W,
+  N,
+  PEDESTALS,
+  ROOM_LEN,
+  clampWalkable,
+  exhibitPos,
+  gateFront,
+  gatePos,
+  guideStop,
+  holoOffset,
+  readingView,
+  roomZ,
+  sideOf,
+  world,
+} from '../src/world/state'
+import { clamp, easeInOut, easeOut, lerp, pulse, rng, roundRect, smooth, wrapText } from '../src/world/props/common'
+
+describe('géométrie du musée', () => {
+  it('alterne les côtés des salles', () => {
+    expect(sideOf(0)).toBe(1)
+    expect(sideOf(1)).toBe(-1)
+    expect(roomZ(2)).toBe(-2 * ROOM_LEN)
+    expect(exhibitPos(1)).toEqual({ x: -2.5, z: -ROOM_LEN })
+  })
+
+  it('place le guide, le portail et l’hologramme du côté opposé à l’œuvre', () => {
+    for (let i = 0; i < N; i++) {
+      const s = sideOf(i)
+      expect(Math.sign(guideStop(i).x)).toBe(-s)
+      expect(gatePos(i).x).toBe(-s * HALL_W)
+      expect(Math.sign(gateFront(i).x)).toBe(-s)
+      expect(Math.sign(holoOffset(i).x)).toBe(-s)
+    }
+  })
+
+  it('a un socle par salle plus la fontaine', () => {
+    expect(PEDESTALS).toHaveLength(N + 1)
+    expect(PEDESTALS.at(-1)).toBe(ATRIUM.fountain)
+  })
+
+  it('cadre la lecture face à l’œuvre', () => {
+    const v = readingView(0)
+    expect(v.lz).toBe(exhibitPos(0).z)
+    expect(v.pz).toBeGreaterThan(v.lz)
+  })
+
+  it('expose un état mutable initial', () => {
+    expect(world.tour.active).toBe(false)
+    expect(world.player.speed).toBe(0)
+  })
+})
+
+describe('clampWalkable', () => {
+  it('reste dans la galerie étroite', () => {
+    const p = { x: 10, z: -20 }
+    clampWalkable(p)
+    expect(p.x).toBe(BOUNDS.maxX)
+  })
+
+  it('autorise le grand hall d’accueil', () => {
+    const p = { x: 10, z: ATRIUM.cz }
+    clampWalkable(p)
+    expect(p.x).toBe(10)
+  })
+
+  it('borne la profondeur', () => {
+    const far = { x: 0, z: -1e6 }
+    clampWalkable(far)
+    expect(far.z).toBe(BOUNDS.minZ)
+    const back = { x: 0, z: 1e6 }
+    clampWalkable(back)
+    expect(back.z).toBe(ATRIUM.maxZ)
+  })
+
+  it('ramène sur le seuil de la porte un point latéral de la galerie', () => {
+    const p = { x: -30, z: 0 }
+    clampWalkable(p)
+    expect(p.z).toBeCloseTo(ATRIUM.doorZ + 0.7)
+    expect(p.x).toBe(-BOUNDS.maxX)
+  })
+})
+
+describe('outils d’animation', () => {
+  it('clamp / lerp / smooth', () => {
+    expect(clamp(2)).toBe(1)
+    expect(clamp(-1)).toBe(0)
+    expect(clamp(5, 0, 10)).toBe(5)
+    expect(lerp(0, 10, 0.25)).toBe(2.5)
+    expect(smooth(0, 0, 1)).toBe(0)
+    expect(smooth(1, 0, 1)).toBe(1)
+    expect(smooth(0.5, 0, 1)).toBeCloseTo(0.5)
+  })
+
+  it('courbes d’accélération', () => {
+    expect(easeOut(0)).toBe(0)
+    expect(easeOut(1)).toBe(1)
+    expect(easeInOut(0)).toBe(0)
+    expect(easeInOut(1)).toBe(1)
+    expect(easeInOut(0.25)).toBeLessThan(0.25)
+    expect(easeInOut(0.75)).toBeGreaterThan(0.75)
+    expect(pulse(0)).toBeCloseTo(0.5)
+    expect(pulse(0.25)).toBeCloseTo(1)
+  })
+
+  it('rng est déterministe et dans [0, 1)', () => {
+    const a = rng(42)
+    const b = rng(42)
+    const xs = Array.from({ length: 50 }, a)
+    expect(xs).toEqual(Array.from({ length: 50 }, b))
+    expect(xs.every((x) => x >= 0 && x < 1)).toBe(true)
+    expect(rng(0)()).toBe(rng(1)())
+  })
+
+  it('wrapText coupe les lignes trop longues', () => {
+    const lines = []
+    const ctx = { measureText: (s) => ({ width: s.length * 10 }), fillText: (s) => lines.push(s) }
+    const h = wrapText(ctx, 'un deux trois quatre', 0, 0, 80, 20)
+    expect(lines).toEqual(['un deux', 'trois', 'quatre'])
+    expect(h).toBe(60)
+  })
+
+  it('roundRect trace un chemin fermé', () => {
+    const calls = []
+    const ctx = new Proxy({}, { get: (_, k) => (...a) => calls.push([k, ...a]) })
+    roundRect(ctx, 0, 0, 10, 10, 2)
+    expect(calls[0][0]).toBe('beginPath')
+    expect(calls.at(-1)[0]).toBe('closePath')
+    expect(calls.filter((c) => c[0] === 'arcTo')).toHaveLength(4)
+  })
+})

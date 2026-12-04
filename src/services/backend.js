@@ -3,10 +3,11 @@
 // - wishes/{id}    : « Vœux pour 2046 », messages publics validés par firestore.rules
 // Le SDK est chargé à la demande : il ne ralentit pas l'ouverture du musée.
 // Hors ligne ou en cas d'erreur, tout renvoie null : le jeu continue sans ces extras.
-import { firebaseConfig } from './firebaseConfig'
+import { firebaseConfig, isConfigured } from './firebaseConfig'
 
 let ready = null
 function fs() {
+  if (!isConfigured()) return Promise.reject(new Error('Firebase non configuré (VITE_FIREBASE_API_KEY)'))
   ready ??= Promise.all([import('firebase/app'), import('firebase/firestore/lite')]).then(([app, lite]) => ({
     ...lite,
     db: lite.getFirestore(app.initializeApp(firebaseConfig)),

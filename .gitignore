@@ -35,3 +35,6 @@ env_import
 .claude/*
 !.claude/skills/
 !.claude/commands/
+
+# Tests
+coverage

@@ -341,7 +341,6 @@ function Medecine({ index, accent, fixedT }) {
   const scissors = useRef()
   const N_PAIRS = 22
   const bad = useMemo(() => new Set([4, 9, 14, 19]), [])
-  const colorsA = useMemo(() => [C('#e86a9c'), C(accent)], [accent])
   useStageFrame(index, fixedT, (s, dt) => {
     helix.current.rotation.y += dt * 0.45
     // CRISPR : les erreurs (rouge) sont coupées puis réparées autour de 2012 → t ≈ 0.15 .. 0.55
@@ -710,7 +709,7 @@ function Aube({ index, accent, fixedT }) {
 /* ------------------------------------------------------------------ Hologramme du personnage */
 
 /** Une silhouette lumineuse se matérialise à chaque personnage de la chronologie. */
-function PersonHolo({ index, side }) {
+function PersonHolo({ index }) {
   const group = useRef()
   const body = useRef()
   const beam = useRef()

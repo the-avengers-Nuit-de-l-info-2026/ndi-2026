@@ -20,34 +20,79 @@ export const portalVertex = /* glsl */ `
   }
 `
 
+// Hasard sans sinus (Dave Hoskins) : fract(sin(x) * 43758.5453) perd sa précision sur beaucoup de GPU
+// (Intel, ANGLE), et des rangées entières de cellules s'allumaient ensemble, en pointillés.
+export const HASH12 = /* glsl */ `
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+`
+
 export const portalFragment = /* glsl */ `
   varying vec2 vUv;
   uniform float uTime;
   uniform float uGlow;
   uniform vec3 uColor;
+  ${HASH12}
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  float fbm(vec2 p) {
+    float s = 0.0;
+    float a = 0.5;
+    for (int k = 0; k < 4; k++) {
+      s += a * vnoise(p);
+      p = p * 2.03 + vec2(1.7, 9.2);
+      a *= 0.5;
+    }
+    return s;
+  }
+  // Surface du portail : un vortex de matière lumineuse, sans atan ni sinus de grands nombres
+  // (aucune couture ni valeur invalide possible, quel que soit le GPU).
   void main() {
+    // temps borné : les grands nombres font perdre de la précision aux GPU
+    float t = mod(uTime, 600.0);
     vec2 p = vUv - vec2(0.5, 0.42);
     p.x *= 0.62;
     float r = length(p);
-    float a = atan(p.y, p.x);
-    float swirl = sin(a * 4.0 + r * 22.0 - uTime * 2.4) * 0.5 + 0.5;
-    float swirl2 = sin(-a * 3.0 + r * 14.0 - uTime * 1.3) * 0.5 + 0.5;
-    float rings = sin(r * 40.0 - uTime * 5.0) * 0.5 + 0.5;
-    vec3 deep = uColor * 0.18;
-    vec3 col = mix(deep, uColor, swirl * 0.7 + swirl2 * 0.3);
-    col += uColor * rings * 0.12;
-    float core = pow(1.0 - smoothstep(0.0, 0.32, r), 2.2);
-    col += vec3(1.0, 0.97, 0.9) * core * (0.75 + 0.5 * uGlow);
-    float sparkle = step(0.995, fract(sin(dot(floor(vUv * 90.0), vec2(12.9898, 78.233)) + floor(uTime * 6.0)) * 43758.5453));
-    col += sparkle * 0.8;
-    gl_FragColor = vec4(col * (0.85 + uGlow * 0.55), 1.0);
+    // rotation qui s'accélère vers le centre : le flux est aspiré en spirale
+    float ang = t * 0.35 + 1.6 / (r * 6.0 + 0.6);
+    float cs = cos(ang);
+    float sn = sin(ang);
+    vec2 q = mat2(cs, -sn, sn, cs) * p;
+    // matière : bruit fractal déformé par lui-même
+    vec2 w = vec2(fbm(q * 5.0 + t * 0.05), fbm(q * 5.0 - vec2(t * 0.04, 3.1)));
+    float n = fbm(q * 4.0 + w * 1.6);
+    // filaments fins et brillants
+    float fil = smoothstep(0.55, 0.85, fbm(q * 11.0 + w * 2.5 + 7.0));
+    vec3 deep = uColor * 0.12;
+    vec3 col = mix(deep, uColor * 0.95, smoothstep(0.2, 0.85, n));
+    col += mix(uColor, vec3(1.0), 0.55) * fil * 0.45;
+    // cœur blanc chaud et halo
+    float core = exp(-r * r * 38.0);
+    float halo = exp(-r * r * 9.0);
+    col += vec3(1.0, 0.97, 0.9) * core * (0.85 + 0.5 * uGlow) + uColor * halo * 0.25;
+    // bord assombri : l'ouverture paraît profonde
+    float edge = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.94, vUv.x) * smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.9, vUv.y);
+    col *= mix(0.45, 1.0, edge);
+    // poussière lumineuse : quelques points qui scintillent doucement
+    vec2 g = floor(vUv * vec2(70.0, 90.0));
+    float h = hash12(g);
+    float tw = 0.5 + 0.5 * cos(t * (1.0 + h * 2.0) + h * 40.0);
+    col += step(0.993, h) * tw * 0.7;
+    gl_FragColor = vec4(clamp(col * (0.85 + uGlow * 0.5), 0.0, 4.0), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `
 
 /** Ouverture en arche (rectangle + demi-cercle), dans le plan XY, base en y = 0. */
-export function archShape(w, h, seg = 32) {
+export function archShape(w, h) {
   const s = new THREE.Shape()
   s.moveTo(-w, 0)
   s.lineTo(-w, h)
@@ -137,8 +182,9 @@ export function Gate({ room, index }) {
         <meshStandardMaterial color={GOLD} metalness={0.85} roughness={0.3} />
       </mesh>
 
-      {/* surface du portail */}
-      <mesh geometry={shape} position={[0, 0, 0.07]}>
+      {/* surface du portail : devant la cimaise dorée du mur (qui dépasse de 7 cm), sinon les deux
+          surfaces se disputent les mêmes pixels et une ligne en pointillés traverse l'ouverture */}
+      <mesh geometry={shape} position={[0, 0, 0.12]}>
         <shaderMaterial ref={mat} vertexShader={portalVertex} fragmentShader={portalFragment} uniforms={uniforms} fog={false} />
       </mesh>
 

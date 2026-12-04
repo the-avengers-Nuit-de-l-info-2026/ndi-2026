@@ -10,7 +10,7 @@ import { ERA_LABEL, Y1, eraOf } from '../data/timeline'
 import Humanoid, { GUIDE_LOOK } from './Humanoid'
 import { PROPS } from './props'
 import { canvasTexture } from './Decor'
-import { archShape, portalFragment, portalVertex } from './Gate'
+import { HASH12, archShape, portalFragment, portalVertex } from './Gate'
 import { world } from './state'
 import { ENVIRONMENTS } from './env'
 
@@ -231,6 +231,7 @@ const skyFragment = /* glsl */ `
   uniform float uSunSize;
   uniform float uStars;
   uniform float uTime;
+  ${HASH12}
   void main() {
     vec3 d = normalize(vDir);
     float h = d.y;
@@ -241,7 +242,7 @@ const skyFragment = /* glsl */ `
     vec2 sp = vec2(atan(d.z, d.x) * 140.0, asin(clamp(h, -1.0, 1.0)) * 140.0);
     vec2 cell = floor(sp);
     vec2 f = fract(sp) - 0.5;
-    float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    float rnd = hash12(cell);
     float star = step(0.986, rnd) * smoothstep(0.32, 0.0, length(f)) * (0.55 + 0.45 * sin(uTime * 1.7 + rnd * 60.0));
     col += vec3(star) * uStars * smoothstep(-0.02, 0.25, h);
     // voile d'aurore dans le futur
@@ -494,7 +495,7 @@ function Path({ layout, room, look }) {
 function EraArch({ band, layout }) {
   const { p, tan } = layout.pointAtZ(band.archZ)
   const yaw = Math.atan2(tan.x, tan.z) + Math.PI
-  const tex = useMemo(() => archLabel(ERA_LABEL[band.era].toUpperCase(), `${band.years[0]} — ${band.years[1] === band.years[0] ? band.years[0] : band.years[1]}`, band.era), [band])
+  const tex = useMemo(() => archLabel(ERA_LABEL[band.era].toUpperCase(), band.years[1] === band.years[0] ? `${band.years[0]}` : `${band.years[0]} — ${band.years[1]}`, band.era), [band])
   const col = { past: '#8a6a4a', present: '#eef2f6', future: '#2a2050' }[band.era]
   const glow = ERA_INK[band.era]
   return (

@@ -889,7 +889,7 @@ function buildDna(accent) {
   for (let i = 0; i < DNA_N; i++) seq.push('ATGC'[Math.floor(r() * 4)])
   seq[DNA_BAD] = 'A'
   const M = {
-    sphere: K.g(new THREE.SphereGeometry(0.026, 16, 12)),
+    sphere: K.g(new THREE.SphereGeometry(0.026, 12, 8)),
     capsule: K.g(new THREE.CapsuleGeometry(RUNG_R, RUNG_LEN, 4, 10)),
     backbone: K.m(new THREE.MeshPhysicalMaterial({ color: '#e6ebef', roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12, emissive: '#3fbfb2', emissiveIntensity: 0 })),
     phos: K.m(new THREE.MeshPhysicalMaterial({ color: '#f3eee4', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15, emissive: '#3fbfb2', emissiveIntensity: 0 })),
@@ -2058,7 +2058,7 @@ function buildProtein(accent) {
       if (p.length() > 0.02) p.multiplyScalar(0.02 / p.length())
       pts.push(p)
     }
-    const geo = K.g(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.0034, 4, false))
+    const geo = K.g(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0034, 4, false))
     geo.center()
     const im = new THREE.InstancedMesh(geo, miniMat, PER)
     im.frustumCulled = false
@@ -3163,7 +3163,7 @@ function Scanner({ clock, accent }) {
 /* ================================================================== 7. bioréacteur de thérapies géniques (2044, fiction) */
 
 const BR_V = { x: 0.08, z: -0.14 } // cuve
-const NCELL = 420
+const NCELL = 400
 const NVIAL = 8
 const V_STEP = 0.18
 const V_X0 = -0.68
@@ -3968,6 +3968,1380 @@ function Brain({ o, clock, accent }) {
   )
 }
 
+/* ================================================================== 9. cheville bionique (Hugh Herr, iWalk 2006) */
+
+const LUT_N = 256
+const D2R = Math.PI / 180
+const X_AXIS = new THREE.Vector3(1, 0, 0)
+
+/** Courbe périodique (Hermite, tangentes de Catmull-Rom) échantillonnée sur LUT_N points ; keys = [[phase, valeur], ...]. */
+function periodicLUT(keys, k = 1) {
+  const n = keys.length
+  const out = new Float32Array(LUT_N)
+  for (let s = 0; s < LUT_N; s++) {
+    const p = s / LUT_N
+    let i = 0
+    while (i < n - 1 && keys[i + 1][0] <= p) i++
+    const i0 = (i - 1 + n) % n
+    const i2 = (i + 1) % n
+    const i3 = (i + 2) % n
+    const t0 = keys[i0][0] - (i === 0 ? 1 : 0)
+    const t1 = keys[i][0]
+    const t2 = keys[i2][0] + (i === n - 1 ? 1 : 0)
+    const t3 = keys[i3][0] + (i >= n - 2 ? 1 : 0)
+    const m1 = (keys[i2][1] - keys[i0][1]) / (t2 - t0)
+    const m2 = (keys[i3][1] - keys[i][1]) / (t3 - t1)
+    const h = t2 - t1
+    const u = (p - t1) / h
+    const u2 = u * u
+    const u3 = u2 * u
+    out[s] = k * ((2 * u3 - 3 * u2 + 1) * keys[i][1] + (u3 - 2 * u2 + u) * h * m1 + (3 * u2 - 2 * u3) * keys[i2][1] + (u3 - u2) * h * m2)
+  }
+  return out
+}
+
+function lutAt(L, p) {
+  const f = fract(p) * LUT_N
+  const i = Math.floor(f)
+  return L[i] + (L[(i + 1) % LUT_N] - L[i]) * (f - i)
+}
+
+// Cycle de marche (0 = attaque du talon, appui jusqu'à ≈ 60 %), d'après les courbes classiques de la marche humaine.
+// [0] prothèse passive : cheville presque rigide, aucune poussée ; [1] cheville motorisée ≈ cheville humaine.
+const GAIT_KEYS = {
+  // angle de la cuisse par rapport à la verticale (°, + = vers l'avant ; flexion de hanche moins la bascule du bassin)
+  hip: [
+    [[0, 12], [0.12, 10], [0.3, -4], [0.48, -16], [0.58, -17], [0.68, -8], [0.8, 10], [0.88, 16], [0.95, 14]],
+    [[0, 15], [0.1, 12], [0.25, 0], [0.45, -16], [0.55, -20], [0.62, -14], [0.75, 6], [0.85, 19], [0.94, 17]],
+  ],
+  // flexion du genou (°)
+  knee: [
+    [[0, 4], [0.12, 12], [0.3, 5], [0.45, 4], [0.55, 10], [0.64, 30], [0.75, 55], [0.86, 42], [0.93, 18], [0.98, 5]],
+    [[0, 4], [0.12, 17], [0.3, 6], [0.42, 4], [0.52, 12], [0.62, 38], [0.72, 62], [0.8, 58], [0.88, 40], [0.94, 16], [0.985, 4]],
+  ],
+  // flexion dorsale de la cheville (°, négatif = pointe du pied vers le bas)
+  ank: [
+    [[0, 0], [0.08, -3], [0.25, 3], [0.45, 7], [0.55, 6], [0.62, 2], [0.72, 3], [0.85, 6], [0.93, 4], [0.98, 1]],
+    [[0, 0], [0.07, -6], [0.2, 4], [0.42, 10], [0.5, 6], [0.6, -16], [0.66, -10], [0.75, 4], [0.85, 8], [0.93, 4], [0.98, 1]],
+  ],
+  // puissance à la cheville (W/kg) : la poussée est le grand pic positif vers 55 % du pas
+  pow: [
+    [[0, 0], [0.05, -0.15], [0.15, -0.1], [0.3, -0.35], [0.42, -0.45], [0.5, 0], [0.55, 0.6], [0.58, 0.7], [0.62, 0.2], [0.66, 0], [0.8, 0]],
+    [[0, 0], [0.05, -0.2], [0.15, -0.1], [0.3, -0.4], [0.42, -0.55], [0.47, 0], [0.53, 2.6], [0.56, 3.4], [0.6, 1.6], [0.64, 0.1], [0.7, 0], [0.85, 0]],
+  ],
+}
+const GT = {}
+for (const key in GAIT_KEYS) GT[key] = GAIT_KEYS[key].map((keys) => periodicLUT(keys, key === 'pow' ? 1 : D2R))
+const GAIT_CYCLE = [1.45, 1.12] // durée d'un pas (s) : boiterie lente / marche naturelle
+const NET_WORK = GT.pow.map((L, i) => (L.reduce((a, b) => a + b, 0) / LUT_N) * GAIT_CYCLE[i])
+const NET_SCALE = Math.max(Math.abs(NET_WORK[0]), Math.abs(NET_WORK[1])) * 1.2
+
+const PL = { T: 0.415, S: 0.43, Z: 0.09, HIP: 0.927 } // cuisse, jambe, demi-écart des hanches, hauteur de hanche (m)
+const PFOOT = [
+  [0.07, -0.082],
+  [-0.11, -0.082],
+  [-0.185, -0.078],
+] // talon, avant-pied, pointe (repère du pied, axe de cheville à l'origine)
+const WALK = { x: -0.4, y: 0.052, z: -0.12, s: 0.7 }
+const BELT = { len: 0.72, rep: 3 }
+const BIG = { x: 0.5, y: 0.42, z: 0.2, s: 2 }
+const GPANEL = { x: 0.36, y: 1.21, z: -0.42, w: 0.74, h: 0.46, cw: 1024, ch: 640 }
+const STRUT_A = [0.047, 0.074] // sous le moteur (repère de la cheville)
+const STRUT_B = [0.058, -0.012] // levier du talon (repère du pied)
+const SPRING_L0 = 0.055
+
+class CoilCurve extends THREE.Curve {
+  constructor(r, turns, len) {
+    super()
+    this.r = r
+    this.turns = turns
+    this.len = len
+  }
+  getPoint(t, target = new THREE.Vector3()) {
+    const a = t * this.turns * TAU
+    return target.set(this.r * Math.cos(a), -t * this.len, this.r * Math.sin(a))
+  }
+}
+
+/** Tissage sergé du carbone. */
+function twillTexture(K, rx, ry) {
+  const t = K.g(
+    canvasTexture(64, 64, (g, w, h) => {
+      for (let y = 0; y < h; y += 8)
+        for (let x = 0; x < w; x += 8) {
+          g.fillStyle = (x / 8 + y / 8) % 4 < 2 ? '#363c45' : '#1b1e23'
+          g.fillRect(x, y, 8, 8)
+        }
+    }),
+  )
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(rx, ry)
+  return t
+}
+const carbonMaterial = (K, tex) => K.m(new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.36, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.12 }))
+
+/** Géométries et matériaux partagés par les chevilles (deux jambes + maquette agrandie). */
+function ankleKit(K, accent) {
+  const keel = new THREE.Shape()
+  keel.moveTo(0.072, -0.074)
+  keel.quadraticCurveTo(0.082, -0.058, 0.052, -0.052)
+  keel.quadraticCurveTo(0.0, -0.045, -0.06, -0.054)
+  keel.quadraticCurveTo(-0.15, -0.062, -0.188, -0.07)
+  keel.quadraticCurveTo(-0.197, -0.076, -0.184, -0.077)
+  keel.quadraticCurveTo(-0.06, -0.075, 0.072, -0.074)
+  const keelGeo = new THREE.ExtrudeGeometry(keel, { depth: 0.062, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.002, bevelSegments: 2, curveSegments: 10 })
+  keelGeo.translate(0, 0, -0.031)
+  const alongZ = (g) => g.rotateX(Math.PI / 2)
+  const cable = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.052, 0.106, 0.018),
+    new THREE.Vector3(-0.03, 0.133, 0.022),
+    new THREE.Vector3(0.02, 0.135, 0.022),
+    new THREE.Vector3(0.045, 0.119, 0.026),
+  ])
+  return {
+    accent,
+    carbon: carbonMaterial(K, twillTexture(K, 20, 20)),
+    ti: K.m(mat.metal('#b9bec6', 0.3)),
+    dark: K.m(mat.metal('#4d535c', 0.38)),
+    white: K.m(mat.paint('#e8ebee', 0.3)),
+    graphite: K.m(mat.plastic('#23282f', 0.45)),
+    rubber: K.m(mat.rubber('#1b1d20')),
+    keel: K.g(keelGeo),
+    sole: K.g(new RoundedBoxGeometry(0.25, 0.008, 0.064, 2, 0.003)),
+    pylon: K.g(new THREE.CylinderGeometry(0.015, 0.015, 0.06, 20)),
+    adapter: K.g(new THREE.CylinderGeometry(0.02, 0.026, 0.014, 4)),
+    housing: K.g(new RoundedBoxGeometry(0.07, 0.11, 0.066, 3, 0.014)),
+    cover: K.g(new RoundedBoxGeometry(0.052, 0.08, 0.072, 2, 0.01)),
+    fork: K.g(new THREE.BoxGeometry(0.026, 0.05, 0.006)),
+    motor: K.g(alongZ(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 28))),
+    ring: K.g(new THREE.TorusGeometry(0.0165, 0.0018, 8, 36)),
+    wheel: K.g(alongZ(new THREE.CylinderGeometry(0.014, 0.014, 0.004, 24))),
+    spoke: K.g(new THREE.BoxGeometry(0.024, 0.003, 0.002)),
+    mark: K.g(alongZ(new THREE.CylinderGeometry(0.0025, 0.0025, 0.002, 10))),
+    batt: K.g(new RoundedBoxGeometry(0.026, 0.074, 0.056, 2, 0.006)),
+    led: K.g(new THREE.BoxGeometry(0.014, 0.008, 0.0016)),
+    cable: K.g(new THREE.TubeGeometry(cable, 20, 0.0024, 6, false)),
+    rod: K.g(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 8).translate(0, -0.5, 0)),
+    nut: K.g(new THREE.CylinderGeometry(0.0075, 0.0075, 0.012, 12)),
+    spring: K.g(new THREE.TubeGeometry(new CoilCurve(0.0088, 6, SPRING_L0), 140, 0.0016, 6, false)),
+    axle: K.g(alongZ(new THREE.CylinderGeometry(0.012, 0.012, 0.082, 20))),
+    bracket: K.g(new RoundedBoxGeometry(0.048, 0.05, 0.05, 2, 0.008)),
+    lever: K.g(new RoundedBoxGeometry(0.042, 0.012, 0.022, 2, 0.004)),
+    pin: K.g(alongZ(new THREE.CylinderGeometry(0.005, 0.005, 0.03, 10))),
+  }
+}
+
+/**
+ * Cheville-pied motorisée (repère : axe de cheville à l'origine, avant du pied vers −x, côté visiteur +z).
+ * Batterie → moteur → vis à billes + ressort en série → levier du talon : le moteur fait pousser le pied.
+ */
+function ankleUnit(K, parent, A) {
+  const u = K.group(parent)
+  K.add(u, A.pylon, A.ti, [0, 0.15, 0])
+  K.add(u, A.adapter, A.ti, [0, 0.176, 0], [0, Math.PI / 4, 0])
+  K.add(u, A.adapter, A.ti, [0, 0.126, 0], [Math.PI, Math.PI / 4, 0])
+  K.add(u, A.housing, A.white, [-0.004, 0.068, 0])
+  K.add(u, A.cover, A.graphite, [-0.004, 0.066, 0])
+  for (const sz of [-1, 1]) K.add(u, A.fork, A.graphite, [0, 0.014, sz * 0.036])
+  K.add(u, A.motor, A.dark, [0.047, 0.098, 0])
+  const ringMat = K.m(mat.glow(A.accent, 0.2))
+  K.add(u, A.ring, ringMat, [0.047, 0.098, 0.0362])
+  const wheel = K.group(u, [0.047, 0.098, 0.0375])
+  K.add(wheel, A.wheel, A.ti)
+  for (let j = 0; j < 3; j++) K.add(wheel, A.spoke, A.graphite, [0, 0, 0.0025], [0, 0, (j * Math.PI) / 3])
+  K.add(wheel, A.mark, ringMat, [0.0095, 0, 0.003])
+  K.add(u, A.batt, A.graphite, [-0.052, 0.07, 0])
+  const leds = []
+  for (let j = 0; j < 4; j++) leds.push(K.add(u, A.led, K.m(mat.glow(A.accent, 0)), [-0.052, 0.046 + j * 0.016, 0.0285]).material)
+  const cableMat = K.m(new THREE.MeshStandardMaterial({ color: '#2b3036', emissive: A.accent, emissiveIntensity: 0, roughness: 0.5 }))
+  K.add(u, A.cable, cableMat)
+  const strut = K.group(u, [STRUT_A[0], STRUT_A[1], 0])
+  const rod = K.add(strut, A.rod, A.ti)
+  K.add(strut, A.nut, A.dark, [0, -0.01, 0])
+  const spring = K.add(strut, A.spring, A.ti, [0, -0.018, 0])
+  const foot = K.group(u)
+  K.add(foot, A.axle, A.ti)
+  K.add(foot, A.bracket, A.graphite, [0, -0.026, 0])
+  K.add(foot, A.lever, A.graphite, [0.036, -0.013, 0])
+  K.add(foot, A.pin, A.ti, [STRUT_B[0], STRUT_B[1], 0])
+  K.add(foot, A.keel, A.carbon)
+  K.add(foot, A.sole, A.rubber, [-0.056, -0.078, 0])
+  const U = { u, foot, strut, rod, spring, wheel, ringMat, leds, cableMat, len: 0, wheelA: 0 }
+  updateUnit(U, 0, 0, 0, 0, 0)
+  return U
+}
+
+/** Pose de la cheville : angle du pied (+ = pointe vers le bas), vis + ressort, moteur, voyants. */
+function updateUnit(U, ang, on, pw, push, idle) {
+  U.foot.rotation.z = ang
+  const c = Math.cos(ang)
+  const sn = Math.sin(ang)
+  const dx = STRUT_B[0] * c - STRUT_B[1] * sn - STRUT_A[0]
+  const dy = STRUT_B[0] * sn + STRUT_B[1] * c - STRUT_A[1]
+  const len = Math.hypot(dx, dy)
+  U.strut.rotation.z = Math.atan2(dx, -dy)
+  U.rod.scale.y = len
+  U.spring.scale.y = Math.max(0.2, (len - 0.026) / SPRING_L0)
+  if (U.len > 0) U.wheelA += (len - U.len) * 900 * pw // le moteur tourne la vis quand il pousse
+  U.len = len
+  U.wheel.rotation.z = U.wheelA
+  U.ringMat.emissiveIntensity = 0.12 + 0.35 * idle + on * (0.6 + 2.4 * push * pw)
+  U.cableMat.emissiveIntensity = on * pw * push * 2.2
+  for (let j = 0; j < 4; j++) U.leds[j].emissiveIntensity = Math.max(1.8 * smooth(on * 4 - j, 0, 1), j < 2 ? 0.5 * idle : 0)
+}
+
+const fmt1 = (v) => v.toFixed(1).replace('.', ',')
+
+function drawGaitScreen(ctx, W, H, st) {
+  const s = st.s ?? 0
+  const b1 = s - S1
+  const pw = st.pw ?? 0
+  const acc = st.accent ?? '#5fd3bf'
+  const live = st.active && s > 0.3
+  ctx.fillStyle = '#0c151b'
+  ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = '#16232b'
+  ctx.fillRect(0, 0, W, 64)
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#d6ece8'
+  ctx.font = `600 30px ${UI_FONT}`
+  ctx.fillText('Cheville : puissance pendant un pas', 24, 33)
+  // graphique
+  const X0 = 86
+  const X1 = 700
+  const Y0 = 110
+  const Y1 = 500
+  const VMAX = 4
+  const VMIN = -1
+  const yOf = (v) => Y0 + ((VMAX - v) / (VMAX - VMIN)) * (Y1 - Y0)
+  const xOf = (p) => X0 + p * (X1 - X0)
+  ctx.fillStyle = 'rgba(150,180,190,0.06)'
+  ctx.fillRect(xOf(0.6), Y0, xOf(1) - xOf(0.6), Y1 - Y0)
+  ctx.lineWidth = 1
+  ctx.strokeStyle = 'rgba(150,180,190,0.16)'
+  for (let v = VMIN; v <= VMAX; v++) {
+    ctx.beginPath()
+    ctx.moveTo(X0, yOf(v))
+    ctx.lineTo(X1, yOf(v))
+    ctx.stroke()
+  }
+  ctx.strokeStyle = 'rgba(200,220,225,0.5)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(X0, yOf(0))
+  ctx.lineTo(X1, yOf(0))
+  ctx.stroke()
+  ctx.fillStyle = '#7fa8a4'
+  ctx.font = `500 20px ${UI_FONT}`
+  ctx.textAlign = 'center'
+  ctx.fillText('pied au sol', xOf(0.3), Y1 + 26)
+  ctx.fillText('pied en l’air', xOf(0.8), Y1 + 26)
+  ctx.textAlign = 'right'
+  ctx.fillText('0', X0 - 12, yOf(0))
+  ctx.fillText('4', X0 - 12, yOf(4))
+  ctx.textAlign = 'left'
+  ctx.fillText('W/kg', X0 - 70, Y0 - 24)
+  // aires : énergie rendue (+) et absorbée (−)
+  const N = 120
+  const cur = (p) => lerp(lutAt(GT.pow[0], p), lutAt(GT.pow[1], p), pw)
+  for (let sign = -1; sign <= 1; sign += 2) {
+    ctx.beginPath()
+    ctx.moveTo(xOf(0), yOf(0))
+    for (let i = 0; i <= N; i++) {
+      const v = cur(i / N)
+      ctx.lineTo(xOf(i / N), yOf(sign > 0 ? Math.max(0, v) : Math.min(0, v)))
+    }
+    ctx.lineTo(xOf(1), yOf(0))
+    ctx.closePath()
+    ctx.globalAlpha = 0.3
+    ctx.fillStyle = sign > 0 ? acc : '#d0564f'
+    ctx.fill()
+    ctx.globalAlpha = 1
+  }
+  const path = (f) => {
+    ctx.beginPath()
+    for (let i = 0; i <= N; i++) {
+      const x = xOf(i / N)
+      const y = yOf(f(i / N))
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+  }
+  // référence : cheville humaine (pointillés)
+  ctx.setLineDash([10, 8])
+  ctx.strokeStyle = 'rgba(225,235,240,0.6)'
+  ctx.lineWidth = 3
+  path((p) => lutAt(GT.pow[1], p))
+  ctx.setLineDash([])
+  ctx.strokeStyle = pw > 0.5 ? acc : '#f0b45a'
+  ctx.lineWidth = 5
+  path(cur)
+  // curseur : instant du pas de la jambe proche
+  if (live && (st.w ?? 0) > 0.1) {
+    const p = fract(st.p ?? 0)
+    const x = xOf(p)
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(x, Y0)
+    ctx.lineTo(x, Y1)
+    ctx.stroke()
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.arc(x, yOf(cur(p)), 9, 0, TAU)
+    ctx.fill()
+  }
+  // légende
+  ctx.font = `500 20px ${UI_FONT}`
+  ctx.setLineDash([10, 8])
+  ctx.strokeStyle = 'rgba(225,235,240,0.7)'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.moveTo(X1 - 250, Y0 + 14)
+  ctx.lineTo(X1 - 210, Y0 + 14)
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.strokeStyle = pw > 0.5 ? acc : '#f0b45a'
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.moveTo(X1 - 250, Y0 + 44)
+  ctx.lineTo(X1 - 210, Y0 + 44)
+  ctx.stroke()
+  ctx.fillStyle = '#b9d3cf'
+  ctx.fillText('cheville humaine', X1 - 198, Y0 + 14)
+  ctx.fillText('prothèse', X1 - 198, Y0 + 44)
+  // colonne de droite : pic de poussée, énergie nette par pas
+  const RX = 748
+  ctx.fillStyle = '#9fc7c2'
+  ctx.font = `500 22px ${UI_FONT}`
+  ctx.fillText('Pic de poussée', RX, 116)
+  ctx.fillStyle = pw > 0.5 ? acc : '#f0b45a'
+  ctx.font = `700 58px ${UI_FONT}`
+  ctx.fillText(fmt1(lerp(0.7, 3.4, pw)), RX, 168)
+  ctx.fillStyle = '#9fc7c2'
+  ctx.font = `500 22px ${UI_FONT}`
+  ctx.fillText('W/kg', RX + 104, 176)
+  ctx.fillText('Énergie nette', RX, 252)
+  const net = lerp(NET_WORK[0], NET_WORK[1], pw)
+  const BY = 390
+  const hpx = clamp(net / NET_SCALE, -1, 1) * 100
+  ctx.fillStyle = '#1c2a32'
+  ctx.fillRect(RX, BY - 100, 56, 200)
+  ctx.fillStyle = net >= 0 ? acc : '#d0564f'
+  ctx.fillRect(RX, net >= 0 ? BY - hpx : BY, 56, Math.abs(hpx))
+  ctx.strokeStyle = 'rgba(220,235,240,0.6)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(RX - 6, BY)
+  ctx.lineTo(RX + 62, BY)
+  ctx.stroke()
+  ctx.fillStyle = net >= 0 ? acc : '#e88a7c'
+  ctx.font = `600 24px ${UI_FONT}`
+  ctx.fillText(net >= 0 ? 'positive' : 'négative', RX + 72, BY + (net >= 0 ? -40 : 40))
+  ctx.fillStyle = '#7fa8a4'
+  ctx.font = `500 18px ${UI_FONT}`
+  ctx.fillText('le pied rend', RX + 72, BY - 74)
+  ctx.fillText('le pied freine', RX + 72, BY + 74)
+  // message
+  ctx.font = `600 27px ${UI_FONT}`
+  let msg = 'En veille · pointillés : cheville humaine'
+  ctx.fillStyle = '#7fa8a4'
+  if (live && s < S1) {
+    msg = 'Prothèse passive : le pied ne pousse pas'
+    ctx.fillStyle = '#f0b45a'
+  } else if (live && s < S2) {
+    msg = b1 < 1.4 ? 'Mise sous tension…' : 'Le moteur pousse comme un mollet'
+    ctx.fillStyle = acc
+  } else if (live) {
+    msg = 'Effort de marche : −8 % · comme sans amputation'
+    ctx.fillStyle = acc
+  }
+  ctx.fillText(msg, 24, H - 40)
+}
+
+function buildProsthetic(accent) {
+  const K = kit()
+  const glow = K.g(glowTexture())
+  const root = new THREE.Group()
+  const A = ankleKit(K, accent)
+
+  // tapis de marche
+  const beltTex = K.g(
+    canvasTexture(256, 32, (g, w, h) => {
+      g.fillStyle = '#2b3038'
+      g.fillRect(0, 0, w, h)
+      g.fillStyle = '#3a414b'
+      for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 5, h)
+    }),
+  )
+  beltTex.wrapS = beltTex.wrapT = THREE.RepeatWrapping
+  beltTex.repeat.set(BELT.rep, 1)
+  K.add(root, K.g(new RoundedBoxGeometry(0.8, 0.05, 0.3, 3, 0.015)), A.white, [WALK.x, 0.025, WALK.z])
+  K.add(root, K.g(new THREE.PlaneGeometry(BELT.len, 0.24)), K.m(new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.85 })), [WALK.x, 0.0515, WALK.z], [-Math.PI / 2, 0, 0])
+  const capGeo = K.g(new RoundedBoxGeometry(0.05, 0.062, 0.31, 2, 0.012))
+  for (const sx of [-1, 1]) K.add(root, capGeo, A.graphite, [WALK.x + sx * 0.385, 0.031, WALK.z])
+  const stripGeo = K.g(new THREE.BoxGeometry(0.7, 0.003, 0.004))
+  const stripMat = K.m(mat.glow(accent, 0.8))
+  for (const sz of [-1, 1]) K.add(root, stripGeo, stripMat, [WALK.x, 0.052, WALK.z + sz * 0.135])
+
+  // marcheur (silhouette de verre, échelle 0,7) : face vers −x, profil gauche vers le visiteur
+  const walker = K.group(root, [WALK.x, WALK.y, WALK.z])
+  walker.scale.setScalar(WALK.s)
+  const skin = K.m(fresnelMaterial('#bfe3f0', 0.05, 0.62, 2.1))
+  const body = K.group(walker)
+  const torsoPts = [
+    [0, 0.86],
+    [0.09, 0.87],
+    [0.145, 0.91],
+    [0.152, 0.96],
+    [0.135, 1.04],
+    [0.128, 1.08],
+    [0.145, 1.16],
+    [0.16, 1.23],
+    [0.165, 1.28],
+    [0.15, 1.32],
+    [0.1, 1.355],
+    [0.05, 1.37],
+    [0, 1.372],
+  ].map(([x, y]) => new THREE.Vector2(x, y))
+  K.add(body, K.g(new THREE.LatheGeometry(torsoPts, 32)), skin, null, null, [0.62, 1, 1])
+  K.add(body, K.g(new THREE.CylinderGeometry(0.042, 0.048, 0.1, 20, 1, true)), skin, [0, 1.39, 0])
+  K.add(body, K.g(new THREE.SphereGeometry(0.093, 32, 24)), skin, [-0.005, 1.49, 0], null, [1, 1.1, 0.86])
+  K.add(body, K.g(new THREE.SphereGeometry(0.06, 20, 14)), skin, [-0.03, 1.43, 0], null, [1.15, 1, 1.1])
+  const upperArm = K.g(new THREE.CapsuleGeometry(0.037, 0.22, 4, 14))
+  const foreArm = K.g(new THREE.CapsuleGeometry(0.031, 0.2, 4, 14))
+  const handGeo = K.g(new THREE.CapsuleGeometry(0.028, 0.05, 4, 10))
+  const arms = [1, -1].map((side) => {
+    const sh = K.group(body, [0, 1.3, side * 0.185], [-side * 0.08, 0, 0])
+    K.add(sh, upperArm, skin, [0, -0.13, 0])
+    const el = K.group(sh, [0, -0.27, 0])
+    K.add(el, foreArm, skin, [0, -0.12, 0])
+    K.add(el, handGeo, skin, [-0.005, -0.27, 0], null, [1.1, 1, 0.6])
+    return { sh, el }
+  })
+  // jambes : cuisse, moignon, emboîture en carbone, cheville bionique (amputation sous le genou, des deux côtés)
+  const thighPts = [
+    [0, -0.415],
+    [0.046, -0.41],
+    [0.052, -0.35],
+    [0.066, -0.2],
+    [0.075, -0.06],
+    [0.07, -0.01],
+    [0, 0],
+  ].map(([x, y]) => new THREE.Vector2(x, y))
+  const thighGeo = K.g(new THREE.LatheGeometry(thighPts, 24))
+  const kneeGeo = K.g(new THREE.SphereGeometry(0.05, 18, 12))
+  const residPts = [
+    [0, -0.2],
+    [0.026, -0.196],
+    [0.04, -0.17],
+    [0.047, -0.1],
+    [0.05, -0.03],
+    [0.05, 0.02],
+  ].map(([x, y]) => new THREE.Vector2(x, y))
+  const residGeo = K.g(new THREE.LatheGeometry(residPts, 20))
+  const socketPts = [
+    [0, -0.252],
+    [0.022, -0.248],
+    [0.04, -0.225],
+    [0.05, -0.18],
+    [0.056, -0.12],
+    [0.06, -0.075],
+    [0.062, -0.068],
+    [0.056, -0.07],
+    [0.05, -0.12],
+    [0, -0.125],
+  ].map(([x, y]) => new THREE.Vector2(x, y))
+  const socketGeo = K.g(new THREE.LatheGeometry(socketPts, 32))
+  const socketMat = carbonMaterial(K, twillTexture(K, 10, 3))
+  const linerGeo = K.g(new THREE.TorusGeometry(0.058, 0.006, 8, 32))
+  const linerMat = K.m(mat.rubber('#454b53'))
+  const legs = [1, -1].map((side) => {
+    const hip = K.group(body, [0, PL.HIP, side * PL.Z])
+    K.add(hip, thighGeo, skin, null, null, [0.95, 1, 1])
+    K.add(hip, kneeGeo, skin, [0, -PL.T, 0])
+    const knee = K.group(hip, [0, -PL.T, 0])
+    K.add(knee, residGeo, skin)
+    K.add(knee, socketGeo, socketMat)
+    K.add(knee, linerGeo, linerMat, [0, -0.068, 0], [Math.PI / 2, 0, 0])
+    const U = ankleUnit(K, knee, A)
+    U.u.position.y = -PL.S
+    return { hip, knee, U, px: [0, 0, 0], py: [0, 0, 0], a1: 0, ang: 0, pow: 0 }
+  })
+
+  // maquette agrandie (×2) de la cheville, sur potence
+  K.add(root, K.g(new RoundedBoxGeometry(0.62, 0.08, 0.34, 3, 0.02)), A.white, [0.47, 0.04, 0.17])
+  const bigU = ankleUnit(K, root, A)
+  bigU.u.position.set(BIG.x, BIG.y, BIG.z)
+  bigU.u.scale.setScalar(BIG.s)
+  K.add(root, K.g(new THREE.CylinderGeometry(0.016, 0.018, 0.74, 16)), A.ti, [BIG.x, 0.45, 0.03])
+  K.add(root, K.g(new RoundedBoxGeometry(0.032, 0.032, 0.18, 2, 0.008)), A.ti, [BIG.x, 0.8, 0.11])
+  K.add(root, K.g(new THREE.CylinderGeometry(0.036, 0.036, 0.04, 24)), A.dark, [BIG.x, 0.8, BIG.z])
+  const flash = addSprite(K, bigU.foot, glow, accent, 0.07, [-0.16, -0.07, 0.04])
+  flash.material.opacity = 0
+
+  // panneau : puissance à la cheville pendant le pas
+  const P = GPANEL
+  const board = K.group(null, [P.x, P.y, P.z])
+  K.add(board, K.g(new RoundedBoxGeometry(P.w + 0.05, P.h + 0.05, 0.035, 3, 0.015)), A.graphite, [0, 0, -0.02])
+  const postGeo = K.g(new THREE.CylinderGeometry(0.013, 0.013, P.y - P.h / 2, 12))
+  for (const sx of [-1, 1]) K.add(root, postGeo, A.ti, [P.x + sx * 0.3, (P.y - P.h / 2) / 2, P.z - 0.03])
+
+  return { own: K.own, root, board, walker, body, arms, legs, bigU, flash, beltTex }
+}
+
+function Prosthetic({ clock, accent }) {
+  const story = useStory()
+  const own = useOwned(() => buildProsthetic(accent))
+  const ref = useRef(own)
+  const lab = useRef({})
+  const screen = useScreen(GPANEL.cw, GPANEL.ch, drawGaitScreen)
+  const ss = useRef({ s: 0, t: 0, active: false, accent, w: 0, pw: 0, on: 0, gp: 0, p: 0, ci: 0, lastCi: -1, lastX: 0, lastDx: 0 })
+
+  useFrame((state, delta) => {
+    const R = ref.current
+    const st = ss.current
+    const dt = Math.min(delta, 0.1)
+    const t = state.clock.elapsedTime
+    const s = story.current.step(clock, dt)
+    const k = story.current.k
+    const b1 = s - S1
+    const b2 = s - S2
+    const L = lab.current
+
+    // avant : boiterie avec un pied passif ; déclic : mise sous tension puis marche motorisée
+    st.w = damp(st.w, s > 0 ? smooth(s, 0.2, 1.4) : 0, 2.2, dt)
+    st.pw = damp(st.pw, s >= S1 + 1.2 ? 1 : 0, 0.9, dt)
+    st.on = damp(st.on, s >= S1 ? smooth(b1, 0.2, 1.4) : 0, 3, dt)
+    st.gp += dt / lerp(GAIT_CYCLE[0], GAIT_CYCLE[1], st.pw)
+    const w = st.w
+    const pw = st.pw
+    const idle = 1 - smooth(w, 0, 0.3)
+
+    // cinématique des deux jambes (repère du marcheur, hanche à l'origine)
+    let minY = Infinity
+    for (let i = 0; i < 2; i++) {
+      const lg = R.legs[i]
+      const p = fract(st.gp + i * 0.5)
+      const hipF = w * lerp(lutAt(GT.hip[0], p), lutAt(GT.hip[1], p), pw)
+      const kn = w * lerp(lutAt(GT.knee[0], p), lutAt(GT.knee[1], p), pw)
+      const dor = w * lerp(lutAt(GT.ank[0], p), lutAt(GT.ank[1], p), pw)
+      const a1 = -hipF
+      const a2 = a1 + kn
+      const a3 = a2 - dor
+      lg.hip.rotation.z = a1
+      lg.knee.rotation.z = kn
+      lg.a1 = a1
+      lg.ang = -dor
+      lg.pow = w * lerp(lutAt(GT.pow[0], p), lutAt(GT.pow[1], p), pw)
+      const ax = PL.T * Math.sin(a1) + PL.S * Math.sin(a2)
+      const ay = -PL.T * Math.cos(a1) - PL.S * Math.cos(a2)
+      const c = Math.cos(a3)
+      const sn = Math.sin(a3)
+      for (let j = 0; j < 3; j++) {
+        const fx = PFOOT[j][0]
+        const fy = PFOOT[j][1]
+        lg.px[j] = ax + fx * c - fy * sn
+        lg.py[j] = ay + fx * sn + fy * c
+        if (lg.py[j] < minY) {
+          minY = lg.py[j]
+          st.ci = i * 3 + j
+        }
+      }
+      updateUnit(lg.U, -dor, st.on, pw, clamp(lg.pow / 3.4), idle)
+    }
+    // le point le plus bas touche le tapis
+    R.body.position.y = -minY - PL.HIP
+    // le tapis suit le pied d'appui (pas de glissement)
+    const cx = R.legs[(st.ci / 3) | 0].px[st.ci % 3]
+    const dx = clamp(st.ci === st.lastCi ? cx - st.lastX : st.lastDx, 0, 0.03)
+    st.lastCi = st.ci
+    st.lastX = cx
+    st.lastDx = dx
+    R.beltTex.offset.x = (R.beltTex.offset.x - (dx * WALK.s * BELT.rep) / BELT.len) % 1
+    // bras en opposition
+    for (let i = 0; i < 2; i++) {
+      R.arms[i].sh.rotation.z = 0.55 * R.legs[1 - i].a1 + 0.025 * Math.sin(t * 1.2 + i) * idle
+      R.arms[i].el.rotation.z = -0.12 - 0.18 * w
+    }
+
+    // maquette ×2 : même angle que la cheville proche ; au repos, petite démonstration lente
+    const near = R.legs[0]
+    const push = clamp(near.pow / 3.4)
+    updateUnit(R.bigU, near.ang + 0.08 * Math.sin(t * 0.9) * idle, st.on, pw, push, idle)
+    const fl = st.on * pw * push
+    R.flash.material.opacity = fl
+    R.flash.visible = fl > 0.01
+    R.flash.scale.setScalar(0.06 + 0.05 * fl)
+
+    st.s = s
+    st.t = t
+    st.active = clock.active
+    st.p = fract(st.gp)
+    screen.tick(t, st, 15)
+
+    const out1 = 1 - smooth(b1, 6.4, 7.2)
+    show(L.passive, k * smooth(s, 0.8, 1.6) * (1 - smooth(s, S1 + 0.6, S1 + 1.6)))
+    show(L.batt, k * smooth(b1, 0.3, 1) * out1)
+    show(L.motor, k * smooth(b1, 1, 1.7) * out1)
+    show(L.spring, k * smooth(b1, 1.7, 2.4) * out1)
+    show(L.push, k * smooth(b1, 4.2, 5) * (1 - smooth(b2, -0.2, 0.6)))
+    show(L.calf, k * smooth(b2, 0.4, 1.2))
+  })
+
+  return (
+    <group>
+      <primitive object={own.root} />
+      <primitive object={own.board}>
+        <mesh material={screen.material} position={[0, 0, 0.001]}>
+          <planeGeometry args={[GPANEL.w, GPANEL.h]} />
+        </mesh>
+      </primitive>
+      <Label ref={(m) => (lab.current.passive = m)} text="Pied passif" ink="#ffe2b8" edge="#e0a050" position={[WALK.x - 0.05, 0.32, WALK.z + 0.3]} />
+      <Label ref={(m) => (lab.current.batt = m)} text="Batterie" position={[0.25, 0.6, 0.34]} />
+      <Label ref={(m) => (lab.current.motor = m)} text="Moteur" position={[0.68, 0.7, 0.34]} />
+      <Label ref={(m) => (lab.current.spring = m)} text="Ressort" position={[0.7, 0.44, 0.34]} />
+      <Label ref={(m) => (lab.current.push = m)} text="Poussée" position={[0.12, 0.18, 0.38]} />
+      <Label ref={(m) => (lab.current.calf = m)} text="Comme un mollet" position={[0.46, 0.95, 0.3]} />
+    </group>
+  )
+}
+
+/* ================================================================== 10. main sensible (2043, fiction) */
+
+const PEACH_R = 0.085
+const PEACH_TILT = 1.1 // pédoncule tourné vers le visiteur
+// Pêche posée (centre), centre de la pêche dans le repère de la main au moment de la prise, orientation de la main.
+// Repère de la main : x vers les doigts, y dos de la main, pouce du côté +z (main gauche, paume vers le bas).
+const HP = { P0: new THREE.Vector3(-0.1, 0.525, 0.06), C: new THREE.Vector3(0.13, -0.124, 0), E: new THREE.Euler(0, Math.PI, -0.12), HOVER: 0.12, LIFT: 0.15 }
+const TPANEL = { x: -0.46, y: 1.2, z: -0.36, w: 0.64, h: 0.44, cw: 1024, ch: 704 }
+const FINGER_OPEN = [0.12, 0.14, 0.08]
+const FINGER_MAX = [1.5, 1.65, 1.25]
+const DIGITS = [
+  { p: [0.06, -0.03, 0.075], dir: [0.35, -0.25, 0.9], L: [0.07, 0.056, 0.046], r: 0.0195, open: [0.08, 0.08, 0.05], max: [1.3, 1.1, 1.0] }, // pouce
+  { p: [0.198, 0.002, 0.062], yaw: -0.08, L: [0.088, 0.052, 0.042], r: 0.0175, open: FINGER_OPEN, max: FINGER_MAX }, // index
+  { p: [0.205, 0.004, 0.02], yaw: -0.02, L: [0.095, 0.058, 0.044], r: 0.018, open: FINGER_OPEN, max: FINGER_MAX }, // majeur
+  { p: [0.2, 0.002, -0.022], yaw: 0.05, L: [0.09, 0.055, 0.042], r: 0.017, open: FINGER_OPEN, max: FINGER_MAX }, // annulaire
+  { p: [0.186, -0.002, -0.06], yaw: 0.12, L: [0.072, 0.042, 0.036], r: 0.015, open: FINGER_OPEN, max: FINGER_MAX }, // auriculaire
+]
+const HIT_U = [0.25, 0.6, 1]
+const COUPLE = [1, 1.1, 0.8] // flexion couplée des trois articulations (comme un tendon)
+const HIST_N = 150 // historique de la force : 6 s à 25 Hz
+
+// Carte de chaleur de la pression : repos → doux (vert) → ferme (jaune) → trop fort (rouge).
+const HEAT = [
+  [0, 40, 92, 100],
+  [0.3, 70, 196, 150],
+  [0.65, 236, 206, 84],
+  [1.05, 226, 84, 62],
+]
+function heatRGB(v, out) {
+  v = Math.max(0, v)
+  let i = 0
+  while (i < HEAT.length - 2 && v > HEAT[i + 1][0]) i++
+  const a = HEAT[i]
+  const b = HEAT[i + 1]
+  const u = clamp((v - a[0]) / (b[0] - a[0]))
+  out[0] = a[1] + (b[1] - a[1]) * u
+  out[1] = a[2] + (b[2] - a[2]) * u
+  out[2] = a[3] + (b[3] - a[3]) * u
+  return out
+}
+const _heat = [0, 0, 0]
+
+// Schéma de la main (vue paume) pour le panneau : capsules des doigts, paume, et points-capteurs.
+const HAND_DIAG = (() => {
+  const caps = [
+    [112, 560, 50, 402, 24, 0],
+    [140, 372, 134, 178, 20, 1],
+    [188, 366, 188, 142, 21, 2],
+    [236, 370, 240, 164, 20, 3],
+    [282, 386, 292, 224, 18, 4],
+  ]
+  const dots = []
+  for (let y = 130; y < 640; y += 12)
+    for (let x0 = 20; x0 < 340; x0 += 12) {
+      const x = x0 + ((y - 130) % 24 ? 6 : 0)
+      let reg = -1
+      let tip = 0
+      for (const c of caps)
+        if (segDist(x, y, c[0], c[1], c[2], c[3]) < c[4] - 3) {
+          reg = c[5]
+          tip = Math.hypot(x - c[2], y - c[3]) < 46 ? 1 : 0
+        }
+      if (reg < 0) {
+        const dx = Math.max(152 - x, 0, x - 272)
+        const dy = Math.max(406 - y, 0, y - 578)
+        if (Math.hypot(dx, dy) <= 31) reg = 5
+      }
+      if (reg >= 0) dots.push([x, y, reg, tip])
+    }
+  return { caps, dots }
+})()
+
+function drawTouchScreen(ctx, W, H, st) {
+  const s = st.s ?? 0
+  const b1 = s - S1
+  const b2 = s - S2
+  const acc = st.accent ?? '#5fd3bf'
+  const live = st.active && s > 0.3
+  const on = st.on ?? 0
+  const press = st.press
+  const F = st.F ?? 0
+  ctx.fillStyle = '#0c151b'
+  ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = '#16232b'
+  ctx.fillRect(0, 0, W, 64)
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#d6ece8'
+  ctx.font = `600 30px ${UI_FONT}`
+  ctx.fillText('Main sensible · 1 000 capteurs', 24, 33)
+  const pill = !live ? ['en veille', '#7fa8a4'] : on > 0.5 ? ['toucher : actif', acc] : ['toucher : aucun', '#e88a7c']
+  ctx.font = `600 22px ${UI_FONT}`
+  const pw = ctx.measureText(pill[0]).width + 32
+  roundRect(ctx, W - pw - 20, 14, pw, 38, 19)
+  ctx.strokeStyle = pill[1]
+  ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.fillStyle = pill[1]
+  ctx.fillText(pill[0], W - pw - 4, 34)
+
+  // schéma de la main et carte de pression
+  ctx.lineCap = 'round'
+  for (const pass of [0, 1]) {
+    ctx.strokeStyle = pass ? '#14222b' : '#2d4550'
+    for (const c of HAND_DIAG.caps) {
+      ctx.lineWidth = c[4] * 2 + (pass ? 0 : 6)
+      ctx.beginPath()
+      ctx.moveTo(c[0], c[1])
+      ctx.lineTo(c[2], c[3])
+      ctx.stroke()
+    }
+    roundRect(ctx, 118, 372, 188, 240, 34)
+    ctx.fillStyle = '#14222b'
+    if (pass) ctx.fill()
+    else {
+      ctx.lineWidth = 3
+      ctx.stroke()
+    }
+  }
+  ctx.lineCap = 'butt'
+  for (const d of HAND_DIAG.dots) {
+    const v = press && on > 0.05 ? press[d[2]] * (d[2] < 5 && !d[3] ? 0.35 : 1) : 0
+    if (on < 0.05) ctx.fillStyle = '#26333b'
+    else if (v < 0.03) ctx.fillStyle = `rgba(70,150,150,${(0.25 + 0.35 * on).toFixed(2)})`
+    else {
+      heatRGB(v, _heat)
+      ctx.fillStyle = `rgb(${_heat[0] | 0},${_heat[1] | 0},${_heat[2] | 0})`
+    }
+    ctx.beginPath()
+    ctx.arc(d[0], d[1], 4, 0, TAU)
+    ctx.fill()
+  }
+  ctx.fillStyle = '#7fa8a4'
+  ctx.font = `500 20px ${UI_FONT}`
+  ctx.textAlign = 'center'
+  ctx.fillText('pression ressentie', 180, 662)
+
+  // force de la prise (mesurée au banc)
+  const GX0 = 400
+  const GX1 = 990
+  const GY0 = 116
+  const GY1 = 356
+  const gy = (f) => GY1 - clamp(f / 10) * (GY1 - GY0)
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#9fc7c2'
+  ctx.font = `500 22px ${UI_FONT}`
+  ctx.fillText('Force de la prise', GX0, 92)
+  ctx.fillStyle = 'rgba(95,211,191,0.15)'
+  ctx.fillRect(GX0, gy(5), GX1 - GX0, gy(2) - gy(5))
+  ctx.fillStyle = 'rgba(224,85,85,0.15)'
+  ctx.fillRect(GX0, gy(10), GX1 - GX0, gy(6.5) - gy(10))
+  ctx.font = `500 18px ${UI_FONT}`
+  ctx.fillStyle = '#7fc9b8'
+  ctx.fillText('doux', GX0 + 10, gy(3.5))
+  ctx.fillStyle = '#e88a7c'
+  ctx.fillText('trop fort', GX0 + 10, gy(8.2))
+  ctx.strokeStyle = 'rgba(200,220,225,0.45)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(GX0, GY0)
+  ctx.lineTo(GX0, GY1)
+  ctx.lineTo(GX1, GY1)
+  ctx.stroke()
+  if (st.hist) {
+    ctx.strokeStyle = '#e8f1f2'
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    for (let i = 0; i < HIST_N; i++) {
+      const f = st.hist[(st.hi + i) % HIST_N]
+      const x = GX0 + (i / (HIST_N - 1)) * (GX1 - GX0)
+      if (i === 0) ctx.moveTo(x, gy(f))
+      else ctx.lineTo(x, gy(f))
+    }
+    ctx.stroke()
+  }
+  ctx.textAlign = 'right'
+  ctx.font = `700 40px ${UI_FONT}`
+  ctx.fillStyle = F > 6.5 ? '#e88a7c' : F > 1.5 ? acc : '#b9d3cf'
+  ctx.fillText(`${fmt1(F)} N`, GX1, 92)
+
+  // sensations transmises aux nerfs
+  const rows = [
+    ['Pression', on > 0.5 && F > 0.3 ? `${fmt1(F)} N` : '—'],
+    ['Chaleur', on > 0.5 && b2 > 0.3 && F > 0.3 ? '24 °C' : '—'],
+    ['Douceur', on > 0.5 && b2 > 1 && F > 0.3 ? 'velours' : '—'],
+  ]
+  for (let i = 0; i < 3; i++) {
+    const y = 420 + i * 66
+    const ok = rows[i][1] !== '—'
+    ctx.fillStyle = '#132029'
+    roundRect(ctx, GX0, y - 26, GX1 - GX0, 52, 12)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(GX0 + 30, y, 10, 0, TAU)
+    ctx.fillStyle = ok ? acc : '#33434c'
+    ctx.fill()
+    ctx.textAlign = 'left'
+    ctx.font = `500 24px ${UI_FONT}`
+    ctx.fillStyle = '#b9d3cf'
+    ctx.fillText(rows[i][0], GX0 + 56, y)
+    ctx.textAlign = 'right'
+    ctx.font = `700 28px ${UI_FONT}`
+    ctx.fillStyle = ok ? acc : '#5d6d74'
+    ctx.fillText(rows[i][1], GX1 - 20, y)
+  }
+
+  ctx.textAlign = 'left'
+  ctx.font = `600 27px ${UI_FONT}`
+  let msg = 'En veille'
+  ctx.fillStyle = '#7fa8a4'
+  if (live && s < S1) {
+    msg = 'La main bouge… mais ne sent rien'
+    ctx.fillStyle = '#e88a7c'
+  } else if (live && s < S2) {
+    msg = b1 < 3 ? 'Capteurs reliés aux nerfs' : 'La force s’ajuste toute seule'
+    ctx.fillStyle = acc
+  } else if (live) {
+    msg = 'Tenir une pêche… et la sentir'
+    ctx.fillStyle = acc
+  }
+  ctx.fillText(msg, GX0, H - 34)
+}
+
+function peachGeo() {
+  const noise = makeNoise3(41)
+  const ico = new THREE.IcosahedronGeometry(1, 18)
+  ico.deleteAttribute('normal')
+  ico.deleteAttribute('uv')
+  const g = mergeVertices(ico)
+  ico.dispose()
+  const p = g.attributes.position
+  const col = new Float32Array(p.count * 3)
+  const base = new THREE.Color('#e2ab60')
+  const blush = new THREE.Color('#a9463b')
+  const green = new THREE.Color('#b8a65c')
+  const blushDir = new THREE.Vector3(-0.4, 0.5, 0.75).normalize().applyAxisAngle(X_AXIS, -PEACH_TILT)
+  for (let i = 0; i < p.count; i++) {
+    const d = _v.fromBufferAttribute(p, i).normalize()
+    const groove = Math.exp(-Math.pow(d.x / 0.08, 2)) * smooth(d.z, -0.15, 0.35)
+    let r = 1 - 0.045 * groove // sillon (suture)
+    r -= 0.12 * Math.exp(-(1 - d.y) / 0.03) // creux du pédoncule
+    r += 0.025 * Math.exp(-(1 + d.y) / 0.025) // petite pointe
+    r += 0.012 * noise(d.x * 2.2, d.y * 2.2, d.z * 2.2)
+    const f = clamp(0.5 + 0.7 * d.dot(blushDir) + 0.3 * noise(d.x * 3 + 5, d.y * 3, d.z * 3))
+    _c.copy(base).lerp(blush, smooth(f, 0.3, 0.95))
+    _c.lerp(green, 0.45 * smooth(d.y, 0.8, 0.98) * (1 - f))
+    if (noise(d.x * 22, d.y * 22, d.z * 22) > 0.5) _c.lerp(base, 0.3) // mouchetures
+    _c.multiplyScalar(1 - 0.22 * groove)
+    col[i * 3] = _c.r
+    col[i * 3 + 1] = _c.g
+    col[i * 3 + 2] = _c.b
+    _v2.set(d.x * r, d.y * r * 0.95, d.z * r).multiplyScalar(PEACH_R).applyAxisAngle(X_AXIS, PEACH_TILT)
+    p.setXYZ(i, _v2.x, _v2.y, _v2.z)
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  g.computeVertexNormals()
+  return g
+}
+
+/** Peau de pêche veloutée ; les doigts y creusent des bosses (et des marques) quand ils serrent trop. */
+function peachMaterial(K, dentU) {
+  const m = K.m(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, sheen: 1, sheenRoughness: 0.45, sheenColor: '#ffd9c4' }))
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDent = dentU.uDent
+    sh.uniforms.uDentR = dentU.uDentR
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uDent[6];\nuniform float uDentR;\nvarying float vDent;').replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float dsum = 0.0;
+      for (int i = 0; i < 6; i++) {
+        vec3 dd = position - uDent[i].xyz;
+        dsum += uDent[i].w * exp(-dot(dd, dd) / (uDentR * uDentR));
+      }
+      transformed -= normalize(position) * dsum;
+      vDent = dsum;`,
+    )
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vDent;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - clamp(vDent * 45.0, 0.0, 0.5);')
+  }
+  return m
+}
+
+/** Fresnel qui s'efface le long de l'axe x de l'objet (avant-bras fantôme). */
+function fresnelFadeMaterial(color, x0, x1) {
+  const m = fresnelMaterial(color, 0.05, 0.62, 2.1)
+  m.vertexShader = m.vertexShader.replace('varying vec3 vV;', 'varying vec3 vV;\n      varying float vF;').replace('gl_Position =', `vF = smoothstep(${x0.toFixed(3)}, ${x1.toFixed(3)}, position.x);\n        gl_Position =`)
+  m.fragmentShader = m.fragmentShader.replace('varying vec3 vV;', 'varying vec3 vV;\n      varying float vF;').replace('* uFade);', '* uFade * vF);')
+  return m
+}
+
+function buildDigit(K, parent, d, M) {
+  const base = K.group(parent, d.p)
+  if (d.dir) {
+    // pouce : il s'enroule dans le plan qui passe par le centre de la pêche
+    const x = new THREE.Vector3(d.dir[0], d.dir[1], d.dir[2]).normalize()
+    const toC = HP.C.clone().sub(base.position)
+    const y = toC.addScaledVector(x, -toC.dot(x)).normalize().negate()
+    const z = new THREE.Vector3().crossVectors(x, y)
+    base.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z))
+  } else base.rotation.y = d.yaw
+  const pad = M.padMat()
+  const traceMat = K.m(new THREE.MeshStandardMaterial({ color: '#2a3036', emissive: M.accent, emissiveIntensity: 0, roughness: 0.4 }))
+  const joints = []
+  let par = base
+  for (let j = 0; j < 3; j++) {
+    const jg = K.group(par, j ? [d.L[j - 1], 0, 0] : null)
+    const r = d.r * (1 - 0.07 * j)
+    const L = d.L[j]
+    const cap = new THREE.CapsuleGeometry(r, Math.max(0.004, L - 1.1 * r), 6, 18)
+    cap.rotateZ(-Math.PI / 2)
+    cap.translate(L / 2, 0, 0)
+    K.add(jg, cap, M.shell)
+    K.add(jg, M.knuckle, M.joint, null, null, [r * 0.92, r * 0.92, r * 2.3])
+    K.add(jg, M.trace, traceMat, [L * 0.5, r + 0.0002, 0], null, [L * 0.62, 1, 1])
+    if (j === 2) K.add(jg, M.pad, pad, [L * 0.58, -r * 0.42, 0], null, [L * 0.42, r * 0.62, r * 0.85])
+    joints.push(jg)
+    par = jg
+  }
+  return { base, joints, L: d.L, r: d.r, pad, traceMat, open: d.open, max: d.max, contact: d.open.slice(), touch: false, cp: new THREE.Vector3() }
+}
+
+function setDigit(dg, a) {
+  for (let j = 0; j < 3; j++) dg.joints[j].rotation.z = -a[j]
+  dg.base.updateMatrixWorld(true)
+}
+
+/** Première phalange (à partir de j0) qui touche la pêche, ou −1. */
+function digitHit(dg, j0, C) {
+  for (let j = j0; j < 3; j++)
+    for (const u of HIT_U) {
+      _v.set(dg.L[j] * u, -dg.r * 0.3, 0)
+      dg.joints[j].localToWorld(_v)
+      if (_v.distanceTo(C) < PEACH_R + dg.r * 0.85) return j
+    }
+  return -1
+}
+
+const _hit = new THREE.Vector3()
+/** Point de la face palmaire du doigt le plus proche du centre de la pêche (dans _hit) ; renvoie sa distance. */
+function closestSample(dg, C) {
+  let best = Infinity
+  for (let j = 0; j < 3; j++)
+    for (let i = 1; i <= 8; i++) {
+      _v.set((dg.L[j] * i) / 8, -dg.r * 0.45, 0)
+      dg.joints[j].localToWorld(_v)
+      const d = _v.distanceTo(C)
+      if (d < best) {
+        best = d
+        _hit.copy(_v)
+      }
+    }
+  return best
+}
+
+/** Préhension adaptative : flexion couplée jusqu'au premier contact, puis les phalanges suivantes se referment une à une. */
+function solveDigit(dg, C) {
+  const a = dg.open.slice()
+  let jc = -1
+  for (let th = 0.01; th < 3 && jc < 0; th += 0.01) {
+    let free = false
+    for (let j = 0; j < 3; j++) {
+      a[j] = Math.min(dg.max[j], dg.open[j] + th * COUPLE[j])
+      if (a[j] < dg.max[j]) free = true
+    }
+    setDigit(dg, a)
+    jc = digitHit(dg, 0, C)
+    if (!free) break
+  }
+  if (jc >= 0) {
+    // revenir juste avant le contact
+    for (let j = 0; j < 3; j++) a[j] = Math.max(dg.open[j], a[j] - 0.01 * COUPLE[j])
+    for (let j = jc + 1; j < 3; j++) {
+      while (a[j] < dg.max[j]) {
+        a[j] += 0.01
+        setDigit(dg, a)
+        if (digitHit(dg, j, C) >= 0) break
+      }
+    }
+  }
+  setDigit(dg, a)
+  return a
+}
+
+function buildHand(accent) {
+  const K = kit()
+  const glow = K.g(glowTexture())
+  const root = new THREE.Group()
+  const dotsTex = K.g(
+    canvasTexture(64, 64, (g, w, h) => {
+      g.fillStyle = '#000'
+      g.fillRect(0, 0, w, h)
+      g.fillStyle = '#fff'
+      for (let y = 4; y < h; y += 8)
+        for (let x = 4; x < w; x += 8) {
+          g.beginPath()
+          g.arc(x + ((y - 4) % 16 ? 4 : 0), y, 1.7, 0, TAU)
+          g.fill()
+        }
+    }),
+  )
+  dotsTex.wrapS = dotsTex.wrapT = THREE.RepeatWrapping
+  dotsTex.repeat.set(3, 2)
+  const M = {
+    accent,
+    shell: K.m(mat.paint('#eceef0', 0.3)),
+    graphite: K.m(mat.plastic('#262b32', 0.5)),
+    joint: K.m(mat.metal('#5d646e', 0.35)),
+    ti: K.m(mat.metal('#bfc4cb', 0.3)),
+    knuckle: K.g(new THREE.CylinderGeometry(1, 1, 1, 16).rotateX(Math.PI / 2)),
+    trace: K.g(new THREE.BoxGeometry(1, 0.0016, 0.0036)),
+    pad: K.g(new THREE.SphereGeometry(1, 18, 12)),
+    padMat: () => K.m(new THREE.MeshStandardMaterial({ color: '#2c3239', roughness: 0.8, emissive: '#ffffff', emissiveMap: dotsTex, emissiveIntensity: 0.04 })),
+  }
+  const P0 = HP.P0
+
+  // socle et coupelle
+  const ped = [
+    [0, 0],
+    [0.17, 0],
+    [0.172, 0.018],
+    [0.13, 0.034],
+    [0.085, 0.06],
+    [0.07, 0.2],
+    [0.062, 0.36],
+    [0.05, 0.43],
+    [0, 0.435],
+  ].map(([x, y]) => new THREE.Vector2(x, y))
+  K.add(root, K.g(new THREE.LatheGeometry(ped, 48)), K.m(mat.paint('#e7e4de', 0.5)), [P0.x, 0, P0.z])
+  K.add(root, K.g(new THREE.TorusGeometry(0.04, 0.008, 12, 40)), M.ti, [P0.x, 0.443, P0.z], [Math.PI / 2, 0, 0])
+
+  // pêche
+  const peach = K.group(root, [P0.x, P0.y, P0.z])
+  const dentU = { uDent: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uDentR: { value: 0.03 } }
+  const peachMesh = K.add(peach, K.g(peachGeo()), peachMaterial(K, dentU))
+  const top = K.group(peach, null, [PEACH_TILT, 0, 0])
+  K.add(top, K.g(new THREE.CylinderGeometry(0.0035, 0.0055, 0.02, 8)), K.m(mat.plastic('#5a4630', 0.7)), [0.002, 0.076, 0], [0, 0, 0.15])
+  const lf = new THREE.Shape()
+  lf.moveTo(0, 0)
+  lf.quadraticCurveTo(0.03, 0.02, 0.08, 0)
+  lf.quadraticCurveTo(0.03, -0.02, 0, 0)
+  const leafGeo = new THREE.ShapeGeometry(lf, 12)
+  const lp = leafGeo.attributes.position
+  for (let i = 0; i < lp.count; i++) lp.setZ(i, 2.2 * lp.getX(i) * lp.getX(i) + 0.5 * Math.abs(lp.getY(i)))
+  leafGeo.computeVertexNormals()
+  K.add(top, K.g(leafGeo), K.m(new THREE.MeshStandardMaterial({ color: '#5f7a3e', roughness: 0.55, side: THREE.DoubleSide })), [0.004, 0.082, 0], [-Math.PI / 2 + 0.35, 0.5, 0])
+
+  // la main (construite à l'origine, puis posée)
+  const hand = new THREE.Group()
+  K.add(hand, K.g(new THREE.CylinderGeometry(0.052, 0.056, 0.05, 32).rotateZ(Math.PI / 2)), M.graphite, [-0.026, 0, 0])
+  const ledRing = K.add(hand, K.g(new THREE.TorusGeometry(0.055, 0.0028, 8, 48).rotateY(Math.PI / 2)), K.m(mat.glow(accent, 0.6)), [-0.012, 0, 0])
+  const bend = (g) => {
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - 1.4 * p.getZ(i) * p.getZ(i))
+    g.computeVertexNormals()
+    return g
+  }
+  K.add(hand, K.g(bend(new RoundedBoxGeometry(0.2, 0.062, 0.18, 4, 0.024)).translate(0.104, 0, 0)), M.shell)
+  K.add(hand, K.g(bend(new RoundedBoxGeometry(0.15, 0.006, 0.13, 2, 0.003)).translate(0.11, 0.031, 0)), M.graphite)
+  const palmPad = M.padMat()
+  K.add(hand, K.g(bend(new RoundedBoxGeometry(0.17, 0.012, 0.15, 2, 0.005)).translate(0.112, -0.03, 0)), palmPad)
+  K.add(hand, M.pad, M.shell, [0.066, -0.018, 0.064], null, [0.066, 0.032, 0.046]) // éminence du pouce
+  const digits = DIGITS.map((d) => buildDigit(K, hand, d, M))
+  // pistes des capteurs sur le dos de la main (des doigts vers le poignet)
+  for (let i = 1; i < 5; i++) {
+    const d = DIGITS[i]
+    const x0 = d.p[0] - 0.012
+    const z0 = d.p[2]
+    const x1 = 0.03
+    const z1 = d.p[2] * 0.35
+    const zm = (z0 + z1) / 2
+    K.add(hand, M.trace, digits[i].traceMat, [(x0 + x1) / 2, 0.0345 - 1.4 * zm * zm, zm], [0, Math.atan2(-(z0 - z1), x0 - x1), 0], [Math.hypot(x0 - x1, z0 - z1), 1, 1])
+  }
+
+  // avant-bras : emboîture en carbone, bras fantôme, électrodes sur les nerfs
+  const fore = K.group(hand, [-0.05, 0, 0], [0, 0, -0.3])
+  const alongX = (pts, n) => K.g(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n).rotateZ(Math.PI / 2))
+  const socket = alongX(
+    [
+      [0, 0],
+      [0.046, 0.002],
+      [0.056, 0.012],
+      [0.06, 0.06],
+      [0.068, 0.16],
+      [0.074, 0.235],
+      [0.075, 0.245],
+      [0.069, 0.246],
+      [0.064, 0.2],
+      [0, 0.198],
+    ],
+    40,
+  )
+  K.add(fore, socket, carbonMaterial(K, twillTexture(K, 10, 3)))
+  K.add(fore, K.g(new THREE.TorusGeometry(0.071, 0.006, 10, 48).rotateY(Math.PI / 2)), K.m(mat.rubber('#454b53')), [-0.245, 0, 0])
+  const ghost = alongX(
+    [
+      [0.058, 0.18],
+      [0.062, 0.3],
+      [0.07, 0.45],
+      [0.078, 0.6],
+      [0.08, 0.66],
+    ],
+    40,
+  )
+  K.add(fore, ghost, K.m(fresnelFadeMaterial('#bfe3f0', -0.66, -0.44)))
+  K.add(fore, K.g(new THREE.TorusGeometry(0.03, 0.0035, 8, 36).rotateY(Math.PI / 2)), M.ti, [-0.29, 0, 0])
+  const cuffMat = K.m(mat.glow(accent, 0.3))
+  K.add(fore, K.g(new THREE.TorusGeometry(0.03, 0.0016, 6, 36).rotateY(Math.PI / 2)), cuffMat, [-0.296, 0, 0])
+  const curve = (pts) => new THREE.CatmullRomCurve3(pts.map((a) => new THREE.Vector3(a[0], a[1], a[2])))
+  const nerveE = curve([
+    [-0.28, 0.012, 0.008],
+    [-0.4, 0.017, 0.002],
+    [-0.52, 0.012, 0.012],
+    [-0.66, 0.018, 0.004],
+  ])
+  const nerveA = curve([
+    [-0.28, -0.012, -0.006],
+    [-0.4, -0.017, 0],
+    [-0.52, -0.01, -0.012],
+    [-0.66, -0.016, -0.004],
+  ])
+  const dotLine = (c, n) => {
+    const pos = new Float32Array(n * 3)
+    const col = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n
+      c.getPointAt(u, _v).toArray(pos, i * 3)
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 1 - smooth(u, 0.5, 1)
+    }
+    const g = K.g(new THREE.BufferGeometry())
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    const m = K.m(new THREE.PointsMaterial({ size: 0.012, map: glow, vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }))
+    fore.add(new THREE.Points(g, m))
+    return m
+  }
+  const effDots = dotLine(nerveE, 34)
+  effDots.color.set('#a9c4ff')
+  const affDots = dotLine(nerveA, 34)
+  const eff = [0, 1].map(() => addSprite(K, fore, glow, '#cfe0ff', 0.04))
+  const aff = [0, 1, 2].map(() => addSprite(K, fore, glow, accent, 0.045))
+
+  // où chaque doigt touche la pêche : on referme chaque articulation jusqu'au contact (préhension adaptative)
+  hand.updateMatrixWorld(true)
+  const C = HP.C
+  const q = new THREE.Quaternion().setFromEuler(HP.E)
+  for (const dg of digits) {
+    dg.contact = solveDigit(dg, C)
+    dg.touch = closestSample(dg, C) < PEACH_R + dg.r * 0.9
+    dg.cp.copy(_hit).sub(C).normalize().multiplyScalar(PEACH_R).applyQuaternion(q)
+    setDigit(dg, dg.open)
+  }
+  const palmCp = new THREE.Vector3(0, PEACH_R, 0).applyQuaternion(q)
+  const heat = []
+  for (let i = 0; i < 6; i++) {
+    const cp = i < 5 ? digits[i].cp : palmCp
+    dentU.uDent.value[i].set(cp.x, cp.y, cp.z, 0)
+    const sp = addSprite(K, peach, glow, '#ffffff', 0.055, [cp.x * 1.04, cp.y * 1.04, cp.z * 1.04])
+    sp.material.depthTest = false
+    sp.material.opacity = 0
+    sp.renderOrder = 20
+    sp.visible = false
+    heat.push(sp)
+  }
+  const Hg = P0.clone().sub(C.clone().applyQuaternion(q))
+  hand.rotation.copy(HP.E)
+  hand.position.set(Hg.x, Hg.y + HP.HOVER, Hg.z)
+  root.add(hand)
+
+  // panneau
+  const P = TPANEL
+  const board = K.group(null, [P.x, P.y, P.z])
+  K.add(board, K.g(new RoundedBoxGeometry(P.w + 0.05, P.h + 0.05, 0.035, 3, 0.015)), M.graphite, [0, 0, -0.02])
+  const postGeo = K.g(new THREE.CylinderGeometry(0.013, 0.013, P.y - P.h / 2, 12))
+  for (const sx of [-1, 1]) K.add(root, postGeo, M.ti, [P.x + sx * 0.26, (P.y - P.h / 2) / 2, P.z - 0.03])
+
+  return { own: K.own, root, board, hand, peach, peachMesh, digits, palmPad, ledRing, cuffMat, dentU, heat, effDots, affDots, nerveE, nerveA, eff, aff, Hg, accentC: new THREE.Color(accent) }
+}
+
+function Hand({ clock, accent }) {
+  const story = useStory()
+  const own = useOwned(() => buildHand(accent))
+  const ref = useRef(own)
+  const lab = useRef({})
+  const screen = useScreen(TPANEL.cw, TPANEL.ch, drawTouchScreen)
+  const ss = useRef({ s: 0, t: 0, active: false, accent, y: 1, g: 0, lift: 0, on: 0, dent: 0, gv: 0, F: 0, press: new Float32Array(6), hist: new Float32Array(HIST_N), hi: 0, hacc: 0 })
+
+  useFrame((state, delta) => {
+    const R = ref.current
+    const st = ss.current
+    const dt = Math.min(delta, 0.1)
+    const t = state.clock.elapsedTime
+    const s = story.current.step(clock, dt)
+    const k = story.current.k
+    const b1 = s - S1
+    const b2 = s - S2
+    const L = lab.current
+
+    // consignes tirées du récit : hauteur (1 = au-dessus), fermeture (1 = contact, > 1 = serre), levée
+    let yT = 1
+    let gT = 0
+    let lT = 0
+    if (s > 0 && s < S1) {
+      // sans retour sensoriel, la main serre beaucoup trop
+      yT = 1 - easeInOut(seg(s, 0.3, 1.6)) + easeInOut(seg(s, 4.4, 5.6))
+      gT = (easeInOut(seg(s, 1.6, 2.4)) + 0.6 * easeInOut(seg(s, 2.4, 3.5))) * (1 - easeInOut(seg(s, 3.8, 4.6)))
+    } else if (s >= S1) {
+      // avec le toucher : prise douce, puis on soulève
+      yT = 1 - easeInOut(seg(b1, 2.5, 3.7))
+      gT = 1.08 * easeInOut(seg(b1, 3.7, 4.6))
+      lT = easeInOut(seg(b1, 5.2, 7))
+    }
+    // on ne lâche pas une pêche soulevée, on ne soulève pas sans la tenir
+    if (st.lift > 0.01) {
+      gT = Math.max(gT, 1.02)
+      yT = 0
+    }
+    if (st.g < 0.97) lT = 0
+    const gPrev = st.g
+    st.y = damp(st.y, yT, 6, dt)
+    st.g = damp(st.g, gT, 7, dt)
+    st.lift = damp(st.lift, lT, 5, dt)
+    st.gv = damp(st.gv, Math.abs(st.g - gPrev) / Math.max(dt, 1e-3), 5, dt)
+    st.on = damp(st.on, s >= S1 ? smooth(b1, 0.2, 1.2) : 0, 3, dt)
+    const dentT = Math.max(0, st.g - 1.02) * 0.022
+    st.dent = damp(st.dent, dentT, dentT > st.dent ? 8 : 0.9, dt)
+
+    // main et pêche
+    const hold = smooth(st.lift, 0.5, 1)
+    const sway = 0.008 * Math.sin(t * 0.8) * hold
+    const bob = 0.006 * Math.sin(t * 1.1) * (1 - smooth(st.g, 0.5, 0.9))
+    R.hand.position.set(R.Hg.x, R.Hg.y + HP.HOVER * st.y + HP.LIFT * st.lift + bob + sway, R.Hg.z)
+    R.peach.position.set(HP.P0.x, HP.P0.y + HP.LIFT * st.lift + sway, HP.P0.z)
+    const sq = st.dent / 0.013
+    R.peachMesh.scale.set(1 + 0.03 * sq, 1 - 0.04 * sq, 1 + 0.03 * sq)
+
+    // doigts : de la main ouverte à la pose de contact, puis au-delà quand elle serre
+    const breathe = 0.06 * Math.sin(t * 0.9) * (1 - smooth(st.g, 0.05, 0.4))
+    const gc = Math.min(st.g, 1)
+    const over = Math.max(0, st.g - 1)
+    const touch = smooth(st.g, 0.9, 1)
+    for (let i = 0; i < 5; i++) {
+      const dg = R.digits[i]
+      for (let j = 0; j < 3; j++) dg.joints[j].rotation.z = -(lerp(dg.open[j], dg.contact[j], gc) + over * 0.12 + breathe * (j + 1) * 0.4)
+      st.press[i] = dg.touch ? touch * 0.5 + over * 1.25 : 0
+    }
+    st.press[5] = touch * 0.35 + over * 0.8
+
+    // capteurs : coussinets, halos de contact, pistes et bosses
+    let F = 0
+    for (let i = 0; i < 6; i++) {
+      const p = st.press[i]
+      F += p * 1.6
+      heatRGB(p, _heat)
+      const pad = i < 5 ? R.digits[i].pad : R.palmPad
+      pad.emissive.setRGB(_heat[0] / 255, _heat[1] / 255, _heat[2] / 255)
+      pad.emissiveIntensity = 0.04 + st.on * (0.35 + 1.4 * smooth(p, 0, 0.5))
+      R.dentU.uDent.value[i].w = i < 5 ? (R.digits[i].touch ? st.dent : 0) : st.dent * 0.6
+      const sp = R.heat[i]
+      const a = st.on * smooth(p, 0.05, 0.35) * (i < 5 ? 1 : 0.5)
+      sp.material.color.setRGB(_heat[0] / 255, _heat[1] / 255, _heat[2] / 255)
+      sp.material.opacity = a
+      sp.visible = a > 0.01
+      if (i < 5) R.digits[i].traceMat.emissiveIntensity = st.on * (0.25 + 1.5 * p * (0.5 + 0.5 * Math.sin(t * 14 - i * 1.3)))
+    }
+    st.F = F
+
+    // nerfs : commandes vers la main (bleu), sensations vers le cerveau (couleur de la salle)
+    R.affDots.color.setRGB(0.35, 0.39, 0.42).lerp(R.accentC, st.on)
+    R.affDots.opacity = 0.3 + 0.5 * st.on
+    R.effDots.opacity = 0.25 + 0.35 * k
+    const act = clamp(st.gv * 0.8 + 0.25 * k)
+    for (let i = 0; i < 2; i++) {
+      const sp = R.eff[i]
+      const u = fract(t * 0.9 + i * 0.5)
+      R.nerveE.getPointAt(1 - u, sp.position)
+      sp.material.opacity = act * bump(u, 0, 1)
+      sp.visible = sp.material.opacity > 0.01
+    }
+    const sense = st.on * clamp(F / 3)
+    for (let i = 0; i < 3; i++) {
+      const sp = R.aff[i]
+      const u = fract(t * 1.3 + i / 3)
+      R.nerveA.getPointAt(u, sp.position)
+      sp.material.opacity = sense * bump(u, 0, 1)
+      sp.visible = sp.material.opacity > 0.01
+    }
+    R.cuffMat.emissiveIntensity = 0.3 + 1.6 * st.on * (0.6 + 0.4 * Math.sin(t * 5))
+    R.ledRing.material.emissiveIntensity = 0.5 + 0.3 * Math.sin(t * 1.6) + 0.6 * k
+
+    // historique de la force (25 Hz)
+    st.hacc += dt
+    while (st.hacc >= 0.04) {
+      st.hacc -= 0.04
+      st.hist[st.hi] = F
+      st.hi = (st.hi + 1) % HIST_N
+    }
+    st.s = s
+    st.t = t
+    st.active = clock.active
+    screen.tick(t, st, 12)
+
+    // étiquettes
+    const px = HP.P0.x
+    const py = HP.P0.y + HP.LIFT * st.lift
+    const pz = HP.P0.z
+    const fy = 0.98 + HP.HOVER * st.y + HP.LIFT * st.lift
+    show(L.none, k * smooth(s, 1.8, 2.4) * (1 - smooth(s, 5.4, 6.2)), 0.44, fy, 0.16)
+    show(L.strong, k * smooth(s, 2.9, 3.3) * (1 - smooth(s, 4.3, 4.9)), px - 0.3, py + 0.1, pz + 0.18)
+    show(L.sensors, k * smooth(b1, 0.4, 1.1) * (1 - smooth(b1, 4.2, 5)), px - 0.3, py - 0.02, pz + 0.2)
+    show(L.nerves, k * smooth(b1, 1.4, 2.1) * (1 - smooth(b1, 4.6, 5.4)), 0.44, fy, 0.16)
+    show(L.right, k * smooth(b1, 5.4, 6.2) * (1 - smooth(b2, -0.2, 0.5)), px - 0.3, py + 0.12, pz + 0.2)
+    show(L.feel, k * smooth(b2, 0.5, 1.2), px - 0.3, py + 0.12, pz + 0.2)
+  })
+
+  return (
+    <group>
+      <primitive object={own.root} />
+      <primitive object={own.board}>
+        <mesh material={screen.material} position={[0, 0, 0.001]}>
+          <planeGeometry args={[TPANEL.w, TPANEL.h]} />
+        </mesh>
+      </primitive>
+      <Label ref={(m) => (lab.current.none = m)} text="Aucun toucher" ink="#ffd0d0" edge="#e05555" />
+      <Label ref={(m) => (lab.current.strong = m)} text="Trop fort !" ink="#ffd0d0" edge="#e05555" />
+      <Label ref={(m) => (lab.current.sensors = m)} text="1 000 capteurs" />
+      <Label ref={(m) => (lab.current.nerves = m)} text="Relié aux nerfs" />
+      <Label ref={(m) => (lab.current.right = m)} text="Juste ce qu’il faut" />
+      <Label ref={(m) => (lab.current.feel = m)} text="Doux · tiède · ferme" />
+    </group>
+  )
+}
+
 /* ================================================================== registre */
 
 export const BIO = {
@@ -3979,4 +5353,6 @@ export const BIO = {
   scanner: Scanner,
   bioreactor: Bioreactor,
   brain: Brain,
+  prosthetic: Prosthetic,
+  hand: Hand,
 }
