@@ -20,6 +20,7 @@ const { default: Player } = await import('../src/world/Player')
 const { default: Guide } = await import('../src/world/Guide')
 const { useGame, useSettings } = await import('../src/store')
 const { ROOMS } = await import('../src/data/rooms')
+const { farewell, greeting } = await import('../src/data/script')
 const { world, START_POS, gateFront, exhibitPos, N, DETECTIVE_POS, DETECTIVE_ROOM } = await import('../src/world/state')
 const { default: Inspector } = await import('../src/world/Inspector')
 const { audio } = await import('../src/audio')
@@ -239,6 +240,7 @@ describe('guide', () => {
   })
 
   it('accueille, conduit le visiteur de salle en salle, raconte puis prend congé', async () => {
+    useSettings.getState().setProfile({ name: 'Ada' })
     const r = await ReactThreeTestRenderer.create(<Guide />)
     useGame.getState().newRun() // runId > 0 : la visite commence
     await run(r, 1)
@@ -251,6 +253,10 @@ describe('guide', () => {
     }
     expect(useGame.getState().tourDone).toBe(true)
     expect(useGame.getState().seen).toHaveLength(N)
+    // salut et adieu au prénom du visiteur, avec leur version sans prénom pour la voix enregistrée
+    const said = Object.fromEntries(audio.speak.mock.calls.map(([text, opts]) => [text, opts.alt]))
+    expect(said[greeting('Ada')]).toBe(greeting())
+    expect(said[farewell('Ada')]).toBe(farewell())
     // visite terminée : on peut encore demander le récit de la salle proche
     useGame.getState().patch({ nearRoom: 3 })
     world.talkGuide = true
