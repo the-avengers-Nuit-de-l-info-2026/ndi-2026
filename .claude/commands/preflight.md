@@ -21,7 +21,7 @@ Rules:
 - If `node_modules` is missing, say so and ask before running `npm ci`.
 - Do not change any file. This command only reports.
 - Do not hide a failure by skipping a test, adding an ignore comment, a Sonar exclusion or an `overrides` entry.
-- Lint **warnings** are tolerated (the baseline has many `react(only-export-components)` warnings); lint
+- Lint **warnings** are tolerated (the 2026-12-04 baseline has 228, mostly `react(immutability)` and `react(only-export-components)`); lint
   **errors** are failures. Report the warning count only if it went up compared with `main`.
 - For coverage, report lines and branches and compare with the baseline in `CLAUDE.md`
   ("Definition of done"). A drop is a failure even if all tests pass.
