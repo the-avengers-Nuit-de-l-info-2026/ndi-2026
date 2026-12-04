@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { useGame } from './store'
 import { ROMAN, ROOMS, INTRO } from './data/rooms'
-import { resume } from './world/actions'
+import { closeDetective, openDetective, resume } from './world/actions'
 import { ERA_LABEL, eraOf, eventsOf } from './data/timeline'
 import { Btn } from './ui/Ui'
 import { Hud, Reading } from './ui/Hud'
 import { GateFx, WorldHud } from './ui/WorldHud'
 import Hotspots from './ui/Hotspots'
+import { CaseNote, DetectiveSheet } from './ui/Detective'
 import {
   CollectionSheet,
   CreditsSheet,
@@ -25,6 +26,14 @@ function TextMuseum({ onBack }) {
       <Btn onClick={onBack}>← Retour au musée 3D</Btn>
       <h1>Musée de l’Avenir · 2046</h1>
       <p className="textmode__lead">{INTRO.text}</p>
+      <aside className="textmode__detective" aria-label="Humain ou IA ?">
+        <p>
+          <strong>Humain ou IA ?</strong> En 2046, humains et IA visitent les musées ensemble. L’inspectrice Maïa Kessler,
+          personnage imaginaire, vous pose entre cinq et huit questions puis rend un verdict argumenté. C’est un jeu : vous
+          quittez quand vous voulez.
+        </p>
+        <Btn onClick={openDetective}>Passer l’interrogatoire</Btn>
+      </aside>
       {ROOMS.map((r, i) => (
         <section key={r.id} aria-labelledby={`h-${r.id}`}>
           <p className="textmode__year">
@@ -63,7 +72,7 @@ export default function App() {
   // Échap : ferme le panneau ouvert, ou reprend la partie depuis la pause.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || overlay === 'detective') return // l'interrogatoire gère Échap lui-même (ligne de sortie)
       if (overlay) setOverlay(null)
       else if (screen === 'paused') resume()
     }
@@ -71,7 +80,26 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [overlay, screen, setOverlay])
 
-  if (screen === 'text') return <TextMuseum onBack={() => setScreen('title')} />
+  // Lien direct vers le chatbot : https://…/?detective
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('detective')) useGame.getState().patch({ overlay: 'detective' })
+  }, [])
+
+  const detective = (
+    <>
+      {overlay === 'detective' && <DetectiveSheet onClose={closeDetective} />}
+      <CaseNote />
+    </>
+  )
+
+  if (screen === 'text') {
+    return (
+      <>
+        <TextMuseum onBack={() => setScreen('title')} />
+        {detective}
+      </>
+    )
+  }
 
   const close = () => setOverlay(null)
 
@@ -101,6 +129,7 @@ export default function App() {
       {overlay === 'collection' && <CollectionSheet onClose={close} />}
       {overlay === 'credits' && <CreditsSheet onClose={close} />}
       {overlay === 'wishes' && <WishesSheet onClose={close} />}
+      {detective}
     </div>
   )
 }

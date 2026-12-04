@@ -80,6 +80,26 @@ export function quitToTitle() {
 
 export const roomTitle = (i) => ROOMS[i]?.title ?? ''
 
+/* ---------- Interrogatoire « Humain ou IA ? » (inspectrice Kessler) ---------- */
+
+/** Ouvre l'interrogatoire (bouton du HUD, touche I, marqueur ou touche E près de l'inspectrice, menus). */
+export function openDetective() {
+  const g = useGame.getState()
+  if (g.overlay === 'detective') return
+  const playing = g.screen === 'playing'
+  audio.init()
+  audio.open()
+  if (playing) pause() // la visite se fige : les touches de jeu ne répondent plus pendant la saisie
+  useGame.getState().patch({ overlay: 'detective', detectiveResume: playing, caseNote: null })
+}
+
+/** Ferme l'interrogatoire. `note` = ligne de sortie à afficher. La visite reprend si elle était en cours. */
+export function closeDetective(note = null) {
+  const g = useGame.getState()
+  g.patch({ overlay: null, detectiveResume: false, caseNote: typeof note === 'string' ? { text: note, key: Date.now() } : null })
+  if (g.detectiveResume && g.screen === 'paused') resume()
+}
+
 /* ---------- Portails : chaque salle ouvre sur son propre monde ---------- */
 
 const FX_SWAP = 700 // ms : moment où l'on change de monde, au plus fort du fondu

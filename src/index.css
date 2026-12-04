@@ -1689,3 +1689,68 @@ body:has(.textmode) {
 @media (prefers-reduced-motion: reduce) {
   .hotspot__thumb { animation: none; }
 }
+
+/* ---------- Interrogatoire « Humain ou IA ? » (inspectrice Kessler) ---------- */
+.sheet--chat .sheet__body { overflow: hidden; padding-bottom: 1rem; }
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.chat__status { margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: baseline; justify-content: space-between; font-size: 0.82rem; color: var(--text-dim); }
+.chat__status strong { color: var(--gold-1); font-weight: 600; }
+.chat__count { font-variant-numeric: tabular-nums; color: var(--text); }
+.chat__log { flex: 1; min-height: 6rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.7rem; padding: 0.9rem; border: 1px solid var(--hair); border-radius: 14px; background: rgba(0, 0, 0, 0.22); user-select: text; }
+.chat__msg { max-width: 92%; display: grid; gap: 0.2rem; }
+.chat__msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.chat__msg > p { padding: 0.6rem 0.85rem; border-radius: 14px; font-size: 1rem; }
+.chat__who { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-dim); }
+.chat__msg--bot { align-self: flex-start; }
+.chat__msg--bot > p { background: rgba(255, 255, 255, 0.07); border: 1px solid var(--hair); border-top-left-radius: 4px; color: var(--text); }
+.chat__msg--question > p { border-color: color-mix(in srgb, var(--gold-1) 55%, transparent); }
+.chat__msg--aside > p,
+.chat__msg--note > p { font-style: italic; color: var(--text-dim); }
+.chat__msg--visitor { align-self: flex-end; justify-items: end; }
+.chat__msg--visitor > p { background: linear-gradient(135deg, var(--gold-1), var(--gold-2)); color: #1b1208; border-top-right-radius: 4px; }
+.chat__msg--verdict { max-width: 100%; align-self: stretch; }
+.chat__wait { margin: 0; font-size: 0.85rem; font-style: italic; color: var(--text-dim); }
+.chat__actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.chat__form { display: grid; gap: 0.35rem; }
+.chat__label { font-size: 0.85rem; font-weight: 500; color: var(--text); }
+.chat__label small { font-weight: 400; color: var(--text-dim); }
+.chat__row { display: flex; gap: 0.6rem; align-items: stretch; }
+.chat__field { flex: 1; resize: none; font-family: var(--sans); color: var(--text); line-height: 1.4; }
+.chat__row .btn { white-space: nowrap; }
+.chat__row .btn:disabled { opacity: 0.45; }
+.chat__hint { margin: 0; font-size: 0.75rem; color: var(--text-dim); }
+.chat__options { display: grid; gap: 0.2rem; padding-top: 0.5rem; border-top: 1px solid var(--hair); font-size: 0.85rem; }
+.chat__options .field { margin: 0; }
+.chat__foot { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+.chat__esc { font-size: 0.78rem; color: var(--text-dim); }
+.chat__esc kbd { padding: 0.1rem 0.4rem; border: 1px solid var(--hair-strong); border-radius: 6px; font: 600 0.72rem var(--sans); color: var(--text); }
+
+.verdict { display: grid; gap: 0.45rem; padding: 1rem 1.1rem; border-radius: 16px; border: 1px solid var(--gold-1); background: linear-gradient(160deg, rgba(230, 197, 116, 0.12), rgba(0, 0, 0, 0.25)); }
+.verdict p { margin: 0; }
+.verdict__kicker,
+.verdict__head { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold-1); }
+.verdict__head { margin-top: 0.4rem !important; }
+.verdict__label { font-family: var(--display); font-size: 1.7rem; letter-spacing: 0.08em; color: var(--text); }
+.verdict__pct { font-family: var(--sans); font-size: 1rem; letter-spacing: 0; color: var(--text-dim); }
+.verdict__bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.verdict__bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-2), var(--gold-1)); }
+.verdict__line { font-size: 1.05rem; color: var(--text); }
+.verdict__reasons { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; font-size: 0.93rem; line-height: 1.4; }
+.verdict__ref { font-weight: 600; color: var(--gold-1); margin-right: 0.35rem; }
+.verdict__quote { font-style: italic; overflow-wrap: anywhere; }
+.verdict__doubt { font-size: 0.93rem; font-style: italic; color: var(--text-dim); line-height: 1.4; }
+
+/* ligne de sortie de l'inspectrice, quelques secondes après avoir quitté */
+.casenote { position: fixed; z-index: 45; left: 50%; bottom: 2rem; transform: translateX(-50%); width: min(620px, calc(100vw - 2rem)); margin: 0; padding: 0.8rem 1.2rem; text-align: center; font-family: var(--sans); font-size: 1rem; line-height: 1.4; border-radius: 14px; border: 1px solid var(--hair-strong); background: rgba(12, 9, 10, 0.88); backdrop-filter: blur(10px); color: var(--text); box-shadow: var(--shadow); animation: fade 0.4s ease both; }
+.casenote__who { display: block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold-1); margin-bottom: 0.2rem; }
+
+/* marqueur et invite de l'inspectrice dans la galerie */
+.hotspot--detective .hotspot__thumb { display: grid; place-items: center; color: #1b1208; background: linear-gradient(135deg, var(--gold-1), var(--gold-2)); }
+.prompt--talk { border-color: var(--gold-1); }
+
+@media (max-width: 600px) {
+  .chat__row { flex-direction: column; }
+  .chat__msg { max-width: 100%; }
+}
+.textmode__detective { margin: 1.2rem 0; padding: 1rem 1.2rem; border: 1px solid var(--gold-soft); border-radius: 12px; }
+.textmode__detective p { margin: 0 0 0.8rem; }
