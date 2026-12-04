@@ -98,9 +98,9 @@ checks and push again.
 
 ## 6. Re-review only what had findings
 
-Launch again, **in parallel in one message**, only the agents named on the BLOCKER and MAJOR findings of the review
-(the `_(agent)_` tag of each finding), with the same brief as `/review-pr` (`BASE` = merge-base with the PR's base,
-`HEAD` = the new head, `CHECKS` = the logs of step 5).
+Right after the push, without asking for confirmation, launch again, **in parallel in one message**, only the
+agents named on the BLOCKER and MAJOR findings of the review (the `_(agent)_` tag of each finding), with the same
+brief as `/review-pr` (`BASE` = merge-base with the PR's base, `HEAD` = the new head, `CHECKS` = the logs of step 5).
 
 ## 7. Report (in the terminal)
 
