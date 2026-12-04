@@ -10,6 +10,8 @@
     "preview": "vite preview",
     "dev:web": "vite",
     "dev:voix": "node --env-file-if-exists=.env server/index.js",
+    "voix": "node server/record-cli.js",
+    "voix:check": "node server/record-cli.js --check",
     "test": "vitest run",
     "coverage": "vitest run --coverage"
   },
