@@ -8,7 +8,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { clamp, lerp, smooth, easeOut, easeInOut, pulse, mat, useScreen, UI_FONT, wrapText, roundRect, rng } from './common'
+import { atBeat, band, clamp, lerp, smooth, easeOut, easeInOut, pulse, mat, useScreen, UI_FONT, wrapText, roundRect, rng } from './common'
 
 // ════════════════════════════════════════════ OUTILS ════════════════════════════════════════════
 
@@ -30,6 +30,9 @@ const _c2 = new THREE.Color()
 const _up = new THREE.Vector3(0, 1, 0)
 
 /** Avancement 0..1 de la fenêtre [a, a + d] (secondes) du temps b ; 1 si le temps b est passé, 0 avant ou au repos. */
+// seuils de rang des élèves (élèves en tête, au milieu, en difficulté)
+const CLASS_LIMITS = [0.74, 0.92]
+
 function ph(c, b, a = 0, d = 1) {
   if (!c.active || c.beat < b) return 0
   if (c.beat > b) return 1
@@ -485,7 +488,9 @@ function drawPlayer(ctx, W, H, beat, bt) {
   const vw = 664
   const vh = 374
   drawBoard(ctx, vx, vy, vw, vh, beat === 1 ? bt : 99)
-  const prog = beat < 0 ? 0.32 : beat === 1 ? 0.03 + 0.3 * clamp(bt / 10) : Math.min(0.97, 0.34 + 0.015 * bt)
+  let prog = Math.min(0.97, 0.34 + 0.015 * bt)
+  if (beat < 0) prog = 0.32
+  else if (beat === 1) prog = 0.03 + 0.3 * clamp(bt / 10)
   ctx.fillStyle = 'rgba(255,255,255,0.22)'
   ctx.fillRect(vx, vy + vh - 6, vw, 6)
   ctx.fillStyle = '#e5484d'
@@ -773,7 +778,9 @@ function drawVisioTile(ctx, x, y, w, h, p, i, s) {
   ctx.save()
   roundRect(ctx, x, y, w, h, 12)
   ctx.clip()
-  const lostT = beat === 2 && p.lost ? bt - p.lost : beat === 3 && p.lost ? 9 : -1
+  let lostT = -1
+  if (p.lost && beat === 2) lostT = bt - p.lost
+  else if (p.lost && beat === 3) lostT = 9
   if (lostT >= 0.45) {
     ctx.fillStyle = '#2a2c30'
     ctx.fillRect(x, y, w, h)
@@ -1100,7 +1107,9 @@ function drawTutor(ctx, W, H, s) {
   let typing = null
   let input = ''
   for (const m of TUTOR_MSGS) {
-    const ap = beat < 0 ? 0 : m.b < beat ? 1 : m.b === beat ? clamp((bt - m.at) / 0.35) : 0
+    let ap = 0
+    if (beat >= 0 && m.b < beat) ap = 1
+    else if (beat >= 0 && m.b === beat) ap = clamp((bt - m.at) / 0.35)
     if (ap > 0) {
       const lines = splitLines(ctx, m.text, maxW)
       const h = lines.length * 38 + 30
@@ -1900,7 +1909,9 @@ function Glasses({ clock, accent }) {
     const c = clock
     const time = state.clock.elapsedTime
     dt = Math.min(dt, 0.1)
-    const lensOn = c.active ? (c.beat === 0 ? 0.08 : 0.28 * smooth(tb(c, 1), 0, 0.8) + (c.beat >= 2 ? 0.28 : 0)) : 0.05
+    let lensOn = 0.05
+    if (c.active && c.beat === 0) lensOn = 0.08
+    else if (c.active) lensOn = 0.28 * smooth(tb(c, 1), 0, 0.8) + (c.beat >= 2 ? 0.28 : 0)
     s.lens = damp(s.lens, Math.min(0.3, lensOn), 3, dt)
     R.lens.emissiveIntensity = s.lens
     R.led.emissiveIntensity = 0.6 + 1.4 * (c.active ? 1 : 0.3) * pulse(time, 2.2)
@@ -2266,10 +2277,10 @@ function Kiosk({ clock, accent }) {
     const c = clock
     const time = state.clock.elapsedTime
     dt = Math.min(dt, 0.1)
-    const night = c.active ? (c.beat === 0 ? smooth(c.bt, 0, 1.2) : c.beat === 1 ? 1 - smooth(c.bt, 0, 1.6) : 0) : 0
-    const sunUp = c.active ? (c.beat === 0 ? 0 : c.beat === 1 ? smooth(c.bt, 0.2, 2.2) : 1) : 0.55
-    const cellsOn = c.active ? (c.beat === 0 ? 0 : ph(c, 1, 1.8, 1.4)) : 0.25
-    const scr = c.active ? (c.beat === 0 ? 0 : c.beat === 1 ? smooth(c.bt, 3.4, 4.0) * 0.95 : 0.95) : 0.45
+    const night = atBeat(c.active ? c.beat : -1, 0, smooth(c.bt, 0, 1.2), 1 - smooth(c.bt, 0, 1.6), 0)
+    const sunUp = atBeat(c.active ? c.beat : -1, 0.55, 0, smooth(c.bt, 0.2, 2.2), 1)
+    const cellsOn = atBeat(c.active ? c.beat : -1, 0.25, 0, ph(c, 1, 1.8, 1.4))
+    const scr = atBeat(c.active ? c.beat : -1, 0.45, 0, smooth(c.bt, 3.4, 4.0) * 0.95, 0.95)
     s.night = damp(s.night, night, 3, dt)
     s.sun = damp(s.sun, sunUp, 3, dt)
     s.cells = damp(s.cells, cellsOn, 3, dt)
@@ -2291,10 +2302,12 @@ function Kiosk({ clock, accent }) {
       R.glint.opacity = Math.sin(Math.PI * g) * 0.9
     }
     // batterie qui se charge
-    const charge = c.active ? (c.beat === 0 ? 0.2 : c.beat === 1 ? 0.2 + 0.8 * ph(c, 1, 1.8, 1.8) : 1) : 0.8
+    const charge = atBeat(c.active ? c.beat : -1, 0.8, 0.2, 0.2 + 0.8 * ph(c, 1, 1.8, 1.8), 1)
     for (let i = 0; i < 5; i++) {
       const on = charge >= (i + 1) / 5 - 0.01
-      R.bars.setColorAt(i, on ? _c.set(i === 0 && charge < 0.3 ? '#ef4444' : '#4ade80') : _c.set('#2a2d31'))
+      let col = '#2a2d31'
+      if (on) col = i === 0 && charge < 0.3 ? '#ef4444' : '#4ade80'
+      R.bars.setColorAt(i, _c.set(col))
     }
     R.bars.instanceColor.needsUpdate = true
     // icônes qui partent vers le visiteur
@@ -2685,7 +2698,9 @@ function drawTiles(ctx, W, H, s) {
     paint(ctx, x + 8, y + 8, TILE_W - 16, TILE_H - 16)
     ctx.restore()
     if (!active) return
-    const r = beat === 1 ? tileResolveAt(i) : beat === 0 ? 99 : -1
+    let r = -1
+    if (beat === 1) r = tileResolveAt(i)
+    else if (beat === 0) r = 99
     const shown = beat === 0 ? clamp((bt - 0.4 - i * 0.18) / 0.3) : 1
     if (shown <= 0) return
     ctx.globalAlpha = shown
@@ -2804,7 +2819,9 @@ function Gpu({ clock, accent }) {
     const time = state.clock.elapsedTime
     dt = Math.min(dt, 0.1)
     const fast = c.active && c.beat >= 1
-    s.fan = damp(s.fan, fast ? (c.beat === 1 ? 46 : 30) : 3, 0.9, dt)
+    let fanTarget = 3
+    if (fast) fanTarget = c.beat === 1 ? 46 : 30
+    s.fan = damp(s.fan, fanTarget, 0.9, dt)
     s.ang += s.fan * dt
     for (let i = 0; i < 2; i++) if (fans.current[i]) fans.current[i].rotation.z = -s.ang
     runScreen(tiles, st, c, time)
@@ -2834,7 +2851,8 @@ function Gpu({ clock, accent }) {
       const i = R.bundle.arc[v]
       const u = R.bundle.u[v]
       const r = tileResolveAt(i)
-      const hot = c.beat === 1 ? clamp((c.bt - 1.0) / 0.6) * (c.bt < r + 0.3 ? 1 : 0.35) : 0.3
+      let hot = 0.3
+      if (c.beat === 1) hot = clamp((c.bt - 1.0) / 0.6) * (c.bt < r + 0.3 ? 1 : 0.35)
       const wave = 0.5 + 0.5 * Math.sin(u * 24 - time * 9 - i)
       const k = s.stream * hot * (0.25 + 0.5 * wave)
       arr[v * 3] = 0.3 * k
@@ -2844,7 +2862,8 @@ function Gpu({ clock, accent }) {
     col.needsUpdate = true
     for (let i = 0; i < 9; i++) {
       const r = tileResolveAt(i)
-      const hot = c.beat === 1 ? clamp((c.bt - 1.0) / 0.6) * (c.bt < r + 0.3 ? 1 : 0.4) : 0.4
+      let hot = 0.4
+      if (c.beat === 1) hot = clamp((c.bt - 1.0) / 0.6) * (c.bt < r + 0.3 ? 1 : 0.4)
       for (let k = 0; k < 7; k++) {
         const u = (time * 0.55 + k / 7 + i * 0.13) % 1
         R.curves[i].getPoint(u, _p)
@@ -3388,7 +3407,8 @@ function Attention({ o, clock, accent }) {
     const bt = c.bt
     const t1 = c.active && c.beat === 1
     // arcs : intensité et croissance de chaque liaison
-    const dimOthers = t1 ? smooth(bt, 6, 7) : c.active && c.beat >= 2 ? 1 : 0
+    let dimOthers = c.active && c.beat >= 2 ? 1 : 0
+    if (t1) dimOthers = smooth(bt, 6, 7)
     for (let a = 0; a < R.pairs.length; a++) {
       const w = R.weights[a]
       const i = R.pairs[a][0]
@@ -3433,13 +3453,17 @@ function Attention({ o, clock, accent }) {
           if (langs) b += 0.35 * smooth(bt, 3.5, 5)
           else if (strongCard) b = Math.max(b, smooth(bt, 6, 7) * (0.75 + 0.25 * pulse(time, 1.2)))
           else b *= 1 - 0.3 * dimOthers
-        } else b = langs ? 0.55 : strongCard ? 0.7 + 0.25 * pulse(time, 1.4) : 0.2
+        } else if (langs) b = 0.55
+        else if (strongCard) b = 0.7 + 0.25 * pulse(time, 1.4)
+        else b = 0.2
       }
       s.b[i] = damp(s.b[i], b, 7, dt)
       R.backM[i].opacity = s.b[i]
     }
     if (!langs) {
-      const strong = c.active ? (t1 ? smooth(bt, 5.8, 7.0) : c.beat >= 2 ? 1 : 0) : 0.18
+      let strong = 0.18
+      if (c.active && t1) strong = smooth(bt, 5.8, 7.0)
+      else if (c.active) strong = c.beat >= 2 ? 1 : 0
       s.strong = damp(s.strong, strong, 4, dt)
       R.strongM.opacity = s.strong * (0.7 + 0.3 * pulse(time, 1.2))
       R.sprM.opacity = s.strong
@@ -3911,7 +3935,7 @@ function Controller({ clock, accent }) {
     const time = state.clock.elapsedTime
     dt = Math.min(dt, 0.1)
     const t1 = tb(c, 1)
-    const t2 = c.active && c.beat >= 2 ? (c.beat === 2 ? c.bt : c.bt + 9) : -1
+    const t2 = atBeat(c.active ? c.beat : -1, -1, -1, -1, c.bt, c.bt + 9)
     // appuis (temps 2 et 3) : bouton, joystick, pédale tour à tour
     const cyc = t2 >= 0 ? t2 % 3 : -1
     for (let i = 0; i < 3; i++) {
@@ -4301,7 +4325,7 @@ function Coins({ clock }) {
         g.scale.set(Math.max(0.001, easeOut(s.main[i])), 1, 1)
       } else g.scale.setScalar(Math.max(0.001, easeOutBack(s.main[i])))
     }
-    const t2 = c.active && c.beat >= 2 ? (c.beat === 2 ? c.bt : 1e3) : -1
+    const t2 = atBeat(c.active ? c.beat : -1, -1, -1, -1, c.bt, 1e3)
     for (let i = 0; i < 4; i++) {
       const target = t2 < 0 ? 0 : clamp((t2 - MINI[i].at) / 0.6)
       s.mini[i] = approach(s.mini[i], target, 2, 6, dt)
@@ -4312,7 +4336,9 @@ function Coins({ clock }) {
     }
     // lampes : chaque échoppe s'allume (allumage suivi de la présence de l'échoppe)
     for (let i = 0; i < 5; i++) {
-      const on = i === 0 ? (t1 < 0 ? 0 : smooth(t1, 6.3, 6.9)) * s.main[11] : (t2 < 0 ? 0 : smooth(t2, MINI[i - 1].at + 0.6, MINI[i - 1].at + 1.1)) * s.mini[i - 1]
+      let on
+      if (i === 0) on = (t1 < 0 ? 0 : smooth(t1, 6.3, 6.9)) * s.main[11]
+      else on = (t2 < 0 ? 0 : smooth(t2, MINI[i - 1].at + 0.6, MINI[i - 1].at + 1.1)) * s.mini[i - 1]
       const fl = 0.9 + 0.1 * Math.sin(time * 7.3 + i * 2.1) * Math.sin(time * 3.1 + i)
       R.bulbs[i].emissiveIntensity = 2.2 * on * fl
       R.halos[i].opacity = 0.75 * on * fl
@@ -4682,7 +4708,7 @@ function Book({ clock }) {
       R.flipG[k].computeBoundingSphere()
     }
     // lumière chaude et lettres qui forment « Éducation »
-    const light = c.active ? (c.beat === 1 ? smooth(c.bt, 2.8, 4.6) : c.beat >= 2 ? 1 : 0) : 0
+    const light = atBeat(c.active ? c.beat : -1, 0, 0, smooth(c.bt, 2.8, 4.6), 1)
     s.light = damp(s.light, light, 3, dt)
     R.beamM.opacity = 0.3 * s.light * (0.85 + 0.15 * pulse(time, 2.4))
     R.haloM.opacity = 0.45 * s.light
@@ -4707,7 +4733,7 @@ function Book({ clock }) {
       m.scale.setScalar(0.25 + 0.75 * e)
     }
     // la classe se remplit autour du livre
-    const t2 = c.active && c.beat >= 2 ? (c.beat === 2 ? c.bt : 1e3) : -1
+    const t2 = atBeat(c.active ? c.beat : -1, -1, -1, -1, c.bt, 1e3)
     for (let k = 0; k < DESK_N; k++) {
       const target = t2 < 0 ? 0 : clamp((t2 - 0.3 - k * 0.33) / 0.5)
       s.desk[k] = approach(s.desk[k], target, 2, 6, dt)
@@ -4885,7 +4911,8 @@ function isLand(lon, lat) {
 function drawAgoraVote(ctx, W, H, s) {
   holoBase(ctx, W, H, 'Assemblée citoyenne mondiale', 'Proposition 12')
   T(ctx, 'Eau potable pour tous', 36, 120, 54, '#ffffff', 700)
-  const P = s.beat === 2 ? clamp((s.bt - 0.8) / 3) : s.beat > 2 ? 1 : 0
+  let P = s.beat > 2 ? 1 : 0
+  if (s.beat === 2) P = clamp((s.bt - 0.8) / 3)
   const e = easeOut(P)
   AG_VOTES.forEach(([lab, pct, col], i) => {
     const y = 200 + i * 78
@@ -4944,7 +4971,7 @@ function Agora({ clock, accent }) {
       pawnAt[j] = 0.3 + (popRank[j] / N) * 2.6
       voteAt[j] = 0.8 + (voteRank[j] / N) * 3
       const q = classRank[j] / N
-      vClass[j] = q < 0.74 ? 0 : q < 0.92 ? 1 : 2
+      vClass[j] = band(q, CLASS_LIMITS)
     }
     const pawnG = lowPawnGeo(0.05, 7)
     const pawnM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 })
@@ -5083,7 +5110,7 @@ function Agora({ clock, accent }) {
     const t2 = tb(c, 2)
     // globe : terne au temps 0 (décisions lointaines), il s'illumine au déclic
     if (spin.current) spin.current.rotation.y += dt * 0.22
-    const gl = idle ? 0.75 : b === 0 ? 0.25 : b === 1 ? lerp(0.25, 1, smooth(c.bt, 0.4, 3)) : 1
+    const gl = atBeat(idle ? -1 : b, 0.75, 0.25, lerp(0.25, 1, smooth(c.bt, 0.4, 3)), 1)
     s.globe = damp(s.globe, gl, 2.5, dt)
     R.landM.color.copy(AG_GREY).lerp(AG_HOLO, s.globe).multiplyScalar(0.35 + 0.65 * s.globe)
     R.gridM.opacity = 0.08 + 0.16 * s.globe
@@ -5113,12 +5140,12 @@ function Agora({ clock, accent }) {
     const pulse3 = c.active && b === 3
     for (let j = 0; j < R.N; j++) {
       const sd = R.seats[j]
-      const pt = idle ? 1 : b === 0 ? 0 : b === 1 ? clamp((c.bt - R.pawnAt[j]) / 0.35) : 1
+      const pt = atBeat(idle ? -1 : b, 1, 0, clamp((c.bt - R.pawnAt[j]) / 0.35), 1)
       s.pawn[j] = approach(s.pawn[j], pt, 3, 5, dt)
       const sc = Math.max(0.0001, easeOutBack(s.pawn[j]))
       agAt(sd.rm + 0.012, sd.a, sd.h, _p)
       R.pawnIM.setMatrixAt(j, _m.compose(_p, _q.identity(), _s.set(sc, sc, sc)))
-      const lt = idle ? 0.3 + 0.45 * pulse(time + j * 0.37, 3.1) : b === 0 ? 0 : b === 1 ? smooth(c.bt, R.seatAt[j], R.seatAt[j] + 0.3) : 1
+      const lt = atBeat(idle ? -1 : b, 0.3 + 0.45 * pulse(time + j * 0.37, 3.1), 0, smooth(c.bt, R.seatAt[j], R.seatAt[j] + 0.3), 1)
       s.led[j] = approach(s.led[j], lt, 3, 4, dt)
       const vt = t2 < 0 ? 0 : smooth(t2, R.voteAt[j], R.voteAt[j] + 0.25)
       s.vote[j] = approach(s.vote[j], vt, 4, 3, dt)
@@ -5137,7 +5164,7 @@ function Agora({ clock, accent }) {
       if (panel.current.visible) runScreen(vote, st, c, time)
     }
     // médiatrice : cercle de lumière au temps 3
-    s.med = damp(s.med, c.active && b === 3 ? 1 : idle ? 0.25 : 0, 3, dt)
+    s.med = damp(s.med, atBeat(idle ? -1 : b, 0.25, 0, 0, 0, 1), 3, dt)
     R.medRing.opacity = s.med * (0.7 + 0.3 * pulse(time, 2.2))
   })
   return (
@@ -5327,7 +5354,7 @@ function Dome({ clock, accent }) {
     dt = Math.min(dt, 0.1)
     const b = c.beat
     // nuit au temps 0, l'aube se lève au déclic ; au repos, lumière douce du matin
-    const Dt = !c.active ? 1 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 0.4, 7.5) : 1
+    const Dt = atBeat(c.active ? b : -1, 1, 0, smooth(c.bt, 0.4, 7.5), 1)
     s.D = damp(s.D, Dt, 1.8, dt)
     const D = s.D
     const vis = smooth(D, 0.02, 0.25)
