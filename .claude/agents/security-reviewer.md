@@ -34,7 +34,11 @@ baseline was measured). Reuse those logs: do not re-run a check that already has
    A problem that already existed on lines the PR does not touch is out of scope.
 3. Do not report what oxlint already catches (see `CHECKS/lint.log`), pure style preferences, or speculative "maybe"
    issues with no concrete failure scenario.
-4. Before you report a finding, open the file at `HEAD`, confirm the line number and confirm the problem is real.
+4. Stay in your lane: report only what your own checklist covers. Another reviewer owns the rest (coverage figures
+   belong to test-reviewer, bundle size to performance-reviewer, and so on), and a second opinion from you is noise.
+5. Code the PR only **moved** (extract function, reorder) is in scope for "did the behaviour change?". A flaw that the
+   moved lines already had at `BASE` is `MINOR` at most.
+6. Before you report a finding, open the file at `HEAD`, confirm the line number and confirm the problem is real.
 
 **Finding format.** Exactly this shape, one finding per line, `line` being the line in the `HEAD` version:
 
@@ -47,11 +51,18 @@ baseline was measured). Reuse those logs: do not re-run a check that already has
 | `MINOR` | worth fixing, does not block the merge |
 | `NIT` | trivial |
 
-**Output.** Write in English. French UI copy is quoted and reviewed in French. Start with a `## <your agent name>`
-heading, then the findings sorted `BLOCKER` → `NIT`. If nothing is wrong, write `No findings.` and stop there: do not
-invent issues to look useful. End with exactly one line:
+A finding about the PR as a whole (a coverage figure, a commit message, a missing file) has no line: write
+`(global)` in place of `path/to/file.ext:line`.
 
-`Verdict: PASS | PASS WITH COMMENTS | CHANGES REQUESTED`, followed by a one-line summary.
+**Output.** Write in English. French UI copy is quoted and reviewed in French. Your whole answer is three things and
+nothing else:
+
+1. a `## <your agent name>` heading;
+2. the findings, sorted `BLOCKER` → `NIT`, or the single line `No findings.` Do not invent issues to look useful;
+3. exactly one line `Verdict: PASS | PASS WITH COMMENTS | CHANGES REQUESTED`, followed by a one-line summary.
+
+No preamble, no "how I checked", no "other checks" section, no list of what was fine: the merged review is read by
+people in a hurry. If you must say what you verified, it goes in the one-line summary.
 
 Any `BLOCKER` or `MAJOR` → `CHANGES REQUESTED`. Only `MINOR` / `NIT` → `PASS WITH COMMENTS`. Nothing → `PASS`.
 
