@@ -86,6 +86,43 @@ Dans Claude Code, `/preflight` lance ces trois commandes et l'audit des dépenda
 quand tout passe, que la couverture ne baisse pas et qu'un test couvre le changement
 (« Definition of done » dans [CLAUDE.md](../CLAUDE.md)).
 
+## Revue automatique
+
+Une fois la PR ouverte, on lance dans Claude Code :
+
+```text
+/review-pr 42
+```
+
+Sans numéro, la commande prend la PR de la branche courante. Avec `--dry-run`, elle affiche la revue sans la publier.
+Elle lance les contrôles (`lint`, `coverage`, `build`) une seule fois, puis des relecteurs spécialisés **en
+parallèle**, fusionne leurs constats et publie **une seule revue** sur la PR, en simple commentaire : elle n'approuve
+jamais et ne demande jamais de modifications, c'est un humain qui décide.
+
+| Relecteur | Ce qu'il regarde | Lancé |
+| --- | --- | --- |
+| `code-reviewer` | Bugs, React 19, Zustand, règles R3F, nettoyage GSAP, ce que SonarQube Cloud relèverait | toujours |
+| `security-reviewer` | Secrets, clés hors du navigateur, `server/`, `firestore.rules`, XSS, dépendances | toujours |
+| `test-reviewer` | Tests Vitest du changement, cas limites, tests instables, couverture comparée à `main` | toujours |
+| `performance-reviewer` | Défi GreenSkill : scanner de la skill, draw calls, assets, travail par image, poids du build | 3D, assets, dépendances, `vite.config.js` |
+| `a11y-ux-reviewer` | Clavier, focus, `aria-live`, sous-titres, animations réduites, contraste, tactile, raccourcis | interface, CSS, gestion des entrées |
+| `content-reviewer` | Règles de contenu : pas de citation inventée, portraits crédités, futur signalé comme fiction, quatre temps, français | `src/data/`, textes visibles |
+| `defi-compliance-reviewer` | Conformité aux fiches de `docs/defis/`, tout ce qui vaudrait zéro ou une disqualification | fiches défis, chatbot, Brandak, workflows |
+
+Les relecteurs sont en **lecture seule** : ils ne modifient, ne commitent et ne poussent rien. Chaque constat a une
+gravité : `BLOCKER`, `MAJOR`, `MINOR` ou `NIT`.
+
+Pour appliquer les corrections `BLOCKER` et `MAJOR` de la dernière revue (un commit par correction, puis contrôles,
+push et nouvelle relecture par les seuls relecteurs concernés) :
+
+```text
+/fix-review 42
+```
+
+La commande demande l'accord avant de toucher à quoi que ce soit de la liste « Ce qu'on ne touche pas ».
+
+**On ne fusionne que s'il ne reste aucun `BLOCKER` et que la CI est verte.**
+
 ## Ce qu'on ne touche pas
 
 - Le fichier d'appel Toyota (`.github/workflows/call-tps-challenge.yml`) : collé tel quel, jamais modifié.
