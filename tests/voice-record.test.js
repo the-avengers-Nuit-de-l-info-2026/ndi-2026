@@ -78,7 +78,7 @@ describe('file d’attente', () => {
     const done = []
     await pool([1, 2, 3, 4, 5], 2, async (n) => {
       peak = Math.max(peak, ++running)
-      await new Promise((r) => setTimeout(r, 1))
+      await Promise.resolve()
       running--
       done.push(n)
     })
