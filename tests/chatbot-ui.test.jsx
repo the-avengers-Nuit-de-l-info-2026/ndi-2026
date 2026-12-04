@@ -95,7 +95,7 @@ describe('fenêtre de l’interrogatoire', () => {
     const verdict = log().querySelector('.verdict')
     expect(verdict.querySelector('.verdict__label').textContent).toMatch(/^(HUMAIN|IA|INDÉCIS) à \d+ %$/)
     expect(verdict.querySelectorAll('.verdict__reasons li')).toHaveLength(3)
-    for (const li of verdict.querySelectorAll('.verdict__reasons li')) expect(li.textContent).toMatch(/^Réponse \d« .+ » : .+\.$/)
+    for (const li of verdict.querySelectorAll('.verdict__reasons li')) expect(li.textContent).toMatch(/^Réponse \d « .+ » : [^A-ZÀ-Ý].*\.$/)
     expect(verdict.querySelector('.verdict__doubt').textContent).toMatch(/Je peux me tromper|se contredisent/)
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rejouer' }))
 

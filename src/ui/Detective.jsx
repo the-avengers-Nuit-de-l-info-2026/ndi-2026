@@ -12,6 +12,7 @@ const lastBot = (messages) => Math.max(0, messages.findLastIndex((m) => m.from =
 
 const typing = (el) => !!el?.closest?.('input, textarea, select, [contenteditable="true"]')
 const freshKeys = () => ({ at: performance.now(), keys: 0, fixes: 0, pasted: false })
+const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 
 /** Le verdict, rendu dans le fil : libellé, confiance, trois raisons qui citent le visiteur, doute avoué. */
 function Verdict({ v }) {
@@ -29,9 +30,9 @@ function Verdict({ v }) {
       <ol className="verdict__reasons">
         {v.raisons.map((r) => (
           <li key={`${r.reponse}-${r.indice}`}>
-            <span className="verdict__ref">Réponse {r.reponse}</span>
+            <span className="verdict__ref">Réponse {r.reponse}</span>{' '}
             <span className="verdict__quote">« {r.citation} »</span>
-            <span> : {r.indice}.</span>
+            <span> : {lower(r.indice)}.</span>
           </li>
         ))}
       </ol>
@@ -187,7 +188,9 @@ export function DetectiveSheet({ onClose = closeDetective, replyProvider }) {
     <Sheet title="Humain ou IA ?" onClose={quit} wide className="sheet--chat">
       <div className="chat">
         <p className="chat__status">
-          <strong>{DETECTIVE_NAME}</strong> · personnage imaginaire de 2046
+          <span>
+            <strong>{DETECTIVE_NAME}</strong> · personnage imaginaire de 2046
+          </span>
           <span className="chat__count">
             {asking && `Question ${Math.min(view.count + 1, view.max)} sur ${view.max} au plus`}
             {phase === 'intro' && `${view.min} à ${view.max} questions`}

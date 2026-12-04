@@ -1736,7 +1736,7 @@ body:has(.textmode) {
 .verdict__bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-2), var(--gold-1)); }
 .verdict__line { font-size: 1.05rem; color: var(--text); }
 .verdict__reasons { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; font-size: 0.93rem; line-height: 1.4; }
-.verdict__ref { font-weight: 600; color: var(--gold-1); margin-right: 0.35rem; }
+.verdict__ref { font-weight: 600; color: var(--gold-1); }
 .verdict__quote { font-style: italic; overflow-wrap: anywhere; }
 .verdict__doubt { font-size: 0.93rem; font-style: italic; color: var(--text-dim); line-height: 1.4; }
 
