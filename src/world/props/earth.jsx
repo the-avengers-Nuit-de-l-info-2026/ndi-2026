@@ -12,7 +12,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { SimplexNoise } from 'three/examples/jsm/math/SimplexNoise.js'
-import { UI_FONT, clamp, easeInOut, easeOut, lerp, mat, rng, roundRect, smooth } from './common'
+import { UI_FONT, atBeat, band, clamp, easeInOut, easeOut, lerp, mat, rng, roundRect, smooth } from './common'
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 // 1. Outils
@@ -22,7 +22,15 @@ const TAU = Math.PI * 2
 const DEG = Math.PI / 180
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt))
 /** Progression linéaire 0..1 de la fenêtre [t0, t1] (s) du temps `b` ; 1 si ce temps est passé, 0 au repos. */
-const win = (c, b, t0, t1) => (!c.active ? 0 : c.beat !== b ? (c.beat > b ? 1 : 0) : clamp((c.bt - t0) / (t1 - t0)))
+function win(c, b, t0, t1) {
+  if (!c.active || c.beat < b) return 0
+  if (c.beat > b) return 1
+  return clamp((c.bt - t0) / (t1 - t0))
+}
+// seuils : couleur de l'eau selon sa chaleur, état de la turbine selon sa vitesse
+const HEAT_LIMITS = [0.5, 0.8]
+const HEAT_COLORS = ['#6fe08f', '#ffb23f', '#ff5a3c']
+const RUN_LIMITS = [0.05, 0.9]
 const wrapPi = (a) => a - TAU * Math.floor((a + Math.PI) / TAU)
 const wrap180 = (a) => a - 360 * Math.floor((a + 180) / 360)
 
@@ -714,7 +722,10 @@ function fishGeo() {
     const p = g.attributes.position
     const col = new Float32Array(p.count * 3)
     for (let i = 0; i < p.count; i++) {
-      const v = p.getY(i) < -0.05 ? 1 : p.getY(i) > 0.2 ? 0.62 : 0.82
+      const y = p.getY(i)
+      let v = 0.82
+      if (y < -0.05) v = 1
+      else if (y > 0.2) v = 0.62
       col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
@@ -1157,8 +1168,13 @@ function earthMaps() {
   const gC = cloud.getContext('2d')
   gC.filter = 'blur(3px)'
   for (let i = 0; i < 650; i++) {
-    const band = r()
-    const lat = band < 0.3 ? (r() - 0.5) * 16 : band < 0.7 ? (r() < 0.5 ? -1 : 1) * (40 + r() * 22) : (r() - 0.5) * 120
+    const zone = r()
+    let lat
+    if (zone < 0.3) lat = (r() - 0.5) * 16
+    else if (zone < 0.7) {
+      const sign = r() < 0.5 ? -1 : 1
+      lat = sign * (40 + r() * 22)
+    } else lat = (r() - 0.5) * 120
     const x = r() * 1024
     const y = ((90 - lat) / 180) * 512
     const rx = 6 + r() * 26
@@ -1672,9 +1688,9 @@ function buildGlobe(o, accent) {
     } else if (mode === 'protect') {
       S.p = damp(S.p, win(c, 1, 0.5, 8), 2.5, dt)
       const u = U.zone.uniforms
-      u.uEEZ.value = damp(u.uEEZ.value, b === 0 ? 1 : b > 0 ? 0.45 : 0, 2.5, dt)
+      u.uEEZ.value = damp(u.uEEZ.value, atBeat(b, 0, 1, 0.45), 2.5, dt)
       u.uSpread.value = S.p * 1.12
-      u.uMPA.value = damp(u.uMPA.value, b === 1 ? smooth(bt, 5, 7.5) : b > 1 ? 1 : 0, 3, dt)
+      u.uMPA.value = damp(u.uMPA.value, atBeat(b, 0, 0, smooth(bt, 5, 7.5), 1), 3, dt)
       if (b === 1) row = 1
       else if (b >= 2) row = 2
     } else {
@@ -1684,7 +1700,7 @@ function buildGlobe(o, accent) {
       U.paris.material.uniforms.uOpacity.value = S.ov
       S.dim = damp(S.dim, b >= 1 ? 0.82 : 1, 2, dt)
       // roue des ODD
-      S.ring = damp(S.ring, c.active ? (b >= 1 ? S.p : 0) : 1, 4, dt)
+      S.ring = damp(S.ring, atBeat(b, 1, 0, S.p), 4, dt)
       if (b >= 2 || !c.active) S.rot += dt * 0.07
       U.ringSpin.rotation.z = S.rot
       for (const sg of U.segs) {
@@ -1699,7 +1715,7 @@ function buildGlobe(o, accent) {
       S.th = damp(S.th, b >= 2 ? 1 : 0, 3, dt)
       U.th.visible = S.th > 0.01
       U.th.scale.y = Math.max(0.001, easeOut(S.th))
-      S.T = damp(S.T, b === 2 ? 1.15 * smooth(bt, 0.8, 3.5) : b > 2 ? 1.15 : 0, 3, dt)
+      S.T = damp(S.T, atBeat(b, 0, 0, 0, 1.15 * smooth(bt, 0.8, 3.5), 1.15), 3, dt)
       const top = U.yOf(S.T)
       U.col.scale.y = Math.max(0.001, top - 0.07)
       U.col.position.y = 0.07 + (top - 0.07) / 2
@@ -1758,7 +1774,9 @@ function vessel(K, parent, { crane = false } = {}) {
   const cDeck = new THREE.Color('#56615b')
   for (let i = 0; i + 2 < p.count; i += 3) {
     const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3
-    const c = nrm.getY(i) > 0.9 && y > H - 1e-3 ? cDeck : y < 0.012 ? cRed : cHull
+    let c = cHull
+    if (nrm.getY(i) > 0.9 && y > H - 1e-3) c = cDeck
+    else if (y < 0.012) c = cRed
     for (let j = 0; j < 3; j++) c.toArray(cols, (i + j) * 3)
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
@@ -2055,12 +2073,12 @@ function buildBarrier() {
     }
     micro.instanceMatrix.needsUpdate = true
 
-    const ts = !c.active || c.beat === 0 ? 0 : c.beat === 1 ? easeInOut(win(c, 1, 0.4, 8.4)) : 1
+    const ts = atBeat(c.active ? c.beat : -1, 0, 0, easeInOut(win(c, 1, 0.4, 8.4)), 1)
     S.prevS = S.s
     S.s = damp(S.s, ts, 3, dt)
     const speed = (Math.abs(S.s - S.prevS) * DX) / Math.max(dt, 1e-3)
     S.v = damp(S.v, speed, 4, dt)
-    S.bag = damp(S.bag, c.active && c.beat >= 2 ? (c.beat === 2 ? win(c, 2, 0.2, 5.6) : 1) : 0, 4, dt)
+    S.bag = damp(S.bag, atBeat(c.active ? c.beat : -1, 0, 0, 0, win(c, 2, 0.2, 5.6), 1), 4, dt)
     const form = smooth(S.bag, 0, 0.18)
     const pull = smooth(S.bag, 0.2, 0.55)
     const lift = smooth(S.bag, 0.58, 0.95)
@@ -2185,7 +2203,7 @@ function branchGeo(seed, { n0 = 5, depth = 4, len = 0.07, r0 = 0.008, spread = 0
     seg(p, d, l, ra, rb, 0.6 + (0.3 * lv) / depth)
     if (lv >= depth) return
     const end = p.clone().addScaledVector(d, l)
-    const nk = lv === 0 ? 2 : r() < 0.85 ? 2 : 1
+    const nk = lv === 0 || r() < 0.85 ? 2 : 1
     for (let i = 0; i < nk; i++) {
       const nd = d
         .clone()
@@ -2570,7 +2588,7 @@ function buildCoral(o, accent) {
     roundRect(g, 4, 4, w - 8, h - 8, 26)
     g.fill()
     const hot = clamp((T - 27) / 3.3)
-    const c = hot < 0.5 ? '#6fe08f' : hot < 0.8 ? '#ffb23f' : '#ff5a3c'
+    const c = HEAT_COLORS[band(hot, HEAT_LIMITS)]
     txt(g, 'EAU', 28, 46, 30, 'rgba(220,230,240,0.7)', 700)
     txt(g, `${T.toFixed(1).replace('.', ',')} °C`, 28, 128, 92, c, 750)
     g.fillStyle = 'rgba(255,255,255,0.12)'
@@ -2607,11 +2625,11 @@ function buildCoral(o, accent) {
     const b = c.active ? c.beat : -1
     const bt = c.bt
     surf.update(time)
-    const tHeat = b === 1 ? smooth(bt, 0.3, 6.5) : b === 2 ? 0.6 : b === 3 ? 0.45 : 0
+    const tHeat = atBeat(b, 0, 0, smooth(bt, 0.3, 6.5), 0.6, 0.45)
     S.heat = damp(S.heat, tHeat, 2.5, dt)
-    const B = damp(Math.max(S.B, 0), b === 1 ? win(c, 1, 1.5, 8.8) : b >= 2 ? 1 : 0, 3, dt)
-    const D = damp(Math.max(S.D, 0), b === 2 ? win(c, 2, 0.3, 3.5) : b === 3 ? 1 : 0, 3, dt)
-    S.gone = damp(S.gone, b === 1 ? win(c, 1, 3, 8.5) : b >= 2 ? 1 : 0, 3, dt)
+    const B = damp(Math.max(S.B, 0), atBeat(b, 0, 0, win(c, 1, 1.5, 8.8), 1), 3, dt)
+    const D = damp(Math.max(S.D, 0), atBeat(b, 0, 0, 0, win(c, 2, 0.3, 3.5), 1), 3, dt)
+    S.gone = damp(S.gone, atBeat(b, 0, 0, win(c, 1, 3, 8.5), 1), 3, dt)
     heat.scale.y = Math.max(0.001, (TH - 0.06) * smooth(S.heat, 0, 0.8))
     heatMat.opacity = 0.17 * S.heat
     shMat.opacity = 0.3 * S.heat
@@ -2807,12 +2825,12 @@ function buildPrinter(o, accent) {
   K.update = (c, dt, time) => {
     const b = c.active ? c.beat : -1
     const bt = c.bt
-    const tP = b < 0 ? NL : b === 0 ? 0 : b === 1 ? win(c, 1, 0.5, 6.5) * NL : NL
+    const tP = atBeat(b, NL, 0, win(c, 1, 0.5, 6.5) * NL, NL)
     S.P = damp(S.P, tP, b === 1 ? 12 : 3, dt)
-    S.plant = damp(S.plant, b < 0 ? 1 : b === 1 ? win(c, 1, 6.8, 9.2) : b >= 2 ? 1 : 0, b === 1 ? 12 : 3, dt)
-    S.W = damp(S.W, b < 0 || b >= 3 ? 1 : b === 2 ? win(c, 2, 0, 1.8) : 0, 3, dt)
-    S.grow = damp(S.grow, b < 0 || b >= 3 ? 1 : b === 2 ? win(c, 2, 1, 5) : 0, 3, dt)
-    S.fish = damp(S.fish, b < 0 || b >= 3 ? 1 : b === 2 ? win(c, 2, 1.8, 4.5) : 0, 3, dt)
+    S.plant = damp(S.plant, atBeat(b, 1, 0, win(c, 1, 6.8, 9.2), 1), b === 1 ? 12 : 3, dt)
+    S.W = damp(S.W, atBeat(b, 1, 0, 0, win(c, 2, 0, 1.8), 1), 3, dt)
+    S.grow = damp(S.grow, atBeat(b, 1, 0, 0, win(c, 2, 1, 5), 1), 3, dt)
+    S.fish = damp(S.fish, atBeat(b, 1, 0, 0, win(c, 2, 1.8, 4.5), 1), 3, dt)
     for (let l = 0; l < NL; l++) {
       const k = clamp(S.P - l)
       layers[l].visible = k > 0.002
@@ -3021,7 +3039,8 @@ function flukeGeo(span, chord) {
   const col = new Float32Array(n.count * 3)
   for (let i = 0; i < n.count; i++) {
     const under = n.getY(i) < -0.3
-    const v = under ? (Math.sin(p.getX(i) * 140) * Math.sin(p.getZ(i) * 90) > 0.3 ? 0.3 : 0.88) : 0.24
+    let v = 0.24
+    if (under) v = Math.sin(p.getX(i) * 140) * Math.sin(p.getZ(i) * 90) > 0.3 ? 0.3 : 0.88
     col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3))
@@ -3194,8 +3213,8 @@ function buildWhale(o, accent) {
   const S = { song: 0.25, calf: 0, led: 0 }
   K.update = (c, dt, time) => {
     const b = c.active ? c.beat : -1
-    S.song = damp(S.song, b < 0 ? 0.25 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 0.3, 1.5) : 0.6, 2.5, dt)
-    S.calf = damp(S.calf, b >= 2 ? (b === 2 ? easeInOut(win(c, 2, 0, 3.5)) : 1) : 0, 2.5, dt)
+    S.song = damp(S.song, atBeat(b, 0.25, 0, smooth(c.bt, 0.3, 1.5), 0.6), 2.5, dt)
+    S.calf = damp(S.calf, atBeat(b, 0, 0, 0, easeInOut(win(c, 2, 0, 3.5)), 1), 2.5, dt)
     ringMat.uniforms.uI.value = S.song * 1.4
     pod.position.y = 0.76 + Math.sin(time * 0.55) * 0.012
     pod.rotation.z = Math.sin(time * 0.55 + 0.6) * 0.025
@@ -3627,9 +3646,9 @@ function buildIter(accent) {
   const S = { f: 0.35, h: 0.35, fp: 1, T: -1 }
   K.update = (c, dt, time) => {
     const b = c.active ? c.beat : -1
-    S.f = damp(S.f, b < 0 ? 0.35 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 0.3, 2.4) : 0.6, 3, dt)
-    S.fp = damp(S.fp, b === 0 ? 0 : b === 1 ? win(c, 1, 0.3, 2.6) : 1, 4, dt)
-    S.h = damp(S.h, b < 0 ? 0.35 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 2.8, 8.6) : 1, b === 1 ? 5 : 2, dt)
+    S.f = damp(S.f, atBeat(b, 0.35, 0, smooth(c.bt, 0.3, 2.4), 0.6), 3, dt)
+    S.fp = damp(S.fp, atBeat(b, 1, 0, win(c, 1, 0.3, 2.6), 1), 4, dt)
+    S.h = damp(S.h, atBeat(b, 0.35, 0, smooth(c.bt, 2.8, 8.6), 1), b === 1 ? 5 : 2, dt)
     flMat.uniforms.uP.value = S.fp * 0.9
     flMat.uniforms.uI.value = 0.25 + S.f * 1.4
     const ig = smooth(S.h, 0.004, 0.05)
@@ -3761,9 +3780,9 @@ function buildStellarator(accent) {
   const S = { f: 0.4, h: 0.35, fp: 1 }
   K.update = (c, dt, time) => {
     const b = c.active ? c.beat : -1
-    S.fp = damp(S.fp, b === 0 ? 0 : b === 1 ? win(c, 1, 0.3, 3) : 1, 4, dt)
-    S.f = damp(S.f, b < 0 ? 0.4 : b === 0 ? 0 : 1, 3, dt)
-    S.h = damp(S.h, b < 0 ? 0.35 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 3.2, 7.5) : 1, b === 1 ? 5 : 2, dt)
+    S.fp = damp(S.fp, atBeat(b, 1, 0, win(c, 1, 0.3, 3), 1), 4, dt)
+    S.f = damp(S.f, atBeat(b, 0.4, 0, 1), 3, dt)
+    S.h = damp(S.h, atBeat(b, 0.35, 0, smooth(c.bt, 3.2, 7.5), 1), b === 1 ? 5 : 2, dt)
     flMat.uniforms.uP.value = S.fp * 0.95
     flMat.uniforms.uI.value = 0.2 + 1.2 * S.f
     const ig = smooth(S.h, 0.004, 0.05)
@@ -3908,9 +3927,9 @@ function buildCompact(accent) {
   const S = { run: 0.8, flow: 1, lit: 1 }
   K.update = (c, dt, time) => {
     const b = c.active ? c.beat : -1
-    S.run = damp(S.run, b < 0 ? 0.8 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 0.5, 3) : 1, b === 1 ? 4 : 2, dt)
-    S.flow = damp(S.flow, b < 0 ? 1 : b === 0 ? 0 : b === 1 ? win(c, 1, 3, 7.5) : 1, 4, dt)
-    S.lit = damp(S.lit, b < 0 ? 1 : b <= 1 ? 0 : b === 2 ? win(c, 2, 0.2, 3.6) : 1, 4, dt)
+    S.run = damp(S.run, atBeat(b, 0.8, 0, smooth(c.bt, 0.5, 3), 1), b === 1 ? 4 : 2, dt)
+    S.flow = damp(S.flow, atBeat(b, 1, 0, win(c, 1, 3, 7.5), 1), 4, dt)
+    S.lit = damp(S.lit, atBeat(b, 1, 0, 0, win(c, 2, 0.2, 3.6), 1), 4, dt)
     plasmaMat.uniforms.uI.value = smooth(S.run, 0.01, 0.1) * (0.3 + 0.9 * S.run) * (1 + 0.05 * Math.sin(time * 19))
     flMat.uniforms.uP.value = S.flow * 1.15
     flMat.uniforms.uI.value = 0.15 + 1.1 * S.run
@@ -3918,7 +3937,7 @@ function buildCompact(accent) {
     const N = HS.length
     for (let i = 0; i < N; i++) V.setLit(i, smooth(S.lit * (N + 1) - i, 0, 1))
     V.commit()
-    const st = S.run < 0.05 ? 0 : S.run < 0.9 ? 1 : 2
+    const st = band(S.run, RUN_LIMITS)
     if (st === 0) status.set(0, 'ARRÊT', '#5b6168')
     else if (st === 1) status.set(1, 'DÉMARRAGE…', '#e0a640')
     else status.set(2, 'EN SERVICE · 50 MW', ON)
@@ -4122,7 +4141,10 @@ function buildMagnet(o, accent) {
     roundRect(g, 2, 2, w - 4, h - 4, 16)
     g.fill()
     txt(g, 'T', 26, h / 2, 34, 'rgba(220,230,240,0.6)', 700)
-    txtFit(g, `${T > 0 ? '+' : T < 0 ? '−' : ''}${Math.abs(T)} °C`, w - 24, h / 2 + 2, w - 90, 64, T < -200 ? '#8fd3ff' : '#f0f3f5', 750, 'right')
+    let sign = ''
+    if (T > 0) sign = '+'
+    else if (T < 0) sign = '−'
+    txtFit(g, `${sign}${Math.abs(T)} °C`, w - 24, h / 2 + 2, w - 90, 64, T < -200 ? '#8fd3ff' : '#f0f3f5', 750, 'right')
   })
   temp.mesh.position.set(0, 0.17, 0.016)
   temp.mesh.rotation.x = -0.25
@@ -4136,8 +4158,8 @@ function buildMagnet(o, accent) {
   const S = { cold: 1, B: 20, T: 99 }
   K.update = (c, dt, time) => {
     const b = c.active ? c.beat : -1
-    S.cold = damp(S.cold, b < 0 ? 1 : b === 0 ? 0 : b === 1 ? smooth(c.bt, 0.2, 3.8) : 1, 2.5, dt)
-    S.B = damp(S.B, b < 0 ? 20 : b === 0 ? 0 : b === 1 ? 20 * easeInOut(win(c, 1, 4, 9)) : 20, 3, dt)
+    S.cold = damp(S.cold, atBeat(b, 1, 0, smooth(c.bt, 0.2, 3.8), 1), 2.5, dt)
+    S.B = damp(S.B, atBeat(b, 20, 0, 20 * easeInOut(win(c, 1, 4, 9)), 20), 3, dt)
     const f = S.B / 20
     flMat.uniforms.uP.value = f * 0.98
     flMat.uniforms.uI.value = (0.25 + 1.2 * f) * (b < 0 ? 0.6 : 1)
@@ -4312,7 +4334,7 @@ function buildLasers(o, accent) {
   const TITLES = ['AVANT : TOUJOURS MOINS QUE L’ÉNERGIE REÇUE', 'TIR · 192 FAISCEAUX', 'L’ALLUMAGE : PLUS D’ÉNERGIE PRODUITE QUE REÇUE']
   K.update = (c, dt, time) => {
     const b = c.active ? c.beat : -1
-    const t = b === 1 ? c.bt : b >= 2 || b < 0 ? 99 : -1
+    const t = atBeat(b, 99, -1, c.bt, 99)
     // tir : faisceaux, rayons X, implosion, éclair, onde de choc
     let maxB = 0
     for (let i = 0; i < BI.length; i++) {
@@ -4334,11 +4356,12 @@ function buildLasers(o, accent) {
     const drive = b === 1 ? smooth(t, 3.3, 3.8) * (1 - smooth(t, 4.5, 5.3)) : 0
     xray.material.opacity = drive
     // au repos et après le tir : lueur douce dans la vitrine
-    const calm = b === 1 ? smooth(t, 5.5, 7) : b === 0 ? 0 : 1
+    const calm = atBeat(b, 1, 0, smooth(t, 5.5, 7), 1)
     xin.opacity = 0.75 * drive + calm * (0.1 + 0.05 * Math.sin(time * 1.3))
-    const imp = b === 1 ? easeInOut(smooth(t, 3.7, 4.55)) : b >= 2 ? 1 : 0
+    const imp = atBeat(b, 0, 0, easeInOut(smooth(t, 3.7, 4.55)), 1)
     capsule.scale.setScalar(Math.max(1 - 0.78 * imp, 0.05))
-    const fl = b === 1 ? (t < 4.55 ? Math.exp(-(((t - 4.55) / 0.12) ** 2)) : Math.exp(-(t - 4.55) * 2.2)) : 0
+    let fl = 0
+    if (b === 1) fl = t < 4.55 ? Math.exp(-(((t - 4.55) / 0.12) ** 2)) : Math.exp(-(t - 4.55) * 2.2)
     flash.material.opacity = fl
     flash.scale.setScalar(0.3 + 0.9 * fl)
     insFlash.material.opacity = fl
@@ -4347,11 +4370,11 @@ function buildLasers(o, accent) {
     shock.scale.setScalar(0.01 + sk * RC * 0.95)
     shockMat.uniforms.uI.value = (1 - sk) * 1.6
     // énergie : laser reçu / fusion produite
-    const tL = b === 0 ? 1.9 : b === 1 ? 2.05 * smooth(t, 3, 3.3) : 2.05
-    const tF = b === 0 ? 1.35 : b === 1 ? 3.15 * smooth(t, 4.55, 5.6) : 3.15
+    const tL = atBeat(b, 2.05, 1.9, 2.05 * smooth(t, 3, 3.3), 2.05)
+    const tF = atBeat(b, 3.15, 1.35, 3.15 * smooth(t, 4.55, 5.6), 3.15)
     S.L = damp(S.L, tL, 5, dt)
     S.F = damp(S.F, tF, 5, dt)
-    const ti = b === 0 ? 0 : b === 1 ? 1 : 2
+    const ti = b === 0 || b === 1 ? b : 2
     const Lq = Math.round(S.L * 20) / 20
     const Fq = Math.round(S.F * 20) / 20
     PS.title = TITLES[ti]
@@ -4634,11 +4657,11 @@ function buildMicrogrid(o, accent) {
   const S = { gen: 0, flow: 1, run: 1, lamps: 1, ppl: 1 }
   K.update = (c, dt, time) => {
     const b = c.active ? c.beat : -1
-    S.gen = damp(S.gen, b === 0 ? 1 : b === 1 ? 1 - smooth(c.bt, 0.5, 2.5) : 0, 3, dt)
-    S.run = damp(S.run, b === 0 ? 0 : b === 1 ? smooth(c.bt, 1.5, 3) : 1, 3, dt)
-    S.flow = damp(S.flow, b === 0 ? 0 : b === 1 ? win(c, 1, 2.5, 8.5) : 1, 5, dt)
-    S.lamps = damp(S.lamps, b < 0 || b >= 3 ? 1 : b === 2 ? win(c, 2, 0.2, 2.5) : 0, 5, dt)
-    S.ppl = damp(S.ppl, b < 0 || b >= 3 ? 1 : b === 2 ? win(c, 2, 1.5, 5) : 0, 4, dt)
+    S.gen = damp(S.gen, atBeat(b, 0, 1, 1 - smooth(c.bt, 0.5, 2.5), 0), 3, dt)
+    S.run = damp(S.run, atBeat(b, 1, 0, smooth(c.bt, 1.5, 3), 1), 3, dt)
+    S.flow = damp(S.flow, atBeat(b, 1, 0, win(c, 1, 2.5, 8.5), 1), 5, dt)
+    S.lamps = damp(S.lamps, atBeat(b, 1, 0, 0, win(c, 2, 0.2, 2.5), 1), 5, dt)
+    S.ppl = damp(S.ppl, atBeat(b, 1, 0, 0, win(c, 2, 1.5, 5), 1), 4, dt)
     const P = S.flow * 1.25
     flMat.uniforms.uP.value = P
     flMat.uniforms.uI.value = 0.2 + 1.1 * S.run
