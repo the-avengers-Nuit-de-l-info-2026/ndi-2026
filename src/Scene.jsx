@@ -365,6 +365,10 @@ function HotspotProjector() {
   return null
 }
 
+// densité de pixels et nombre de poussières lumineuses selon la qualité choisie
+const DPR = { low: 1, medium: [1, 1.25], high: [1, 1.75] }
+const SPARKLES = { low: 30, medium: 80, high: 140 }
+
 export default function Scene() {
   const quality = useSettings((s) => s.quality)
   const portal = useGame((s) => s.portal)
@@ -373,8 +377,8 @@ export default function Scene() {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 2500))
     idle(() => loadWorld())
   }, [])
-  const dpr = quality === 'low' ? 1 : quality === 'medium' ? [1, 1.25] : [1, 1.75]
-  const sparkles = quality === 'low' ? 30 : quality === 'medium' ? 80 : 140
+  const dpr = DPR[quality] ?? DPR.high
+  const sparkles = SPARKLES[quality] ?? SPARKLES.high
   return (
     <Canvas
       dpr={dpr}

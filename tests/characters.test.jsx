@@ -1,27 +1,11 @@
 import ReactThreeTestRenderer from '@react-three/test-renderer'
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { GLTF } from './drei-mock.js'
 import { loadGLB } from './glb.js'
 
-// Modèles GLB réels du musée, chargés dans Node (tests/glb.js) et servis par un faux useGLTF.
-// Un modèle absent lève une erreur, comme un fichier introuvable : la version générée par le code prend le relais.
-const GLTF = vi.hoisted(() => ({}))
-vi.mock('@react-three/drei', async (importOriginal) => {
-  const mod = await importOriginal()
-  const { Texture } = await import('three')
-  const textures = new Map()
-  const useGLTF = (url) => {
-    if (!GLTF[url]) throw new Error(`modèle absent : ${url}`)
-    return GLTF[url]
-  }
-  useGLTF.preload = () => {}
-  const useTexture = (list, onLoad) => {
-    const out = list.map((u) => textures.get(u) ?? textures.set(u, new Texture()).get(u))
-    onLoad?.(out)
-    return out
-  }
-  return { ...mod, useGLTF, useTexture }
-})
+// Modèles GLB réels du musée, chargés dans Node (tests/glb.js) et servis par un faux useGLTF (tests/drei-mock.js).
+vi.mock('@react-three/drei', async (importOriginal) => (await import('./drei-mock.js')).withDrei(await importOriginal()))
 
 // Les clips capturés (avatar_anims.glb) sont détectés par une requête HEAD au chargement du module.
 let animsServed = true
