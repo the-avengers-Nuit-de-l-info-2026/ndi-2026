@@ -97,6 +97,22 @@ Textures converties en WebP (qualité 85), géométrie compressée et quantifié
 **Non compressés volontairement** : `avatar_male/female/hair.glb`. `makeShell()` (`src/world/Avatar.jsx`)
 décale les positions brutes le long des normales pour fabriquer les vêtements : une géométrie quantifiée
 changerait l'échelle de ce décalage. Ils n'ont pas de texture intégrée, donc WebP n'apporte rien (−0,4 %).
+
+**Mise à jour : avatars compressés sans perte** (`node blender/compress_avatars.mjs`, appelé par
+`compress_models.sh`). Pas de quantification : meshopt sur les float32 d'origine (codec sans perte), et retrait des
+attributs jamais lus (`COLOR_*`, `TEXCOORD_1+` : toutes les matières sont remplacées à l'exécution). Le script relit
+le fichier écrit et vérifie triangles, attributs utiles et skins **bit à bit**, nœuds à 1e-5 près (arrondi de
+l'écrivain glTF), sinon il n'écrit rien.
+
+| Modèle | Avant | Après | Gain |
+| --- | --- | --- | --- |
+| `avatar_female.glb` | 1 060 Ko | 322 Ko | −70 % |
+| `avatar_male.glb` | 792 Ko | 312 Ko | −61 % |
+| `avatar_hair.glb` | 450 Ko | 271 Ko | −40 % |
+| **Total** | **2,30 Mo** | **0,91 Mo** | **−61 % (1,4 Mo de moins par visiteur)** |
+
+`gltf-transform optimize` est à proscrire ici : `join` fusionne les coiffures choisies par nom, `simplify` retire
+des sommets, `prune` supprime `TEXCOORD_0` (textures posées par le code) et la quantification fausse `makeShell()`.
 **Vérification** : captures du build de production avant/après (hall, guide, socle, colonnes, vue depuis deux
 positions) : rendu identique à l'œil, aucune erreur JavaScript.
 
