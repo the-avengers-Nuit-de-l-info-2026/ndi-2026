@@ -779,6 +779,8 @@ const fresh = () => ({
 
 const newClock = () => ({ active: false, t: 0, beat: 0, bt: 0, k: 0 })
 
+// blanc constant : évite de réanalyser la chaîne '#ffffff' à chaque image
+const WHITE = new THREE.Color(1, 1, 1)
 // ciel des mondes spatiaux, et futur du monde « aube » (lever de soleil)
 const SPACE_SKY = { past: ['#0b0a1a', '#3a2a4a'], present: ['#070a1c', '#2a3a5a'], future: ['#03040f', '#3a2a6a'] }
 const DAWN_FUTURE = ['#2a2350', '#ffb36b']
@@ -806,7 +808,6 @@ export default function RoomWorld({ index }) {
   const fill = useRef()
   const spot = useRef()
   const spotTarget = useMemo(() => new THREE.Object3D(), [])
-  const C = useMemo(() => ({ a: new THREE.Color(), b: new THREE.Color(), c: new THREE.Color() }), [])
   // Palettes du ciel (passé → présent → futur) calculées une fois par monde, et non à chaque image :
   // plus d'objets recréés ni de couleurs hexadécimales réanalysées 60 fois par seconde.
   const skyPal = useMemo(() => {
@@ -1207,7 +1208,7 @@ export default function RoomWorld({ index }) {
       sun.current.target.updateMatrixWorld()
     }
     if (hemi.current) {
-      hemi.current.color.copy(skyUniforms.uTop.value).lerp(C.a.set('#ffffff'), 0.5)
+      hemi.current.color.copy(skyUniforms.uTop.value).lerp(WHITE, 0.5)
       hemi.current.groundColor.set(look.ground[Math.round(e)])
       hemi.current.intensity = lerp(1.1, 0.7, clamp(e - 1, 0, 1))
     }
