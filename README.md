@@ -106,7 +106,21 @@ npx firebase deploy --project nuitdinfo-fce77
 
 Avant `npm run build`, renseigner `VITE_FIREBASE_API_KEY` dans `.env` (voir `.env.example`) : sans cette clé,
 le site déployé n'affiche ni les compteurs ni le mur des vœux. Le serveur de voix n'est pas déployé : en ligne,
-le guide utilise la voix du navigateur.
+le guide lit ses répliques enregistrées (`public/voice/`), identiques sur tous les appareils.
+
+## Voix enregistrée (partout, sans clé)
+
+Tout ce que dit Aurélien est enregistré une fois dans `public/voice/` (un mp3 par réplique, catalogue `index.json`)
+avec [Piper](https://github.com/OHF-Voice/piper1-gpl), voix `fr_FR-upmc-medium` « Pierre »
+([données UPMC / MaryTTS](https://github.com/marytts/upmc-pierre-data), CC BY-SA 4.0, créditée dans l'écran Crédits). Le site n'a donc besoin ni de serveur, ni de clé, ni d'une voix française installée sur l'appareil.
+
+Après avoir modifié un texte dit par le guide (`src/data/`) ou le lexique de prononciation (`server/record.js`) :
+
+1. Une fois : installer ffmpeg et Piper (`pip install piper-tts`).
+2. `npm run voix` : enregistre seulement les répliques qui manquent et retire les fichiers devenus inutiles.
+3. Committer `public/voice/`. `npm run voix:check` (et `npm test`) signalent une réplique sans enregistrement.
+
+Si Piper est dans un environnement Python à part, le désigner avec `PIPER_PYTHON=/chemin/vers/python`.
 
 ## Voix ElevenLabs (en local)
 
@@ -115,8 +129,9 @@ le guide utilise la voix du navigateur.
 3. Relancer `npm run dev`.
 
 La clé reste côté serveur (`server/index.js`, écoute sur 127.0.0.1 seulement). Chaque réplique est mise en cache dans
-`server/.cache` : elle n'est facturée qu'une fois. Sans clé (et sur le site en ligne), la voix du navigateur sert de
-secours : la meilleure voix masculine française disponible (« Natural/Online » sous Edge, sinon Paul sous Windows).
+`server/.cache` : elle n'est facturée qu'une fois. Sans clé (et sur le site en ligne), le guide lit ses répliques
+enregistrées. La voix du navigateur ne sert plus qu'aux textes sans enregistrement (un prénom choisi par le
+visiteur est simplement omis de la salutation ; les répliques de l'inspectrice restent lues par le navigateur).
 
 ## Commandes
 

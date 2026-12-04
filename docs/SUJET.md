@@ -55,7 +55,7 @@ Règles de contenu, vérifiées par `tests/data.test.js` :
 | Mobile | Joystick tactile à gauche, regard à droite | `src/world/Player.jsx` |
 | Machine modeste | Trois niveaux de qualité graphique | `src/Scene.jsx`, onglet Paramètres |
 | Lecteur d'écran | Rôles et libellés ARIA sur les menus, dialogues et boutons | `src/ui/Ui.jsx`, `src/ui/Menus.jsx` |
-| Hors ligne, pas de clé d'API | Le musée fonctionne quand même ; la voix du navigateur remplace ElevenLabs | `src/audio.js`, `src/services/backend.js` |
+| Hors ligne, pas de clé d'API | Le musée fonctionne quand même ; le guide lit ses répliques enregistrées (`public/voice/`), sans serveur ni clé | `src/audio.js`, `src/services/backend.js` |
 | Gratuit, sans compte | Aucune inscription, aucune donnée personnelle demandée | `firestore.rules` |
 
 La salle VIII, « Les Mains Ouvertes », raconte elle-même l'accessibilité universelle : le sujet est aussi dans le contenu.
