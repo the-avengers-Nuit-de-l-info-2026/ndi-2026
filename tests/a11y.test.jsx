@@ -47,7 +47,74 @@ function prop(selector, name, media = null) {
   return value
 }
 
+/** Jetons de couleur déclarés dans :root (le dernier l'emporte). */
+function tokens() {
+  const out = {}
+  for (const r of rules()) {
+    if (!r.selectors.includes(':root')) continue
+    for (const [, k, v] of r.body.matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)) out[k] = v.trim()
+  }
+  return out
+}
+
+/** Couleur CSS (#rgb, #rrggbb, rgb(a)) → [r, g, b, a]. */
+function rgba(c) {
+  const hex = c.match(/^#([\da-f]{3}|[\da-f]{6})$/i)
+  if (hex) {
+    const h = hex[1].length === 3 ? [...hex[1]].map((x) => x + x).join('') : hex[1]
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(1)
+  }
+  const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number)
+  return [r, g, b, a]
+}
+
+/** Rapport de contraste WCAG d'un texte (éventuellement translucide) posé sur un fond opaque. */
+function contrast(fg, bg) {
+  const [br, bgG, bb] = rgba(bg)
+  const [r, g, b, a] = rgba(fg)
+  const mix = [r * a + br * (1 - a), g * a + bgG * (1 - a), b * a + bb * (1 - a)]
+  const lum = (rgb) => {
+    const [x, y, z] = rgb.map((v) => {
+      const c = v / 255
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * x + 0.7152 * y + 0.0722 * z
+  }
+  const [l1, l2] = [lum(mix), lum([br, bgG, bb])].sort((p, q) => q - p)
+  return (l1 + 0.05) / (l2 + 0.05)
+}
+
 describe('feuille de style : règles d’accessibilité', () => {
+  it('contraste AA (4,5:1) des couples de jetons du HUD et des menus', () => {
+    const t = tokens()
+    const pairs = [
+      ['--ivory', '--bg'],
+      ['--ivory-dim', '--bg'],
+      ['--gold', '--bg'],
+      ['--text', '--bg'],
+      ['--text-dim', '--bg'],
+      ['--gold-1', '--bg'],
+    ]
+    for (const [fg, bg] of pairs) expect(contrast(t[fg], t[bg]), `${fg} sur ${bg}`).toBeGreaterThanOrEqual(4.5)
+    // texte sombre des boutons principaux sur le bas de leur dégradé doré
+    expect(contrast('#1b1208', t['--gold-2'])).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#1a0d10', '#a67f2e')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#000', '#fff')).toBeCloseTo(21)
+  })
+
+  it('aucun texte de moins de 0,75 rem n’est atténué par une opacité sous 1', () => {
+    const faded = rules()
+      .filter((r) => {
+        const size = r.body.match(/font-size:\s*([\d.]+)rem/)
+        const op = r.body.match(/(?:^|;)\s*opacity:\s*([\d.]+)/)
+        return size && Number(size[1]) < 0.75 && op && Number(op[1]) < 1
+      })
+      .map((r) => r.selectors.join(', '))
+    expect(faded).toEqual([])
+    expect(prop('.input::placeholder', 'color')).toBe('var(--ivory-dim)')
+    expect(prop('.input::placeholder', 'opacity')).toBe('1')
+  })
+
   it('lit les règles, y compris celles d’une requête média', () => {
     const r = rules('.a { color: red; } @media (x) { .b, .c { top: 0 } } .d { left: 1px }')
     expect(r).toEqual([

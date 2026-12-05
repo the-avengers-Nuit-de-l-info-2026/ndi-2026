@@ -473,24 +473,30 @@ export function WishesSheet({ onClose }) {
         sera visible par tous les visiteurs. Pas de données personnelles, pas de liens.
       </p>
       <form className="wishform" onSubmit={submit}>
+        <label className="wishform__label" htmlFor="wish-text">
+          Votre vœu pour 2046
+        </label>
         <textarea
+          id="wish-text"
           className="input wishform__text"
           value={text}
           maxLength={WISH_MAX}
           rows={3}
           placeholder="En 2046, j’espère que…"
           onChange={(e) => setText(e.target.value)}
-          aria-label="Votre vœu pour 2046"
           required
         />
+        <label className="wishform__label" htmlFor="wish-name">
+          Prénom ou pseudo <small>(facultatif)</small>
+        </label>
         <div className="wishform__row">
           <input
+            id="wish-name"
             className="input"
             value={name}
             maxLength={NAME_MAX}
-            placeholder="Prénom ou pseudo (facultatif)"
+            placeholder="Anonyme si vide"
             onChange={(e) => setName(e.target.value)}
-            aria-label="Prénom ou pseudo"
           />
           <button className="btn btn--primary" type="submit" disabled={state.busy || text.trim().length < 3}>
             <Icon name="star" size={18} /> {state.busy ? 'Envoi…' : 'Envoyer'}

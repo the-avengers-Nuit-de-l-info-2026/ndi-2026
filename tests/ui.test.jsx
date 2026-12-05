@@ -221,6 +221,19 @@ describe('HUD du musée', () => {
   })
 })
 
+describe('vœux : champs avec un libellé visible', () => {
+  it('le vœu et le prénom ont chacun un <label> affiché', async () => {
+    render(<Menus.WishesSheet onClose={() => {}} />)
+    await act(async () => {})
+    for (const name of ['Votre vœu pour 2046', /Prénom ou pseudo/]) {
+      const field = screen.getByLabelText(name)
+      const label = document.querySelector(`label[for="${field.id}"]`)
+      expect(label.textContent).toMatch(name)
+      expect(field.getAttribute('aria-label')).toBeNull()
+    }
+  })
+})
+
 describe('animations réduites', () => {
   it('menu principal : l’intro GSAP est lancée normalement, et pas du tout en animations réduites', async () => {
     const { default: gsap } = await import('gsap')
