@@ -906,6 +906,13 @@ body:has(.textmode) {
 .textmode__tags {
   color: var(--gold);
 }
+.textmode__step { margin-top: 1.6rem; }
+.textmode__step h3 { font-family: var(--display); font-size: 1.1rem; color: var(--ivory); margin: 0 0 0.5rem; }
+.textmode__beats { margin: 0; }
+.textmode__beats dt { font-family: var(--sans); font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-top: 0.6rem; }
+.textmode__beats dd { margin: 0.15rem 0 0; }
+.textmode__stat strong { color: var(--gold); }
+.textmode__people { margin: 0; padding-left: 1.2rem; }
 
 /* ---------- Responsive ---------- */
 

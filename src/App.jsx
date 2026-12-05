@@ -1,13 +1,11 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react'
 import { useGame } from './store'
-import { ROMAN, ROOMS, INTRO } from './data/rooms'
-import { closeDetective, openDetective, resume } from './world/actions'
-import { ERA_LABEL, eraOf, eventsOf } from './data/timeline'
-import { Btn } from './ui/Ui'
+import { closeDetective, resume } from './world/actions'
 import { hasWebGL } from './webgl'
 import { Hud, Reading } from './ui/Hud'
 import { GateFx, WorldHud } from './ui/WorldHud'
 import Hotspots from './ui/Hotspots'
+import TextMuseum from './ui/TextMuseum'
 import { CaseNote, DetectiveSheet } from './ui/Detective'
 import {
   CollectionSheet,
@@ -43,52 +41,6 @@ export class SceneBoundary extends Component {
   render() {
     return this.state.failed ? null : this.props.children
   }
-}
-
-function TextMuseum({ onBack, notice }) {
-  return (
-    <main className="textmode">
-      {notice && (
-        <p className="textmode__notice" role="alert">
-          {notice}
-        </p>
-      )}
-      {onBack && <Btn onClick={onBack}>← Retour au musée 3D</Btn>}
-      <h1>Musée de l’Avenir · 2046</h1>
-      <p className="textmode__lead">{INTRO.text}</p>
-      <aside className="textmode__detective" aria-label="Humain ou IA ?">
-        <p>
-          <strong>Humain ou IA ?</strong> En 2046, humains et IA visitent les musées ensemble. L’inspectrice Maïa Kessler,
-          personnage imaginaire, vous pose entre cinq et huit questions puis rend un verdict argumenté. C’est un jeu : vous
-          quittez quand vous voulez.
-        </p>
-        <Btn onClick={openDetective}>Passer l’interrogatoire</Btn>
-      </aside>
-      {ROOMS.map((r, i) => (
-        <section key={r.id} aria-labelledby={`h-${r.id}`}>
-          <p className="textmode__year">
-            Salle {ROMAN[i]} · {r.year}
-          </p>
-          <h2 id={`h-${r.id}`}>{r.title}</h2>
-          <p className="textmode__sub">{r.subtitle}</p>
-          <p>{r.text}</p>
-          <p className="textmode__tags">Thèmes : {r.tags.join(', ')}</p>
-          <h3>Chronologie 2006 → 2046</h3>
-          <ul>
-            {eventsOf(r.id).map((e) => (
-              <li key={e.y}>
-                <strong>
-                  {e.y} · {ERA_LABEL[eraOf(e.y)]} — {e.t}.
-                </strong>{' '}
-                {e.d}
-                {e.p && ` ${e.p.n}, ${e.p.r}${e.p.fiction ? ' (personnage imaginaire)' : ''}.`}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </main>
-  )
 }
 
 export default function App() {

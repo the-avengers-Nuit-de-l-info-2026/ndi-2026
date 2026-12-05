@@ -30,6 +30,7 @@ const { default: Hotspots } = await import('../src/ui/Hotspots')
 const { useGame } = await import('../src/store')
 const { world } = await import('../src/world/state')
 const { ROOMS } = await import('../src/data/rooms')
+const { tourOf } = await import('../src/data/tour')
 
 beforeEach(() => {
   fake3d.fails = false
@@ -77,6 +78,39 @@ describe('application', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(ROOMS.length)
     fireEvent.click(screen.getByText(/Retour au musée 3D/))
     expect(useGame.getState().screen).toBe('title')
+  })
+})
+
+describe('version texte complète', () => {
+  const steps = () => ROOMS.flatMap((r) => tourOf(r).steps)
+
+  it('62 étapes, chacune avec ses quatre temps nommés et son chiffre', () => {
+    useGame.getState().patch({ screen: 'text' })
+    render(<App />)
+    const all = steps()
+    expect(all).toHaveLength(62)
+    const titles = screen.getAllByRole('heading', { level: 3 })
+    expect(titles).toHaveLength(all.length)
+    const articles = document.querySelectorAll('.textmode__step')
+    all.forEach((st, k) => {
+      const art = articles[k]
+      expect(titles[k].textContent).toContain(st.t)
+      const labels = [...art.querySelectorAll('dt')].map((d) => d.textContent)
+      expect(labels.slice(0, 3)).toEqual(['Avant', 'Le déclic', 'Et alors ?'])
+      if (st.people.length) expect(labels[3]).toMatch(/^L(es|a) personnes?$/)
+      expect(art.querySelector('.textmode__stat').textContent).toContain(`${st.stat[0]} ${st.stat[1]}`)
+    })
+  })
+
+  it('chaque personne sur sa propre ligne', () => {
+    useGame.getState().patch({ screen: 'text' })
+    render(<App />)
+    const articles = document.querySelectorAll('.textmode__step')
+    steps().forEach((st, k) => {
+      const lines = articles[k].querySelectorAll('.textmode__people > li')
+      expect(lines).toHaveLength(st.people.length)
+      st.people.forEach((p, n) => expect(lines[n].textContent).toContain(p.name))
+    })
   })
 })
 
