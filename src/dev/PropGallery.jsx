@@ -30,7 +30,7 @@ function Driver({ clock, playing, setBeat }) {
 }
 
 export default function PropGallery() {
-  const keys = Object.keys(PROPS).sort()
+  const keys = Object.keys(PROPS).sort((a, b) => a.localeCompare(b))
   const [key, setKey] = useState(() => new URLSearchParams(location.search).get('gallery') || keys[0])
   const uses = useMemo(() => usesOf(key), [key])
   const [use, setUse] = useState(0)

@@ -37,6 +37,9 @@ const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
 
+/** Ordre stable par unité de code (indépendant de la langue) : seul compte qu'il soit le même avant et après. */
+const byCodeUnit = (a, b) => (a < b ? -1 : Number(a > b))
+
 /** Empreinte de ce que le jeu utilise, indépendante de l'ordre des sommets et des triangles. */
 function signature(doc) {
   const root = doc.getRoot()
@@ -57,11 +60,11 @@ function signature(doc) {
       for (let i = 0; i < n; i += 3) {
         const t = [vert(at(i)), vert(at(i + 1)), vert(at(i + 2))]
         // rotation qui garde le sens de parcours (le codec d'indices peut faire tourner un triangle)
-        const r = t.indexOf([...t].sort()[0])
+        const r = t.indexOf(t.reduce((m, x) => (x < m ? x : m)))
         tris.push(names.join(',') + '#' + [t[r], t[(r + 1) % 3], t[(r + 2) % 3]].join('/'))
       }
     }
-    out[`mesh:${node.getName()}`] = tris.sort().join('\n')
+    out[`mesh:${node.getName()}`] = tris.sort(byCodeUnit).join('\n')
   }
   for (const skin of root.listSkins()) {
     out[`skin:${skin.getName()}`] = skin.listJoints().map((j) => j.getName()).join(',') + '|' + Array.from(skin.getInverseBindMatrices()?.getArray() ?? []).join(',')
