@@ -67,6 +67,68 @@ export function weakClues(replies) {
   return clues.sort((a, b) => b.net - a.net)
 }
 
+const plural = (k, mark = 's') => (k > 1 ? mark : '')
+/** Nombre d'indices qui penchent de chaque côté. */
+const sides = (obs) => ({ ai: obs.filter((o) => o.v > 0).length, human: obs.filter((o) => o.v < 0).length })
+
+/** Raison tirée d'un indice faible (longueur ou rythme d'une réponse). */
+function weakReason(c, quote, undecided) {
+  const tag = undecided && c.lean ? ` (penche ${camp(c.lean)})` : ''
+  return { reponse: c.reply, citation: quote(c.reply), indice: `Indice faible : ${c.fact}${tag}`, signal: c.signal }
+}
+
+/** Raison « vue d'ensemble » : le décompte des indices, qui cite la réponse de l'indice le plus fort. */
+function overview({ ai, human }, top, side, undecided, quote, last) {
+  const n = top?.reply ?? last
+  const k = side > 0 ? ai : human
+  const indice = undecided
+    ? `Vue d’ensemble : ${ai} indice${plural(ai)} côté machine, ${human} côté humain`
+    : `Vue d’ensemble : ${k} indice${plural(k)} sur ${ai + human} penche${plural(k, 'nt')} côté ${camp(side)}`
+  return { reponse: n, citation: quote(n, top?.hit), indice, signal: null }
+}
+
+/**
+ * Complète les raisons jusqu'à trois, pour qu'elles argumentent toutes : l'indice faible le plus net du bon côté
+ * (sur une réponse pas encore citée d'abord), puis une vue d'ensemble, et en dernier recours les indices faibles restants.
+ */
+function fillReasons(raisons, { replies, report, pool, side, undecided, quote }) {
+  const lean = undecided ? 0 : side
+  const fits = (c) => c.lean !== 0 && (lean === 0 || c.lean === lean)
+  const cited = (c) => raisons.some((x) => x.reponse === c.reply)
+  const clues = weakClues(replies)
+  const add = (list) => list.slice(0, Math.max(0, 3 - raisons.length)).forEach((c) => raisons.push(weakReason(c, quote, undecided)))
+  add([...clues.filter((c) => fits(c) && !cited(c)), ...clues.filter((c) => fits(c) && cited(c))])
+  if (raisons.length < 3) raisons.push(overview(sides(report.obs), spread(undecided ? report.obs : pool, 1)[0], side, undecided, quote, replies.length))
+  add(clues.filter((c) => !fits(c)))
+  return raisons
+}
+
+/** Doute d'un verdict tranché : l'indice contraire le plus fort, ou l'aveu qu'il n'y en a pas. */
+function decidedDoubt(report, side, quote) {
+  const left = 100 - report.confiance
+  const o = spread(report.obs.filter((x) => x.v * side < 0), 1)[0]
+  if (!o) return `Je peux me tromper, il me reste ${left} % de doute. Je n’ai trouvé aucun indice contraire, et c’est ce qui me gêne : une enquête sans fausse note, ça n’existe pas.`
+  return `Je peux me tromper, il me reste ${left} % de doute. Votre réponse ${o.reply} (« ${quote(o.reply, o.hit)} ») plaide pour l’autre camp : ${o.fact}.`
+}
+
+/**
+ * Doute d'un verdict indécis : il dit de quel côté il penche à peine et cite l'indice contraire le plus fort ;
+ * sans indice contraire, il le dit ; sans indice du tout, aussi.
+ */
+function undecidedDoubt(report, quote) {
+  const { ai, human } = sides(report.obs)
+  if (!ai && !human) return 'Je peux me tromper : je n’ai relevé aucun indice net, ni d’un côté ni de l’autre. Je préfère l’avouer que trancher au hasard.'
+  if (!ai || !human) {
+    const k = ai || human
+    return `Je peux me tromper : ${k} indice${plural(k)} penche${plural(k, 'nt')} côté ${camp(ai ? 1 : -1)}, sans aucun indice contraire, mais c’est trop peu pour trancher.`
+  }
+  const head = `Mes indices se contredisent : ${ai} penche${plural(ai, 'nt')} côté machine, ${human} côté humain.`
+  const tilt = Math.sign(report.score ?? report.obs.reduce((a, o) => a + o.v * WEIGHTS[o.signal], 0))
+  if (!tilt) return `${head} Ils s’annulent exactement. Je préfère l’avouer que trancher au hasard.`
+  const o = spread(report.obs.filter((x) => x.v * tilt < 0), 1)[0]
+  return `${head} Je penche à peine côté ${camp(tilt)}, mais votre réponse ${o.reply} (« ${quote(o.reply, o.hit)} ») plaide pour l’autre camp : ${o.fact}. Je préfère l’avouer que trancher au hasard.`
+}
+
 /**
  * Construit le verdict argumenté : verdict, confiance (jamais plus de 95), trois raisons qui citent
  * chacune une réponse du visiteur, et un doute avoué (l'indice le plus fort dans l'autre sens).
@@ -76,82 +138,18 @@ export function buildVerdict(report, replies) {
   // citation : les mots de la réponse qui ont déclenché l'indice, sinon son début (toujours un passage exact)
   const quote = (n, hit) => quoteOf(replies[n - 1].text, hit)
   const side = verdict === 'ia' ? 1 : -1
-  const leans = (o) => (o.v > 0 ? 'machine' : 'humain')
   const undecided = verdict === 'indecis'
-
   const reason = (o) => ({
     reponse: o.reply,
     citation: quote(o.reply, o.hit),
-    indice: undecided ? `${cap(o.fact)} (penche ${leans(o)})` : cap(o.fact),
+    indice: undecided ? `${cap(o.fact)} (penche ${camp(o.v)})` : cap(o.fact),
     signal: o.signal,
     hit: o.hit, // mots déclencheurs « à plat », que la citation contient
   })
   const pool = undecided ? report.obs : report.obs.filter((o) => o.v * side > 0)
-  const raisons = spread(pool, 3).map(reason)
-  // toujours trois raisons qui argumentent : à défaut d'indice fort, l'indice faible le plus net du bon côté,
-  // sur une réponse pas encore citée si possible, puis une vue d'ensemble, et seulement en dernier recours le reste
-  const lean = undecided ? 0 : side
-  const fits = (c) => c.lean !== 0 && (lean === 0 || c.lean === lean)
-  const cited = (c) => raisons.some((x) => x.reponse === c.reply)
-  const clues = weakClues(replies)
-  const weak = (c) => ({
-    reponse: c.reply,
-    citation: quote(c.reply),
-    indice: `Indice faible : ${c.fact}${undecided && c.lean ? ` (penche ${camp(c.lean)})` : ''}`,
-    signal: c.signal,
-  })
-  for (const c of [...clues.filter((x) => fits(x) && !cited(x)), ...clues.filter((x) => fits(x) && cited(x))]) {
-    if (raisons.length >= 3) break
-    raisons.push(weak(c))
-  }
-  if (raisons.length < 3) {
-    const ai = report.obs.filter((o) => o.v > 0).length
-    const human = report.obs.filter((o) => o.v < 0).length
-    const top = spread(undecided ? report.obs : pool, 1)[0]
-    const n = top?.reply ?? replies.length
-    const k = side > 0 ? ai : human
-    const indice = undecided
-      ? `Vue d’ensemble : ${ai} indice${ai > 1 ? 's' : ''} côté machine, ${human} côté humain`
-      : `Vue d’ensemble : ${k} indice${k > 1 ? 's' : ''} sur ${ai + human} penche${k > 1 ? 'nt' : ''} côté ${camp(side)}`
-    raisons.push({ reponse: n, citation: quote(n, top?.hit), indice, signal: null })
-  }
-  for (const c of clues.filter((x) => !fits(x))) {
-    if (raisons.length >= 3) break
-    raisons.push(weak(c))
-  }
-
-  const against = undecided ? [] : spread(report.obs.filter((o) => o.v * side < 0), 1)
-  const left = 100 - confiance
-  let doute
-  if (undecided) doute = undecidedDoubt(report, quote)
-  else if (against.length) {
-    const o = against[0]
-    doute = `Je peux me tromper, il me reste ${left} % de doute. Votre réponse ${o.reply} (« ${quote(o.reply, o.hit)} ») plaide pour l’autre camp : ${o.fact}.`
-  } else {
-    doute = `Je peux me tromper, il me reste ${left} % de doute. Je n’ai trouvé aucun indice contraire, et c’est ce qui me gêne : une enquête sans fausse note, ça n’existe pas.`
-  }
-
+  const raisons = fillReasons(spread(pool, 3).map(reason), { replies, report, pool, side, undecided, quote })
+  const doute = undecided ? undecidedDoubt(report, quote) : decidedDoubt(report, side, quote)
   return { verdict, label: VERDICT_LABELS[verdict], confiance, raisons, doute, chute: '', reponses: replies.length }
-}
-
-/**
- * Doute d'un verdict indécis : il dit de quel côté il penche à peine et cite l'indice contraire le plus fort ;
- * sans indice contraire, il le dit ; sans indice du tout, aussi.
- */
-function undecidedDoubt(report, quote) {
-  const ai = report.obs.filter((o) => o.v > 0).length
-  const human = report.obs.filter((o) => o.v < 0).length
-  const plural = (k) => (k > 1 ? 'nt' : '')
-  if (!ai && !human) return 'Je peux me tromper : je n’ai relevé aucun indice net, ni d’un côté ni de l’autre. Je préfère l’avouer que trancher au hasard.'
-  if (!ai || !human) {
-    const k = ai || human
-    return `Je peux me tromper : ${k} indice${k > 1 ? 's' : ''} penche${plural(k)} côté ${camp(ai ? 1 : -1)}, sans aucun indice contraire, mais c’est trop peu pour trancher.`
-  }
-  const head = `Mes indices se contredisent : ${ai} penche${plural(ai)} côté machine, ${human} côté humain.`
-  const tilt = Math.sign(report.score ?? report.obs.reduce((a, o) => a + o.v * WEIGHTS[o.signal], 0))
-  if (!tilt) return `${head} Ils s’annulent exactement. Je préfère l’avouer que trancher au hasard.`
-  const o = spread(report.obs.filter((x) => x.v * tilt < 0), 1)[0]
-  return `${head} Je penche à peine côté ${camp(tilt)}, mais votre réponse ${o.reply} (« ${quote(o.reply, o.hit)} ») plaide pour l’autre camp : ${o.fact}. Je préfère l’avouer que trancher au hasard.`
 }
 
 /** Le verdict en une seule réplique (fil de la conversation, lecteur d'écran, voix). */
