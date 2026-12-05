@@ -69,7 +69,8 @@ export default function Player() {
     const down = (e) => {
       keys.current[e.code] = true
       const g = useGame.getState()
-      const inMuseum = g.screen === 'playing' && g.reading === null && g.portal === null && !g.gateFx
+      // aucun panneau ouvert : sinon les touches (Page ↑/↓, J, L…) restent au panneau et à la saisie
+      const inMuseum = g.screen === 'playing' && g.reading === null && g.portal === null && !g.gateFx && !g.overlay
       if (e.code === 'KeyE' && inMuseum) world.interact = true
       if (e.code === 'KeyP' && inMuseum) pause()
       if (inMuseum && (e.code === LOOK_KEYS.up || e.code === LOOK_KEYS.down)) e.preventDefault() // pas de défilement de page
@@ -218,7 +219,7 @@ export default function Player() {
 
     if (m === 'play') {
       // --- regard au clavier (J, L, Page ↑, Page ↓) ---
-      stepLook(p, keys.current, dt, s.sensitivity)
+      if (!g.overlay) stepLook(p, keys.current, dt, s.sensitivity)
       // --- déplacement ---
       const k = keys.current
       let fx = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + world.input.moveY
