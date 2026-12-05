@@ -149,7 +149,13 @@ describe('fenêtre de l’interrogatoire', () => {
     expect(el.hasAttribute('tabindex')).toBe(false) // région vivante non interactive (S6845)
     let top = 500
     Object.defineProperty(el, 'clientHeight', { configurable: true, value: 200 })
-    Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => top, set: (v) => (top = v) })
+    Object.defineProperty(el, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (v) => {
+        top = v
+      },
+    })
     fireEvent.keyDown(field(), { key: 'PageUp' })
     expect(top).toBe(320)
     fireEvent.keyDown(field(), { key: 'PageDown' })

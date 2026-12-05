@@ -141,13 +141,14 @@ export function holoMaterial(color) {
 export const ANIM_URL = '/models/avatar_anims.glb'
 let clipsState = null // null = inconnu, true / false
 const clipsWaiters = new Set()
-const probe = fetch(ANIM_URL, { method: 'HEAD' })
+const settleClips = (ok) => {
+  clipsState = ok
+  clipsWaiters.forEach((f) => f(ok))
+}
+// réseau en erreur ou page HTML (réécriture de l'hébergeur) : pas de clips, animation par le code
+fetch(ANIM_URL, { method: 'HEAD' })
   .then((r) => r.ok && !(r.headers.get('content-type') || '').includes('text/html'))
-  .catch(() => false)
-  .then((ok) => {
-    clipsState = ok
-    clipsWaiters.forEach((f) => f(ok))
-  })
+  .then(settleClips, () => settleClips(false))
 
 function useClipsAvailable() {
   const [ok, setOk] = useState(clipsState === true)
