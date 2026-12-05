@@ -232,6 +232,7 @@ export function SettingsSheet({ onClose }) {
           <Toggle label="Balancement de la caméra" value={s.headBob} onChange={(v) => set('headBob', v)} />
           <div className="keys">
             <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> / flèches : se déplacer</p>
+            <p><kbd>J</kbd><kbd>L</kbd> : tourner la tête · <kbd>Page ↑</kbd><kbd>Page ↓</kbd> : regarder en haut, en bas</p>
             <p><kbd>Maj</kbd> : courir · <kbd>E</kbd> : lire une œuvre ou parler au guide</p>
             <p><kbd>Échap</kbd> : pause · <kbd>M</kbd> : couper le son</p>
             <p>Mobile : joystick à gauche, glisser à droite pour regarder.</p>

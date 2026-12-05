@@ -13,12 +13,14 @@ import {
   DETECTIVE_POS,
   PEDESTALS,
   ROOM_LEN,
+  LOOK_KEYS,
   START_POS,
   TITLE_AVATAR,
   exhibitPos,
   gateFront,
   gatePos,
   readingView,
+  stepLook,
   world,
 } from './state'
 
@@ -63,6 +65,7 @@ export default function Player() {
       const inMuseum = g.screen === 'playing' && g.reading === null && g.portal === null && !g.gateFx
       if (e.code === 'KeyE' && inMuseum) world.interact = true
       if (e.code === 'KeyP' && inMuseum) pause()
+      if (inMuseum && (e.code === LOOK_KEYS.up || e.code === LOOK_KEYS.down)) e.preventDefault() // pas de défilement de page
     }
     const up = (e) => (keys.current[e.code] = false)
     const blur = () => (keys.current = {})
@@ -207,6 +210,8 @@ export default function Player() {
     let moving = 0
 
     if (m === 'play') {
+      // --- regard au clavier (J, L, Page ↑, Page ↓) ---
+      stepLook(p, keys.current, dt, s.sensitivity)
       // --- déplacement ---
       const k = keys.current
       let fx = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + world.input.moveY
