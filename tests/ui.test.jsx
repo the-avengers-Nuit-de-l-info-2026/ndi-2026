@@ -174,6 +174,17 @@ describe('HUD du musée', () => {
     expect(dots()[0].getAttribute('aria-current')).toBe('true')
   })
 
+  it('« Salle suivante » garde le focus clavier d’une salle à l’autre', async () => {
+    useGame.getState().openReading(1)
+    render(<Hud.Reading />)
+    const next = screen.getByRole('button', { name: 'Salle suivante' })
+    next.focus()
+    await act(async () => fireEvent.click(next))
+    expect(useGame.getState().reading).toBe(2)
+    expect(document.activeElement).toBe(next)
+    expect(next.isConnected).toBe(true)
+  })
+
   it('rouvrir une œuvre revient à la frise, pas au récit', async () => {
     useGame.getState().openReading(1)
     const { container } = render(<Hud.Reading />)

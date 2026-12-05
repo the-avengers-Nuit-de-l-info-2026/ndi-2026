@@ -226,7 +226,6 @@ export function Reading() {
   if (view === 'timeline') {
     return (
       <Immersion
-        key={i} // nouvelle salle → on repart de 2006 (état et animation remis à zéro)
         index={i}
         onClose={closeRoom}
         onRead={() => setView('text')}
