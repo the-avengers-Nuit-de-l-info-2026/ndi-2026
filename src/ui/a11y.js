@@ -96,3 +96,15 @@ export function useMotionFlag() {
   }, [reduce])
   return reduce
 }
+
+/**
+ * Flèches dans une liste d'onglets (motif ARIA « tabs ») : ← → (et ↑ ↓) passent au voisin en boucle, Début et Fin aux
+ * extrémités. Renvoie l'indice choisi, ou -1 si la touche ne concerne pas la liste.
+ */
+export function arrowIndex(key, index, count) {
+  if (key === 'ArrowRight' || key === 'ArrowDown') return (index + 1) % count
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return (index - 1 + count) % count
+  if (key === 'Home') return 0
+  if (key === 'End') return count - 1
+  return -1
+}

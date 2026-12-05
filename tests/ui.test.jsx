@@ -221,6 +221,80 @@ describe('HUD du musée', () => {
   })
 })
 
+describe('commandes et noms lus par un lecteur d’écran', () => {
+  it('Ctrl+C, Cmd+C ou Alt+M ne déclenchent pas les raccourcis du HUD', async () => {
+    useGame.getState().patch({ screen: 'playing', reading: null, overlay: null })
+    render(<Hud.Hud />)
+    for (const mod of ['ctrlKey', 'metaKey', 'altKey']) {
+      await act(async () => fireEvent.keyDown(window, { code: 'KeyC', [mod]: true }))
+      await act(async () => fireEvent.keyDown(window, { code: 'KeyM', [mod]: true }))
+    }
+    expect(useGame.getState().overlay).toBeNull()
+    expect(useSettings.getState().voice).toBe(1)
+    await act(async () => fireEvent.keyDown(window, { code: 'KeyC' }))
+    expect(useGame.getState().overlay).toBe('collection')
+  })
+
+  it('le bouton de la voix expose son état (aria-pressed)', async () => {
+    useGame.getState().patch({ screen: 'playing', reading: null, overlay: null })
+    render(<Hud.Hud />)
+    const mute = screen.getByRole('button', { name: 'Couper la voix (M)' })
+    expect(mute.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => fireEvent.click(mute))
+    expect(mute.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('curseurs : valeur lue en clair ; pastilles : nom de couleur', () => {
+    render(
+      <>
+        <Ui.Slider label="Volume" value={0.42} onChange={() => {}} />
+        <Ui.Slider label="Sensibilité" value={1.5} onChange={() => {}} format={(v) => `${v.toFixed(2)}×`} />
+        <Ui.Swatches label="Veste" value="#fff" colors={['#fff', '#000']} names={['Blanc']} onChange={() => {}} />
+      </>,
+    )
+    expect(screen.getByRole('slider', { name: 'Volume' }).getAttribute('aria-valuetext')).toBe('42 %')
+    expect(screen.getByRole('slider', { name: 'Sensibilité' }).getAttribute('aria-valuetext')).toBe('1.50×')
+    expect(screen.getByRole('radio', { name: 'Blanc' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: '#000' })).toBeTruthy() // sans nom : la valeur, en dernier recours
+  })
+
+  it('personnalisation : chaque pastille a un nom de couleur', () => {
+    render(<Menus.CustomizeSheet onClose={() => {}} />)
+    const radios = [...document.querySelectorAll('.swatches [role="radio"]')]
+    expect(radios.length).toBeGreaterThan(20)
+    expect(radios.filter((r) => /^#/.test(r.getAttribute('aria-label')))).toEqual([])
+  })
+
+  it('onglets des paramètres : flèches, Début et Fin, un seul onglet dans l’ordre de tabulation', () => {
+    render(<Menus.SettingsSheet onClose={() => {}} />)
+    const tabs = () => screen.getAllByRole('tab')
+    const selected = () => tabs().find((t) => t.getAttribute('aria-selected') === 'true')
+    expect(tabs().filter((t) => t.tabIndex === 0)).toEqual([selected()])
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(selected().id)
+    const first = selected()
+    fireEvent.keyDown(first, { key: 'ArrowRight' })
+    expect(selected()).toBe(tabs()[1])
+    expect(document.activeElement).toBe(tabs()[1])
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowLeft' })
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowLeft' }) // boucle jusqu'au dernier
+    expect(selected()).toBe(tabs().at(-1))
+    fireEvent.keyDown(document.activeElement, { key: 'Home' })
+    expect(selected()).toBe(tabs()[0])
+    fireEvent.keyDown(document.activeElement, { key: 'End' })
+    expect(selected()).toBe(tabs().at(-1))
+    fireEvent.keyDown(document.activeElement, { key: 'a' })
+    expect(selected()).toBe(tabs().at(-1))
+    expect(screen.getByText(/Commandes/).closest('[role="tab"]')).toBeTruthy()
+  })
+
+  it('l’onglet Commandes liste aussi C, I, P, la frise et les mondes', () => {
+    render(<Menus.SettingsSheet onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Commandes' }))
+    const text = document.querySelector('.keys').textContent
+    for (const bit of ['collection', 'interrogatoire', 'P', 'Frise d’une salle', 'Monde d’une salle', 'Tab']) expect(text).toContain(bit)
+  })
+})
+
 describe('essai de la voix sous-titré', () => {
   it('« Tester la voix » écrit ce qui est dit, puis l’efface à la fin', async () => {
     const { audio } = await import('../src/audio')

@@ -49,6 +49,7 @@ select {
 }
 
 .app__base { display: contents; }
+.tabpanel { display: contents; }
 /* Texte lu par les lecteurs d'écran seulement (zones vivantes) */
 .sr-only {
   position: absolute;

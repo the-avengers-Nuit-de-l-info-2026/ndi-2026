@@ -77,6 +77,7 @@ export function Hud() {
   const onKey = useEffectEvent((e) => {
     const g = useGame.getState()
     if (g.screen !== 'playing' || g.reading !== null) return
+    if (e.ctrlKey || e.metaKey || e.altKey) return // Ctrl+C copie, Cmd+M réduit la fenêtre : pas nos raccourcis
     if (e.code === 'KeyM') toggleSound()
     if (e.code === 'KeyC') openCollection()
     if (e.code === 'KeyI') openDetective()
@@ -117,7 +118,7 @@ export function Hud() {
       <div className="hud__top">
         <div className="hud__left">
           <RoundButton icon="stack" label="Collection (C)" onClick={openCollection} />
-          <RoundButton icon={muted ? 'waveOff' : 'wave'} label="Couper la voix (M)" active={!muted} onClick={toggleSound} />
+          <RoundButton icon={muted ? 'waveOff' : 'wave'} label="Couper la voix (M)" active={!muted} aria-pressed={muted} onClick={toggleSound} />
           <RoundButton icon="search" label="Humain ou IA ? L’interrogatoire (I)" onClick={openDetective} />
         </div>
         {objective && <p className="hud__objective">{objective}</p>}

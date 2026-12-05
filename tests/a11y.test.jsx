@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { focusables, ownsSpace, returnTarget, useDialog, useMotionFlag, useReducedMotion } from '../src/ui/a11y'
+import { arrowIndex, focusables, ownsSpace, returnTarget, useDialog, useMotionFlag, useReducedMotion } from '../src/ui/a11y'
 import { REDUCED_MOTION_QUERY, systemReducedMotion, useSettings } from '../src/store'
 
 const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -342,5 +342,13 @@ describe('animations réduites : réglage ou préférence du système', () => {
     // plus aucun bloc propre à la requête média : tout passe par l'attribut, posé aussi pour la préférence du système
     expect(rules().filter((r) => r.media === '@media (prefers-reduced-motion: reduce)').map((r) => r.selectors[0])).toEqual(['*'])
     for (const sel of ['.gatefx__swirl', '.hotspot__thumb']) expect(prop(`html[data-reduce-motion] ${sel}`, 'animation')).toBe('none')
+  })
+})
+
+describe('arrowIndex : flèches dans une liste', () => {
+  it('voisins en boucle, Début, Fin, autres touches ignorées', () => {
+    expect([arrowIndex('ArrowRight', 3, 4), arrowIndex('ArrowDown', 0, 4)]).toEqual([0, 1])
+    expect([arrowIndex('ArrowLeft', 0, 4), arrowIndex('ArrowUp', 2, 4)]).toEqual([3, 1])
+    expect([arrowIndex('Home', 2, 4), arrowIndex('End', 0, 4), arrowIndex('Enter', 1, 4)]).toEqual([0, 3, -1])
   })
 })

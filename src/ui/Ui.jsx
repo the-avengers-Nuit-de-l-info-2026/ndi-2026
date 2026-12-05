@@ -131,6 +131,7 @@ export function Slider({ label, value, onChange, min = 0, max = 1, step = 0.01, 
         step={step}
         value={value}
         aria-label={label}
+        aria-valuetext={format ? format(value) : `${Math.round(value * 100)} %`}
         onChange={(e) => onChange(Number(e.target.value))}
         onMouseUp={() => audio.ctx && audio.hover()}
       />
@@ -184,16 +185,17 @@ export function Segmented({ label, value, options, onChange }) {
   )
 }
 
-export function Swatches({ label, value, colors, onChange }) {
+/** Pastilles de couleur ; `names` (même ordre que `colors`) donne le nom lu par un lecteur d'écran. */
+export function Swatches({ label, value, colors, names = [], onChange }) {
   return (
     <Field label={label}>
       <div className="swatches" role="radiogroup" aria-label={label}>
-        {colors.map((c) => (
+        {colors.map((c, i) => (
           <button
             key={c}
             role="radio"
             aria-checked={value === c}
-            aria-label={c}
+            aria-label={names[i] ?? c}
             className={value === c ? 'is-on' : ''}
             style={{ background: c }}
             onClick={() => {

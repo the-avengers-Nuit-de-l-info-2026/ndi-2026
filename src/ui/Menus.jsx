@@ -9,7 +9,7 @@ import { openDetective, quitToTitle, resume, startGame } from '../world/actions'
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
 import { tick } from './feedback'
 import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field } from './Ui'
-import { useDialog, useReducedMotion } from './a11y'
+import { arrowIndex, useDialog, useReducedMotion } from './a11y'
 
 const fmt = (n) => n.toLocaleString('fr-FR')
 
@@ -161,16 +161,27 @@ export function SettingsSheet({ onClose }) {
 
   return (
     <Sheet title="Paramètres" onClose={onClose}>
-      <div className="tabs" role="tablist">
-        {TABS.map(([k, label]) => (
+      <div className="tabs" role="tablist" aria-label="Rubriques des paramètres">
+        {TABS.map(([k, label], i) => (
           <button
             key={k}
+            id={`tab-${k}`}
             role="tab"
             aria-selected={tab === k}
+            aria-controls="settings-panel"
+            tabIndex={tab === k ? 0 : -1}
             className={tab === k ? 'is-on' : ''}
             onClick={() => {
               tick()
               setTab(k)
+            }}
+            onKeyDown={(e) => {
+              // flèches, Début et Fin : onglet voisin, comme le motif ARIA des onglets
+              const n = arrowIndex(e.key, i, TABS.length)
+              if (n < 0) return
+              e.preventDefault()
+              setTab(TABS[n][0])
+              e.currentTarget.parentElement.children[n].focus()
             }}
           >
             {label}
@@ -178,101 +189,107 @@ export function SettingsSheet({ onClose }) {
         ))}
       </div>
 
-      {tab === 'audio' && (
-        <>
-          <Slider label="Volume général" value={s.master} onChange={(v) => set('master', v)} format={pct} />
-          <Slider label="Musique" value={s.music} onChange={(v) => set('music', v)} format={pct} />
-          <Slider label="Voix du guide" value={s.voice} onChange={(v) => set('voice', v)} format={pct} />
-          <Slider label="Effets (pas, interface)" value={s.sfx} onChange={(v) => set('sfx', v)} format={pct} />
-          <Field label="Voix du guide" hint={voiceInfo(engine).hint}>
-            <p className="note">{voiceInfo(engine).note}</p>
-            <Btn onClick={testVoice}>Tester la voix</Btn>
-            {/* sous-titre de l'essai : rien n'est dit sans être écrit */}
-            <p className="note voicetest" role="status">
-              {testing && `${GUIDE_NAME} : « ${voiceTest} »`}
-            </p>
-          </Field>
-        </>
-      )}
+      <div className="tabpanel" id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {tab === 'audio' && (
+          <>
+            <Slider label="Volume général" value={s.master} onChange={(v) => set('master', v)} format={pct} />
+            <Slider label="Musique" value={s.music} onChange={(v) => set('music', v)} format={pct} />
+            <Slider label="Voix du guide" value={s.voice} onChange={(v) => set('voice', v)} format={pct} />
+            <Slider label="Effets (pas, interface)" value={s.sfx} onChange={(v) => set('sfx', v)} format={pct} />
+            <Field label="Voix du guide" hint={voiceInfo(engine).hint}>
+              <p className="note">{voiceInfo(engine).note}</p>
+              <Btn onClick={testVoice}>Tester la voix</Btn>
+              {/* sous-titre de l'essai : rien n'est dit sans être écrit */}
+              <p className="note voicetest" role="status">
+                {testing && `${GUIDE_NAME} : « ${voiceTest} »`}
+              </p>
+            </Field>
+          </>
+        )}
 
-      {tab === 'graphics' && (
-        <>
-          <Segmented
-            label="Qualité graphique"
-            value={s.quality}
-            onChange={(v) => set('quality', v)}
-            options={[
-              { value: 'low', label: 'Basse' },
-              { value: 'medium', label: 'Moyenne' },
-              { value: 'high', label: 'Haute' },
-            ]}
-          />
-          <p className="note">Basse : sans reflets au sol, pour les ordinateurs modestes.</p>
-          <Slider
-            label="Champ de vision"
-            value={s.fov}
-            onChange={(v) => set('fov', v)}
-            min={55}
-            max={100}
-            step={1}
-            format={(v) => `${v}°`}
-          />
-        </>
-      )}
+        {tab === 'graphics' && (
+          <>
+            <Segmented
+              label="Qualité graphique"
+              value={s.quality}
+              onChange={(v) => set('quality', v)}
+              options={[
+                { value: 'low', label: 'Basse' },
+                { value: 'medium', label: 'Moyenne' },
+                { value: 'high', label: 'Haute' },
+              ]}
+            />
+            <p className="note">Basse : sans reflets au sol, pour les ordinateurs modestes.</p>
+            <Slider
+              label="Champ de vision"
+              value={s.fov}
+              onChange={(v) => set('fov', v)}
+              min={55}
+              max={100}
+              step={1}
+              format={(v) => `${v}°`}
+            />
+          </>
+        )}
 
-      {tab === 'controls' && (
-        <>
-          <Segmented
-            label="Caméra"
-            value={s.cameraMode}
-            onChange={(v) => set('cameraMode', v)}
-            options={[
-              { value: 'first', label: 'Première personne' },
-              { value: 'third', label: 'Troisième personne' },
-            ]}
-          />
-          <Slider
-            label="Sensibilité de la souris"
-            value={s.sensitivity}
-            onChange={(v) => set('sensitivity', v)}
-            min={0.3}
-            max={2.5}
-            step={0.05}
-            format={(v) => `${v.toFixed(2)}×`}
-          />
-          <Toggle label="Inverser l’axe vertical" value={s.invertY} onChange={(v) => set('invertY', v)} />
-          <Toggle label="Balancement de la caméra" value={s.headBob} onChange={(v) => set('headBob', v)} />
-          <div className="keys">
-            <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> / flèches : se déplacer</p>
-            <p><kbd>J</kbd><kbd>L</kbd> : tourner la tête · <kbd>Page ↑</kbd><kbd>Page ↓</kbd> : regarder en haut, en bas</p>
-            <p><kbd>Maj</kbd> : courir · <kbd>E</kbd> : lire une œuvre ou parler au guide</p>
-            <p><kbd>Échap</kbd> : pause · <kbd>M</kbd> : couper le son</p>
-            <p>Mobile : joystick à gauche, glisser à droite pour regarder.</p>
-          </div>
-        </>
-      )}
+        {tab === 'controls' && (
+          <>
+            <Segmented
+              label="Caméra"
+              value={s.cameraMode}
+              onChange={(v) => set('cameraMode', v)}
+              options={[
+                { value: 'first', label: 'Première personne' },
+                { value: 'third', label: 'Troisième personne' },
+              ]}
+            />
+            <Slider
+              label="Sensibilité de la souris"
+              value={s.sensitivity}
+              onChange={(v) => set('sensitivity', v)}
+              min={0.3}
+              max={2.5}
+              step={0.05}
+              format={(v) => `${v.toFixed(2)}×`}
+            />
+            <Toggle label="Inverser l’axe vertical" value={s.invertY} onChange={(v) => set('invertY', v)} />
+            <Toggle label="Balancement de la caméra" value={s.headBob} onChange={(v) => set('headBob', v)} />
+            <div className="keys">
+              <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> / flèches : se déplacer</p>
+              <p><kbd>J</kbd><kbd>L</kbd> : tourner la tête · <kbd>Page ↑</kbd><kbd>Page ↓</kbd> : regarder en haut, en bas</p>
+              <p><kbd>Maj</kbd> : courir · <kbd>E</kbd> : lire une œuvre, entrer dans un portail ou parler au guide</p>
+              <p><kbd>Échap</kbd> ou <kbd>P</kbd> : pause · <kbd>M</kbd> : couper la voix</p>
+              <p><kbd>C</kbd> : collection · <kbd>I</kbd> : l’interrogatoire « Humain ou IA ? »</p>
+              <p>Frise d’une salle : <kbd>←</kbd><kbd>→</kbd> repères · <kbd>Espace</kbd> lecture ou pause · <kbd>Échap</kbd> fermer</p>
+              <p>Monde d’une salle : <kbd>←</kbd><kbd>→</kbd> étapes · <kbd>Espace</kbd> pause · <kbd>Échap</kbd> sortir</p>
+              <p><kbd>Tab</kbd> passe d’un bouton à l’autre, <kbd>Entrée</kbd> l’active.</p>
+              <p>Mobile : joystick à gauche, glisser à droite pour regarder.</p>
+            </div>
+          </>
+        )}
 
-      {tab === 'access' && (
-        <>
-          <Toggle label="Sous-titres du guide" value={s.subtitles} onChange={(v) => set('subtitles', v)} />
-          <Segmented
-            label="Taille des sous-titres"
-            value={s.subtitleSize}
-            onChange={(v) => set('subtitleSize', v)}
-            options={[
-              { value: 'small', label: 'Petite' },
-              { value: 'medium', label: 'Moyenne' },
-              { value: 'large', label: 'Grande' },
-            ]}
-          />
-          <Toggle
-            label="Réduire les animations"
-            hint="Moins de mouvements de caméra"
-            value={s.reducedMotion}
-            onChange={(v) => set('reducedMotion', v)}
-          />
-        </>
-      )}
+        {tab === 'access' && (
+          <>
+            <Toggle label="Sous-titres du guide" value={s.subtitles} onChange={(v) => set('subtitles', v)} />
+            <Segmented
+              label="Taille des sous-titres"
+              value={s.subtitleSize}
+              onChange={(v) => set('subtitleSize', v)}
+              options={[
+                { value: 'small', label: 'Petite' },
+                { value: 'medium', label: 'Moyenne' },
+                { value: 'large', label: 'Grande' },
+              ]}
+            />
+            <Toggle
+              label="Réduire les animations"
+              hint="Moins de mouvements de caméra"
+              value={s.reducedMotion}
+              onChange={(v) => set('reducedMotion', v)}
+            />
+          </>
+        )}
+      </div>
 
       <div className="sheet__foot">
         <Btn onClick={s.resetSettings}>Réinitialiser</Btn>
@@ -288,6 +305,11 @@ const SKINS = ['#f1c9a5', '#e0ac86', '#c68863', '#a1664a', '#7a4a34', '#4e2f22']
 const HAIRS = ['#1b1411', '#3a2a1e', '#6b4a2b', '#b88a4a', '#c9c4bb', '#8a2b2b', '#3b5b8c']
 const OUTFITS = ['#2f4b7c', '#5a0f1e', '#2d5a3d', '#6b5a2a', '#3a3a40', '#7a3b6b', '#c9a24b']
 const PANTS = ['#2b2b33', '#3b2f2a', '#1f2f45', '#4a4a4a', '#6b5a46']
+// noms lus par les lecteurs d'écran, dans l'ordre des pastilles
+const SKIN_NAMES = ['Très clair', 'Clair', 'Médian', 'Mat', 'Foncé', 'Très foncé']
+const HAIR_NAMES = ['Noir', 'Brun foncé', 'Châtain', 'Blond', 'Gris argent', 'Roux acajou', 'Bleu nuit']
+const OUTFIT_NAMES = ['Bleu marine', 'Bordeaux', 'Vert forêt', 'Kaki', 'Anthracite', 'Prune', 'Doré']
+const PANTS_NAMES = ['Anthracite', 'Brun', 'Bleu nuit', 'Gris', 'Taupe']
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 
 export function CustomizeSheet({ onClose }) {
@@ -313,7 +335,7 @@ export function CustomizeSheet({ onClose }) {
           { value: 'female', label: 'Féminine' },
         ]}
       />
-      <Swatches label="Teint" value={profile.skin} colors={SKINS} onChange={(v) => setProfile({ skin: v })} />
+      <Swatches label="Teint" value={profile.skin} colors={SKINS} names={SKIN_NAMES} onChange={(v) => setProfile({ skin: v })} />
       <Segmented
         label="Coiffure"
         value={profile.hairStyle}
@@ -337,9 +359,9 @@ export function CustomizeSheet({ onClose }) {
           ]}
         />
       )}
-      <Swatches label="Cheveux" value={profile.hair} colors={HAIRS} onChange={(v) => setProfile({ hair: v })} />
-      <Swatches label="Veste" value={profile.outfit} colors={OUTFITS} onChange={(v) => setProfile({ outfit: v })} />
-      <Swatches label="Pantalon" value={profile.pants} colors={PANTS} onChange={(v) => setProfile({ pants: v })} />
+      <Swatches label="Cheveux" value={profile.hair} colors={HAIRS} names={HAIR_NAMES} onChange={(v) => setProfile({ hair: v })} />
+      <Swatches label="Veste" value={profile.outfit} colors={OUTFITS} names={OUTFIT_NAMES} onChange={(v) => setProfile({ outfit: v })} />
+      <Swatches label="Pantalon" value={profile.pants} colors={PANTS} names={PANTS_NAMES} onChange={(v) => setProfile({ pants: v })} />
       <Segmented
         label="Accessoire"
         value={profile.accessory}
