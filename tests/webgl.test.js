@@ -9,6 +9,13 @@ describe('sonde WebGL', () => {
     expect(hasWebGL(docWith((t) => (t === 'webgl' ? {} : null)))).toBe(true)
   })
 
+  it('rend le contexte d’essai aussitôt', () => {
+    let lost = 0
+    const gl = { getExtension: (n) => (n === 'WEBGL_lose_context' ? { loseContext: () => lost++ } : null) }
+    expect(hasWebGL(docWith(() => gl))).toBe(true)
+    expect(lost).toBe(1)
+  })
+
   it('aucun contexte, une exception ou pas de document : indisponible', () => {
     expect(hasWebGL(docWith(() => null))).toBe(false)
     expect(hasWebGL(docWith(() => { throw new Error('bloqué') }))).toBe(false)
