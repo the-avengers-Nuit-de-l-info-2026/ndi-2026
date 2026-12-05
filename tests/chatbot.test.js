@@ -586,9 +586,10 @@ describe('détective : verdict argumenté', () => {
     const report = (obs, verdict, confiance) => ({ verdict, confiance, obs })
     const ai = buildVerdict(report([{ signal: 'collage', v: 1, fact: 'texte collé d’un bloc', reply: 1 }, { signal: 'fautes', v: -0.8, fact: 'du relâchement', reply: 2 }], 'ia', 82), replies)
     expect(ai.doute).toBe('Je peux me tromper, il me reste 18 % de doute. Votre réponse 2 (« réponse 2 ») plaide pour l’autre camp : du relâchement.')
-    expect(ai.raisons.map((r) => r.reponse)).toEqual([1, 3, 2]) // un indice, puis des constats sur les réponses pas encore citées
     expect(ai.raisons[0]).toEqual({ reponse: 1, citation: 'réponse 1', indice: 'Texte collé d’un bloc', signal: 'collage' })
-    expect(ai.raisons[1].signal).toBeNull()
+    // réponses de même longueur, sans mesure de frappe : aucun indice faible ne penche, la vue d'ensemble argumente
+    expect(ai.raisons[1]).toEqual({ reponse: 1, citation: 'réponse 1', indice: 'Vue d’ensemble : 1 indice sur 2 penche côté machine', signal: null })
+    expect(ai.raisons[2].indice).toBe('Indice faible : 9 caractères, pile la longueur moyenne de vos réponses')
 
     const human = buildVerdict(report([{ signal: 'fautes', v: -0.8, fact: 'du relâchement', reply: 2 }], 'humain', 70), replies)
     expect(human.doute).toMatch(/aucun indice contraire/)
@@ -624,6 +625,57 @@ describe('détective : verdict argumenté', () => {
     const fautes = v.raisons.find((r) => r.signal === 'fautes')
     expect(fautes.citation).toContain('jsp')
     expect(fautes.citation).not.toBe(excerpt(text))
+  })
+
+  it('sans troisième indice fort : l’indice faible le plus net du bon côté, jamais « rien de décisif »', () => {
+    const texts = ['Une réponse franchement plus longue que toutes les autres réunies, voilà.', 'court', 'moyen ici', 'bref', 'un peu plus']
+    const replies = texts.map((text, i) => ({ n: i + 1, text, obs: [], metrics: metrics({ ms: 4000 + 3000 * i }) }))
+    const obs = [
+      { signal: 'collage', v: 1, fact: 'texte collé d’un bloc', reply: 3 },
+      { signal: 'formules', v: 1, fact: 'la formule « voilà »', reply: 1, hit: 'voila' },
+    ]
+    const ai = buildVerdict({ verdict: 'ia', confiance: 85, score: 0.7, obs }, replies)
+    expect(ai.raisons).toHaveLength(3)
+    // la réponse 1 est longue et tapée vite : elle penche machine, mais elle est déjà citée ; on préfère une autre réponse
+    const weak = ai.raisons[2]
+    expect(weak.indice).toMatch(/^Indice faible : /)
+    expect(['longueur', 'rythme']).toContain(weak.signal)
+    expect(replies[weak.reponse - 1].text).toContain(weak.citation)
+    expect(weak.indice).toMatch(/plus|plus vite/)
+    expect(ai.raisons[1].citation).toContain('voilà')
+    const human = buildVerdict({ verdict: 'humain', confiance: 75, score: -0.5, obs: [{ signal: 'fautes', v: -0.8, fact: 'du relâchement', reply: 2 }, { signal: 'humeur', v: -0.6, fact: 'de l’humeur', reply: 4 }] }, replies)
+    expect(human.raisons[2].indice).toMatch(/^Indice faible : .*(moins|moins vite)/)
+  })
+
+  it('indécis et sans indice net : la vue d’ensemble le dit, et cite la dernière réponse faute de mieux', () => {
+    const replies = [1, 2, 3].map((n) => ({ n, text: `réponse ${n}`, obs: [], metrics: metrics() }))
+    const empty = buildVerdict({ verdict: 'indecis', confiance: 50, score: 0, obs: [] }, replies)
+    expect(empty.raisons[0]).toEqual({ reponse: 3, citation: 'réponse 3', indice: 'Vue d’ensemble : 0 indice côté machine, 0 côté humain', signal: null })
+    expect(empty.raisons.slice(1).map((r) => r.indice)).toEqual(['Indice faible : 9 caractères, pile la longueur moyenne de vos réponses', 'Indice faible : 9 caractères, pile la longueur moyenne de vos réponses'])
+    const two = buildVerdict({ verdict: 'indecis', confiance: 55, score: 0.1, obs: [{ signal: 'collage', v: 1, fact: 'a', reply: 2 }, { signal: 'forme', v: 0.5, fact: 'b', reply: 2 }] }, replies)
+    expect(two.raisons.map((r) => r.indice)).toContain('Vue d’ensemble : 2 indices côté machine, 0 côté humain')
+  })
+
+  it('sur 200 parties tirées au hasard : trois raisons, citations exactes, jamais de remplissage', async () => {
+    const profiles = ['human', 'bot', 'bland']
+    for (let seed = 1; seed <= 200; seed++) {
+      const rng = rngOf(seed)
+      const game = createInterrogation({ rng })
+      let st = game.start()
+      while (st.phase === 'question') {
+        const [text, m] = answerOf[profiles[Math.floor(rng() * 3)]](st.question, st.count + 1)
+        st = await game.answer(text, m)
+      }
+      const visitor = st.messages.filter((x) => x.from === 'visitor').map((x) => x.text)
+      expect(st.verdict.raisons).toHaveLength(3)
+      for (const r of st.verdict.raisons) {
+        expect(r.citation.length).toBeGreaterThan(0)
+        expect(visitor[r.reponse - 1]).toContain(r.citation)
+        expect(r.indice).not.toMatch(/rien de décisif/)
+      }
+      expect(st.count).toBeGreaterThanOrEqual(MIN_REPLIES)
+      expect(st.count).toBeLessThanOrEqual(MAX_REPLIES)
+    }
   })
 
   it('les raisons varient les signaux puis les réponses avant de se répéter', () => {

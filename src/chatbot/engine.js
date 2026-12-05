@@ -38,6 +38,35 @@ function spread(obs, max) {
   return chosen
 }
 
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
+const decimal = (x) => x.toFixed(1).replace('.', ',')
+const camp = (lean) => (lean > 0 ? 'machine' : 'humain')
+
+/**
+ * Indices faibles, mesurés sur toute la partie et triés du plus net au moins net : la longueur de chaque
+ * réponse et, quand la mesure est fiable, son rythme de frappe, comparés à la moyenne du visiteur.
+ * Plus long ou plus rapide que d'habitude penche machine (lean +1), l'inverse penche humain (lean −1).
+ */
+export function weakClues(replies) {
+  const clues = []
+  const avgLen = mean(replies.map((r) => r.text.length))
+  for (const r of replies) {
+    const d = (r.text.length - avgLen) / avgLen
+    const pct = Math.round(Math.abs(d) * 100)
+    const fact = pct ? `${r.text.length} caractères, ${pct} % de ${d > 0 ? 'plus' : 'moins'} que la moyenne de vos réponses` : `${r.text.length} caractères, pile la longueur moyenne de vos réponses`
+    clues.push({ reply: r.n, signal: 'longueur', lean: pct ? Math.sign(d) : 0, net: Math.abs(d), fact })
+  }
+  const timed = replies.filter((r) => r.metrics.reliable && r.metrics.ms > 0)
+  const cps = (r) => r.text.length / (r.metrics.ms / 1000)
+  const avgCps = timed.length >= 2 ? mean(timed.map(cps)) : 0
+  for (const r of avgCps ? timed : []) {
+    const d = (cps(r) - avgCps) / avgCps
+    const pct = Math.round(Math.abs(d) * 100)
+    if (pct) clues.push({ reply: r.n, signal: 'rythme', lean: Math.sign(d), net: Math.abs(d), fact: `${decimal(cps(r))} caractères par seconde, ${pct} % ${d > 0 ? 'plus vite' : 'moins vite'} que votre moyenne` })
+  }
+  return clues.sort((a, b) => b.net - a.net)
+}
+
 /**
  * Construit le verdict argumenté : verdict, confiance (jamais plus de 95), trois raisons qui citent
  * chacune une réponse du visiteur, et un doute avoué (l'indice le plus fort dans l'autre sens).
@@ -59,11 +88,36 @@ export function buildVerdict(report, replies) {
   })
   const pool = undecided ? report.obs : report.obs.filter((o) => o.v * side > 0)
   const raisons = spread(pool, 3).map(reason)
-  // toujours trois raisons : à défaut d'indice, un constat chiffré sur une réponse pas encore citée
-  for (const r of [...replies].reverse()) {
+  // toujours trois raisons qui argumentent : à défaut d'indice fort, l'indice faible le plus net du bon côté,
+  // sur une réponse pas encore citée si possible, puis une vue d'ensemble, et seulement en dernier recours le reste
+  const lean = undecided ? 0 : side
+  const fits = (c) => c.lean !== 0 && (lean === 0 || c.lean === lean)
+  const cited = (c) => raisons.some((x) => x.reponse === c.reply)
+  const clues = weakClues(replies)
+  const weak = (c) => ({
+    reponse: c.reply,
+    citation: quote(c.reply),
+    indice: `Indice faible : ${c.fact}${undecided && c.lean ? ` (penche ${camp(c.lean)})` : ''}`,
+    signal: c.signal,
+  })
+  for (const c of [...clues.filter((x) => fits(x) && !cited(x)), ...clues.filter((x) => fits(x) && cited(x))]) {
     if (raisons.length >= 3) break
-    if (raisons.some((x) => x.reponse === r.n)) continue
-    raisons.push({ reponse: r.n, citation: quote(r.n), indice: `${r.text.length} caractères, rien de décisif dans un sens ou dans l’autre`, signal: null })
+    raisons.push(weak(c))
+  }
+  if (raisons.length < 3) {
+    const ai = report.obs.filter((o) => o.v > 0).length
+    const human = report.obs.filter((o) => o.v < 0).length
+    const top = spread(undecided ? report.obs : pool, 1)[0]
+    const n = top?.reply ?? replies.length
+    const k = side > 0 ? ai : human
+    const indice = undecided
+      ? `Vue d’ensemble : ${ai} indice${ai > 1 ? 's' : ''} côté machine, ${human} côté humain`
+      : `Vue d’ensemble : ${k} indice${k > 1 ? 's' : ''} sur ${ai + human} penche${k > 1 ? 'nt' : ''} côté ${camp(side)}`
+    raisons.push({ reponse: n, citation: quote(n, top?.hit), indice, signal: null })
+  }
+  for (const c of clues.filter((x) => !fits(x))) {
+    if (raisons.length >= 3) break
+    raisons.push(weak(c))
   }
 
   const against = undecided ? [] : spread(report.obs.filter((o) => o.v * side < 0), 1)
