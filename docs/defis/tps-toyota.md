@@ -19,8 +19,8 @@ amélioration continue. Classement : https://haingue.github.io/nuitdelinfo2026/
 
 | Critère | Ce qui compte | Où nous en sommes |
 | --- | --- | --- |
-| Statut du Quality Gate | vert sur `main` | inconnu : aucun scan SonarCloud n'a encore tourné |
-| Tests | présents et qui passent | 295 tests verts |
+| Statut du Quality Gate | vert sur `main` | SonarCloud analyse déjà chaque PR (check « SonarCloud Code Analysis ») ; sur `main` le 5/12 : Fiabilité D (55 problèmes ouverts), corrigés par [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24) |
+| Tests | présents et qui passent | 557 tests verts (5/12) |
 | Couverture | rapport LCOV lu par Sonar | rapport produit ; lecture par Sonar à vérifier |
 | Régularité des commits | des commits répartis sur toute la nuit, pas un gros paquet à la fin | voir « Discipline de commit » |
 | Trajectoire Kaizen | les indicateurs s'améliorent au fil des scans | voir le journal Kaizen |
@@ -128,6 +128,7 @@ du tableau « Entrées » (le repère `kaizen:fin` marque cette fin : ne pas le 
 | 04/12 14:12 | Outils hors application non couverts | Scripts en ligne de commande jamais importés par les tests | Tests des outils et de la galerie 3D | Couverture 85 % → 94 % | [#8](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/8) |
 | 04/12 19:33 | 176 ternaires imbriquées | Conditions empilées dans les objets 3D | Tables de correspondance et fonctions nommées | Ternaires imbriquées 176 → 0 | [#10](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/10), [#12](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/12) |
 | 04/12 21:21 | 53 fonctions au-dessus du seuil de complexité cognitive (15) | Fonctions de construction 3D trop longues | Découpage en fonctions nommées, rendu identique vérifié par empreintes | #13 : 11 fonctions repassées sous le seuil ; #14 : 53 → 38 ; 295 tests ; 93,7 % des lignes | [#13](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/13), [#14](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/14) |
+| 05/12 09:21 | Fiabilité Sonar D sur `main` (55 problèmes ouverts) et 228 avertissements oxlint | Promesses laissées sans suite, tris sans comparateur, setState dans les effets, composants et constantes mêlés dans les mêmes fichiers | Une correction par règle, à la racine, sans exclusion ni `NOSONAR` ; tests de non-régression (la voix en erreur figeait le guide) | Avertissements oxlint 228 → 131 ; 540 → 557 tests ; lignes 93,97 % → 94,31 % | [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24) |
 
 <!-- kaizen:fin -->
 
