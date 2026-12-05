@@ -59,6 +59,20 @@ describe('menus', () => {
     await clickAll(container)
   })
 
+  it.each([
+    ['recorded', /voix enregistrée/, /la même sur tous les appareils/],
+    ['elevenlabs', /ElevenLabs/, /ElevenLabs est active/],
+    ['browser', /voix du navigateur/, /les sous-titres disent tout/],
+    ['unknown', /voix du navigateur/, /les sous-titres disent tout/],
+  ])('voix du guide %s : annoncée sur l’écran titre et dans les réglages', (voiceEngine, name, note) => {
+    useGame.getState().patch({ screen: 'title', voiceEngine })
+    const title = render(<Menus.TitleMenu />)
+    expect(title.container.querySelector('.title__status').textContent).toMatch(name)
+    title.unmount()
+    render(<Menus.SettingsSheet onClose={() => {}} />)
+    expect(screen.getByText(note)).toBeTruthy()
+  })
+
   it('menu pause', async () => {
     useGame.getState().setScreen('paused')
     const { container } = render(<Menus.PauseMenu />)

@@ -70,7 +70,7 @@ export const useGame = create((set) => ({
   objective: '',
   runId: 0,
   tourDone: false,
-  voiceEngine: 'unknown', // elevenlabs | browser | unknown
+  voiceEngine: 'unknown', // elevenlabs | recorded | browser | unknown
   listening: null, // index de la salle dont l'audio-guide joue
   portal: null, // index de la salle dont on visite le monde (derrière son portail)
   gateFx: null, // { key, accent } fondu de passage du portail

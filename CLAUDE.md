@@ -22,6 +22,7 @@ Firebase Hosting + Cloud Firestore (lite SDK) · Node 22 (same as CI). JavaScrip
 | `npm run dev` | Vite on http://localhost:5173 **and** the voice server on 127.0.0.1:8787 (via `concurrently`) |
 | `npm run dev:web` | Vite only (guide falls back to the browser voice) |
 | `npm run dev:voix` | Voice server only (`server/index.js`, reads `.env` if present) |
+| `npm run voix` · `npm run voix:check` | Record the guide lines that have no file yet into `public/voice/` (Piper + ffmpeg) · only report what is missing |
 | `npm run lint` | oxlint (`.oxlintrc.json`); must exit 0 (warnings are tolerated, errors are not) |
 | `npm test` | `vitest run` (all `tests/**/*.test.{js,jsx}`) |
 | `npm run coverage` | Tests + V8 coverage → `coverage/lcov.info` and a text summary |
@@ -47,17 +48,17 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 | --- | --- |
 | `src/main.jsx` · `src/App.jsx` | Entry + dev shortcuts · screen router (`title`, `playing`, `paused`, `text`) and overlays |
 | `src/store.js` | Zustand: `useSettings` (persisted, key `musee-avenir-v1`) and `useGame` (current run, not persisted) |
-| `src/data/*` | **Content.** `rooms.js` (10 rooms), `timeline.js` (62 steps), `tour.js` (4-beat narration), `script.js` (guide lines), `photos.js` (portrait credits) |
+| `src/data/*` | **Content.** `rooms.js` (10 rooms), `timeline.js` (62 steps), `tour.js` (4-beat narration), `script.js` (guide lines), `voice.js` (every line that gets recorded), `photos.js` (portrait credits) |
 | `src/Scene.jsx` | R3F `<Canvas>` of the museum hall; lazy-loads `world/RoomWorld` |
 | `src/world/*` | **3D.** `state.js` (geometry + mutable per-frame `world`), `actions.js` (game actions), `layout.js` (pure world layout), `Player`, `Guide`, `Avatar`, `Gate`, `RoomWorld` (tour director) |
 | `src/world/props/*` · `src/world/env/*` | 3D objects of each step (registry key = `obj` in `timeline.js`) · themed scenery per room. Contracts are in `props/common.js` and `env/index.js` |
 | `src/ui/*` | **HUD and menus.** `Ui.jsx` (primitives), `Menus.jsx` (title, pause, sheets), `Hud.jsx`, `WorldHud.jsx`, `Immersion.jsx`, `Hotspots.jsx`, `Detective.jsx` (chatbot dialog) |
 | `src/chatbot/*` | **"Humain ou IA ?" detective, pure, offline by default.** `engine.js` (state machine, 5 to 8 replies, verdict), `signals.js` (scoring), `questions.js` (bank + French lines), `provider.js` (`replyProvider` contract, wordlist, fallback), `remote.js` (optional LLM provider, calls `/api/detective`) |
-| `src/audio.js` | Procedural Web Audio engine + guide voice (ElevenLabs through `/api/tts`, browser TTS fallback) |
+| `src/audio.js` | Procedural Web Audio engine + guide voice (ElevenLabs through `/api/tts` in local dev, recorded lines of `public/voice/` everywhere else, browser TTS as last resort) |
 | `src/services/backend.js` | Firestore: `counters/*` (+1 only) and `wishes/*` ("Vœux pour 2046"). Never throws: returns `null` or `{ error }` |
-| `server/` | Local proxy for the voice and the detective's LLM. `voice.js`, `detective.js` = pure, tested logic; `index.js` = wiring, ElevenLabs and LLM calls (free: Ollama, Groq, Gemini, OpenRouter; or Claude, chosen in `.env`), disk cache. **Not deployed** |
+| `server/` | Local proxy for the voice and the detective's LLM. `voice.js`, `detective.js` = pure, tested logic; `index.js` = wiring, ElevenLabs and LLM calls (free: Ollama, Groq, Gemini, OpenRouter; or Claude, chosen in `.env`), disk cache. **Not deployed**. `record.js` + `record-cli.js` = `npm run voix` (pronunciation lexicon, Piper, mp3) |
 | `blender/` | Asset pipeline: `build_*.py` → `public/models/*.glb`, then `compress_models.sh` / `compress_avatars.mjs` |
-| `public/` | `models/` (GLB), `people/` (portraits), `textures/` |
+| `public/` | `models/` (GLB), `people/` (portraits), `textures/`, `voice/` (recorded guide lines + `index.json`, generated) |
 | `tests/` | Vitest suites; `setup.js` fakes canvas 2D, `drei-mock.js` fakes `useGLTF`/`useTexture` |
 | `firebase.json` · `firestore.rules` | Hosting config and cache headers · security rules (the only backend validation) |
 | `.github/workflows/ci.yml` | Lint → coverage → audit → build on every PR and on `main` |
@@ -144,6 +145,8 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 - **Keyboard:** every action must be reachable without a mouse; keep `:focus-visible` outlines and `aria-*` labels.
 - **Reduced motion:** respect both the `reducedMotion` setting and `prefers-reduced-motion`.
 - **Captions:** anything the guide says must go through the subtitle system (`subtitle` in `useGame`); never voice-only.
+- **Recorded voice:** after changing any text the guide says (`src/data/`), run `npm run voix` and commit `public/voice/`;
+  `tests/voice-record.test.js` fails otherwise. Never hand-edit `public/voice/`.
 - **Text mode:** new content must also appear in the accessible text version (`TextMuseum` in `src/App.jsx`).
 - **Offline:** the museum must keep working without Firestore and without the voice server.
 - For a performance review run `/greenskill-analyser [path] [--fix]`.
