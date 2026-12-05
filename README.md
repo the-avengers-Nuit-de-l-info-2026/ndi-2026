@@ -29,7 +29,7 @@ Claude Code, [CLAUDE.md](CLAUDE.md).
 | --- | --- | --- |
 | Développez façon TPS (Toyota) | Discipline de production : CI, tests, couverture, petits commits, Kaizen | [tps-toyota.md](docs/defis/tps-toyota.md) |
 | GreenSkill (Salvia Développement) | La skill `/greenskill-analyser` détecte et corrige le code qui gaspille CPU, mémoire, réseau ou GPU | [greenskill.md](docs/defis/greenskill.md) |
-| Des designs pro, sans designer (Brandak) | Quelques designs du pack, intégrés là où ils servent, dont un détourné | [brandak.md](docs/defis/brandak.md) |
+| Des designs pro, sans designer (Brandak) | Quelques designs du pack, intégrés là où ils servent, dont un détourné (à faire : lien du pack attendu) | [brandak.md](docs/defis/brandak.md) |
 | To IA or not to BE (Deliwrapp & Co) | Un détective qui décide, en 5 à 8 questions, si le visiteur est humain ou IA | [chatbot-detective.md](docs/defis/chatbot-detective.md) |
 | Le pingouin prend la page ! (KPS / ESIEA) | Un mini-jeu où les éléments HTML sont le décor (statut à confirmer) | [pingouin.md](docs/defis/pingouin.md) |
 
@@ -154,7 +154,9 @@ répond à sa place. Détails : [fiche du défi](docs/defis/chatbot-detective.md
 ## Commandes
 
 ZQSD / flèches : se déplacer · Maj : courir · E : lire une œuvre, parler au guide ou entrer dans un portail ·
-Échap ou P : pause · M : couper la voix · C : collection.
+Échap ou P : pause · M : couper la voix · C : collection · I : interrogatoire · J L : tourner la tête ·
+Page ↑ Page ↓ : regarder en haut, en bas.
+Sans souris : Tab, Maj+Tab et Entrée partout ; parcours complet dans [docs/SUJET.md](docs/SUJET.md#parcours-au-clavier).
 Dans un monde : glisser pour regarder · Espace : pause · ← → : étapes · Échap : revenir au musée.
 Mobile : joystick à gauche, glisser à droite pour regarder.
 

@@ -191,7 +191,8 @@ flowchart LR
 | --- | --- | --- |
 | Garde-fous de l'équipe : `npm run lint`, `npm run coverage`, `npm audit --audit-level=high`, `npm run build` ; le rapport `coverage/lcov.info` est publié en artefact | `.github/workflows/ci.yml` | en place, sur chaque PR et sur `main` |
 | Scan officiel Toyota (SonarCloud) | `.github/workflows/call-tps-challenge.yml` | **absent** : à coller tel quel par l'équipe, voir [defis/tps-toyota.md](defis/tps-toyota.md) |
-| Protection de `main` | réglage GitHub | **absente** au 4 décembre 2026 |
+| Analyse SonarCloud des PR | réglage SonarCloud (pas de fichier dans le dépôt) | en place : check « SonarCloud Code Analysis » vert sur `main` (`fa084a9`), sans la couverture |
+| Protection de `main` | réglage GitHub | **absente** au 5 décembre 2026 (API GitHub : « Branch not protected ») |
 | Déploiement | `firebase.json`, `.firebaserc` | manuel, depuis un poste qui a la clé web dans `.env` |
 
 Le déploiement publie `dist/` et les règles Firestore. `firebase.json` renvoie toutes les routes vers
@@ -199,7 +200,7 @@ Le déploiement publie `dist/` et les règles Firestore. `firebase.json` renvoie
 
 ## 6. Tests
 
-Vitest avec jsdom, 19 fichiers dans `tests/`. Deux aides rendent la 3D testable sans navigateur :
+Vitest avec jsdom, 27 fichiers dans `tests/` (636 tests). Deux aides rendent la 3D testable sans navigateur :
 `tests/setup.js` (faux canvas 2D pour les textures générées) et `tests/drei-mock.js` (faux `useGLTF` et
 `useTexture`). La couverture inclut `src/`, `server/`, les outils `blender/*.mjs`, le banc de mesure de
 `docs/greenskill/` et le scanner GreenSkill (`vite.config.js`).
