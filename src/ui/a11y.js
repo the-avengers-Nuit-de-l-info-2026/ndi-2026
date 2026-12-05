@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { REDUCED_MOTION_QUERY, systemReducedMotion, useSettings } from '../store'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -71,4 +72,27 @@ export function useDialog() {
   }, [opener])
 
   return ref
+}
+
+/** Suit la préférence du système (elle peut changer pendant la visite). */
+function onSystemMotion(cb) {
+  const mq = globalThis.matchMedia?.(REDUCED_MOTION_QUERY)
+  mq?.addEventListener?.('change', cb)
+  return () => mq?.removeEventListener?.('change', cb)
+}
+
+/** Animations réduites : le réglage du musée **ou** la préférence du système, l'un suffit. */
+export function useReducedMotion() {
+  const setting = useSettings((s) => s.reducedMotion)
+  const system = useSyncExternalStore(onSystemMotion, systemReducedMotion, () => false)
+  return setting || system
+}
+
+/** Pose `data-reduce-motion` sur `<html>` quand les animations sont réduites : la feuille de style s'en sert partout. */
+export function useMotionFlag() {
+  const reduce = useReducedMotion()
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-reduce-motion', reduce)
+  }, [reduce])
+  return reduce
 }

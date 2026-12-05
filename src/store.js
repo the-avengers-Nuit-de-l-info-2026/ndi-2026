@@ -14,8 +14,15 @@ export const DEFAULT_SETTINGS = {
   headBob: true,
   subtitles: true,
   subtitleSize: 'medium', // small | medium | large
-  reducedMotion: false,
+  reducedMotion: false, // au premier lancement et à la réinitialisation : la préférence du système (voir initialSettings)
 }
+
+/** Requête média de la préférence « réduire les animations » du système. */
+export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+/** Vrai si le système demande moins d'animations. */
+export const systemReducedMotion = () => Boolean(globalThis.matchMedia?.(REDUCED_MOTION_QUERY)?.matches)
+/** Réglages par défaut, alignés sur la préférence du système pour les animations. */
+const initialSettings = () => ({ ...DEFAULT_SETTINGS, reducedMotion: systemReducedMotion() })
 
 export const DEFAULT_PROFILE = {
   name: 'Voyageur',
@@ -45,11 +52,11 @@ export const GUIDE_LOOK = {
 export const useSettings = create(
   persist(
     (set) => ({
-      ...DEFAULT_SETTINGS,
+      ...initialSettings(),
       profile: { ...DEFAULT_PROFILE },
       setSetting: (key, value) => set({ [key]: value }),
       setProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
-      resetSettings: () => set({ ...DEFAULT_SETTINGS }),
+      resetSettings: () => set(initialSettings()),
       resetProfile: () => set({ profile: { ...DEFAULT_PROFILE } }),
     }),
     { name: 'musee-avenir-v1', version: 1 },

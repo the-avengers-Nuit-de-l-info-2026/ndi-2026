@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { focusables, ownsSpace, returnTarget, useDialog } from '../src/ui/a11y'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { focusables, ownsSpace, returnTarget, useDialog, useMotionFlag, useReducedMotion } from '../src/ui/a11y'
+import { REDUCED_MOTION_QUERY, systemReducedMotion, useSettings } from '../src/store'
 
 const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
@@ -185,5 +186,79 @@ describe('ownsSpace', () => {
     const [button, link, bare, role, p] = wrap.children
     expect([button.firstChild, link, role].map(ownsSpace)).toEqual([true, true, true])
     expect([bare, p, null, window].map(ownsSpace)).toEqual([false, false, false, false])
+  })
+})
+
+describe('animations réduites : réglage ou préférence du système', () => {
+  const Probe = () => <p data-testid="motion">{String(useReducedMotion())}</p>
+  const Flag = () => {
+    useMotionFlag()
+    return null
+  }
+  const value = () => screen.getByTestId('motion').textContent
+
+  afterEach(() => {
+    globalThis.__media[REDUCED_MOTION_QUERY] = false
+    useSettings.getState().resetSettings()
+  })
+
+  it('le réglage seul suffit', () => {
+    render(<Probe />)
+    expect(value()).toBe('false')
+    act(() => useSettings.getState().setSetting('reducedMotion', true))
+    expect(value()).toBe('true')
+  })
+
+  it('la préférence du système suffit, et son changement en cours de visite est suivi', () => {
+    let listener = null
+    const fake = { get matches() { return Boolean(globalThis.__media[REDUCED_MOTION_QUERY]) }, addEventListener: (_, f) => (listener = f), removeEventListener: vi.fn() }
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation(() => fake)
+    try {
+      const { unmount } = render(<Probe />)
+      expect(value()).toBe('false')
+      globalThis.__media[REDUCED_MOTION_QUERY] = true
+      act(() => listener())
+      expect(value()).toBe('true')
+      unmount()
+      expect(fake.removeEventListener).toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('html porte data-reduce-motion tant que les animations sont réduites', () => {
+    render(<Flag />)
+    const html = document.documentElement
+    expect(html.hasAttribute('data-reduce-motion')).toBe(false)
+    act(() => useSettings.getState().setSetting('reducedMotion', true))
+    expect(html.hasAttribute('data-reduce-motion')).toBe(true)
+    act(() => useSettings.getState().setSetting('reducedMotion', false))
+    expect(html.hasAttribute('data-reduce-motion')).toBe(false)
+  })
+
+  it('au premier lancement (et à la réinitialisation) le réglage prend la valeur du système', () => {
+    expect(systemReducedMotion()).toBe(false)
+    globalThis.__media[REDUCED_MOTION_QUERY] = true
+    expect(systemReducedMotion()).toBe(true)
+    useSettings.getState().resetSettings()
+    expect(useSettings.getState().reducedMotion).toBe(true)
+    const saved = window.matchMedia
+    try {
+      delete window.matchMedia
+      expect(systemReducedMotion()).toBe(false) // navigateur sans matchMedia
+    } finally {
+      window.matchMedia = saved
+    }
+  })
+
+  it('la feuille de style coupe les animations sous html[data-reduce-motion], comme sous la requête média', () => {
+    for (const sel of ['html[data-reduce-motion] *', 'html[data-reduce-motion] *::before']) {
+      expect(prop(sel, 'animation-duration')).toBe('0.01ms !important')
+      expect(prop(sel, 'transition')).toBe('none !important')
+    }
+    expect(prop('*', 'transition', '@media (prefers-reduced-motion: reduce)')).toBe('none !important')
+    // plus aucun bloc propre à la requête média : tout passe par l'attribut, posé aussi pour la préférence du système
+    expect(rules().filter((r) => r.media === '@media (prefers-reduced-motion: reduce)').map((r) => r.selectors[0])).toEqual(['*'])
+    for (const sel of ['.gatefx__swirl', '.hotspot__thumb']) expect(prop(`html[data-reduce-motion] ${sel}`, 'animation')).toBe('none')
   })
 })

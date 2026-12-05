@@ -6,6 +6,7 @@ import { Hud, Reading } from './ui/Hud'
 import { GateFx, WorldHud } from './ui/WorldHud'
 import Hotspots from './ui/Hotspots'
 import TextMuseum from './ui/TextMuseum'
+import { useMotionFlag } from './ui/a11y'
 import { CaseNote, DetectiveSheet } from './ui/Detective'
 import {
   CollectionSheet,
@@ -50,6 +51,7 @@ export default function App() {
   const portal = useGame((s) => s.portal)
   const setOverlay = useGame((s) => s.setOverlay)
   const setScreen = useGame((s) => s.setScreen)
+  useMotionFlag() // réglage « réduire les animations » ou préférence du système → html[data-reduce-motion]
   const [broken, setBroken] = useState(() => (hasWebGL() ? null : 'webgl')) // raison pour laquelle la 3D est indisponible
 
   // Échap : ferme le panneau ouvert, ou reprend la partie depuis la pause.

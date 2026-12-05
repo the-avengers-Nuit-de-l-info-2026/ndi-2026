@@ -39,4 +39,19 @@ if (typeof HTMLCanvasElement !== 'undefined') {
   HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,'
 }
 
+// jsdom n'a pas matchMedia : requêtes média factices, réglables par test (globalThis.__media[requête] = true)
+if (typeof window !== 'undefined' && !window.matchMedia) {
+  globalThis.__media = {}
+  window.matchMedia = (media) => ({
+    media,
+    get matches() {
+      return Boolean(globalThis.__media[media])
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  })
+}
+
 globalThis.IS_REACT_ACT_ENVIRONMENT = true

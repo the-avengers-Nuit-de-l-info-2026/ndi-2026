@@ -960,6 +960,8 @@ body:has(.textmode) {
   }
 }
 
+/* Animations réduites : préférence du système (avant le chargement du script) ou réglage du musée, posé par
+   useMotionFlag sur <html data-reduce-motion> (il suit aussi la préférence du système). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -967,6 +969,14 @@ body:has(.textmode) {
     animation-duration: 0.01ms !important;
     transition: none !important;
   }
+}
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
 
 /* ---------- Collection en grille ---------- */
@@ -1228,10 +1238,8 @@ body:has(.textmode) {
   .imm__dock { flex-wrap: wrap; gap: 0.6rem; }
   .imm__rooms { order: 2; margin-left: auto; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .imm, .imm__card, .imm__year { animation: none; }
-  .imm__step { display: none; }
-}
+html[data-reduce-motion] :is(.imm, .imm__card, .imm__year) { animation: none; }
+html[data-reduce-motion] .imm__step { display: none; }
 .imm__dot:nth-of-type(even) span { bottom: 230%; }
 .imm__eras { margin-top: 1.9rem; }
 
@@ -1306,9 +1314,7 @@ body:has(.textmode) {
 @keyframes gateFade { 0% { opacity: 0; } 30%, 60% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes gateSpin { from { transform: scale(0.2) rotate(0deg); } to { transform: scale(1.6) rotate(220deg); } }
 @keyframes gateText { 0%, 25% { opacity: 0; transform: scale(0.9); } 45%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .gatefx__swirl { animation: none; }
-}
+html[data-reduce-motion] .gatefx__swirl { animation: none; }
 
 /* ---------- Vœux pour 2046 ---------- */
 .sheet--wide { width: min(560px, 100vw); }
@@ -1423,9 +1429,7 @@ body:has(.textmode) {
   /* raccourcis clavier inutiles sur écran tactile */
   .wh__hint { display: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .doc, .doc__stat, .doc__person { animation: none; }
-}
+html[data-reduce-motion] :is(.doc, .doc__stat, .doc__person) { animation: none; }
 
 .credits__photos { margin: 0.4rem 0 0.8rem; font-family: var(--sans); font-size: 0.8rem; }
 .credits__photos summary { cursor: pointer; opacity: 0.85; }
@@ -1713,9 +1717,7 @@ body:has(.textmode) {
   .cards { grid-template-columns: repeat(2, 1fr); }
   .card-item { min-height: 150px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .hotspot__thumb { animation: none; }
-}
+html[data-reduce-motion] .hotspot__thumb { animation: none; }
 
 /* ---------- Interrogatoire « Humain ou IA ? » (inspectrice Kessler) ---------- */
 .sheet--chat .sheet__body { overflow: hidden; padding-bottom: 1rem; }
