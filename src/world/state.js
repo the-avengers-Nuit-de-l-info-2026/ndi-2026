@@ -69,7 +69,6 @@ export const gateFront = (i) => ({ x: -sideOf(i) * 3.85, z: roomZ(i) + 1.95 })
 /** Où se matérialise le personnage historique (entre la maquette et l'axe de la galerie). */
 export const holoOffset = (i) => ({ x: -sideOf(i) * 1.55, z: 1.1 })
 
-// État mutable lu à chaque image (jamais dans React : pas de rendu inutile).
 /** Touches pour tourner le regard sans souris : aucune n'est déjà prise (ZQSD, flèches, Maj, E, P, M, C, I, Espace, Échap). */
 export const LOOK_KEYS = { left: 'KeyJ', right: 'KeyL', up: 'PageUp', down: 'PageDown' }
 const LOOK_SPEED = 1.9 // radians par seconde, à sensibilité 1
@@ -93,6 +92,7 @@ export function stepLook(player, keys, dt, sensitivity = 1) {
   return true
 }
 
+// État mutable lu à chaque image (jamais dans React : pas de rendu inutile).
 export const world = {
   player: { x: START_POS.x, z: START_POS.z, yaw: 0, pitch: 0, speed: 0 },
   guide: { x: TITLE_GUIDE.x, z: TITLE_GUIDE.z },

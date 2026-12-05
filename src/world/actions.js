@@ -93,15 +93,15 @@ export function quitToTitle() {
 
 export const roomTitle = (i) => ROOMS[i]?.title ?? ''
 
-/* ---------- Interrogatoire « Humain ou IA ? » (inspectrice Kessler) ---------- */
-
-/** Ouvre l'interrogatoire (bouton du HUD, touche I, marqueur ou touche E près de l'inspectrice, menus). */
 /** Parler au guide sans clavier (bouton du HUD) : même effet que la touche E à côté de lui. */
 export function talkToGuide() {
   audio.init()
   world.talkGuide = true
 }
 
+/* ---------- Interrogatoire « Humain ou IA ? » (inspectrice Kessler) ---------- */
+
+/** Ouvre l'interrogatoire (bouton du HUD, touche I, marqueur ou touche E près de l'inspectrice, menus). */
 export function openDetective() {
   const g = useGame.getState()
   if (g.overlay === 'detective') return
