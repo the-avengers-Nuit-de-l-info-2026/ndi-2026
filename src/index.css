@@ -48,6 +48,7 @@ select {
   outline-offset: 3px;
 }
 
+.app__base { display: contents; }
 .app,
 .stage {
   position: fixed;

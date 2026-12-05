@@ -75,10 +75,16 @@ export default function App() {
     </>
   )
 
+  // Un panneau ouvert rend le fond inerte : ni focus ni clic n'y arrivent (le panneau, lui, reste hors du fond).
+  const modal = overlay !== null
+  const frozen = modal || screen === 'paused' || reading !== null
+
   if (screen === 'text' || broken) {
     return (
       <>
-        <TextMuseum onBack={broken ? null : () => setScreen('title')} notice={broken && NO_3D[broken]} />
+        <div className="app__base" inert={modal || undefined}>
+          <TextMuseum onBack={broken ? null : () => setScreen('title')} notice={broken && NO_3D[broken]} />
+        </div>
         {detective}
       </>
     )
@@ -88,26 +94,28 @@ export default function App() {
 
   return (
     <div className="app">
-      <div className="stage">
-        <SceneBoundary onError={() => setBroken('crash')}>
-          <Suspense fallback={<div className="loading">Ouverture des portes…</div>}>
-            <Scene />
-          </Suspense>
-        </SceneBoundary>
-      </div>
-      <div className={`vignette ${screen === 'playing' ? 'vignette--play' : ''}`} aria-hidden="true" />
+      <div className="app__base" inert={modal || undefined}>
+        <div className="stage" inert={frozen || undefined}>
+          <SceneBoundary onError={() => setBroken('crash')}>
+            <Suspense fallback={<div className="loading">Ouverture des portes…</div>}>
+              <Scene />
+            </Suspense>
+          </SceneBoundary>
+        </div>
+        <div className={`vignette ${screen === 'playing' ? 'vignette--play' : ''}`} aria-hidden="true" />
 
-      {screen === 'title' && overlay !== 'customize' && <TitleMenu />}
-      {screen === 'playing' && reading === null && portal === null && (
-        <>
-          <Hotspots />
-          <Hud />
-        </>
-      )}
-      {screen === 'playing' && portal !== null && <WorldHud />}
-      <GateFx />
-      {screen === 'playing' && reading !== null && <Reading />}
-      {screen === 'paused' && !overlay && <PauseMenu />}
+        {screen === 'title' && overlay !== 'customize' && <TitleMenu />}
+        {screen === 'playing' && reading === null && portal === null && (
+          <>
+            <Hotspots />
+            <Hud />
+          </>
+        )}
+        {screen === 'playing' && portal !== null && <WorldHud />}
+        <GateFx />
+        {screen === 'playing' && reading !== null && <Reading />}
+        {screen === 'paused' && !overlay && <PauseMenu />}
+      </div>
 
       {overlay === 'settings' && <SettingsSheet onClose={close} />}
       {overlay === 'customize' && <CustomizeSheet onClose={close} />}

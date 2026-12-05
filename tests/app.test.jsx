@@ -76,6 +76,15 @@ describe('application', () => {
     expect(useGame.getState().overlay).toBeNull()
   })
 
+  it('version texte : le détective ouvert rend la page inerte', async () => {
+    useGame.getState().patch({ screen: 'text' })
+    render(<App />)
+    expect(document.querySelector('.textmode').closest('[inert]')).toBeNull()
+    await act(async () => fireEvent.click(screen.getByText('Passer l’interrogatoire')))
+    expect(document.querySelector('.textmode').closest('[inert]')).toBeTruthy()
+    expect(screen.getByRole('dialog').closest('[inert]')).toBeNull()
+  })
+
   it('musée en mode texte (accessibilité) et retour', () => {
     useGame.getState().patch({ screen: 'text' })
     render(<App />)
@@ -107,6 +116,8 @@ describe('focus des panneaux (clavier)', () => {
     const dialog = document.activeElement.closest('[role="dialog"]')
     expect(dialog, 'le focus est dans un panneau').toBeTruthy()
     expect(dialog.getAttribute('aria-modal')).toBe('true')
+    const outside = [...document.querySelectorAll('button, a[href], input, textarea, select')].filter((el) => !dialog.contains(el))
+    expect(outside.filter((el) => !el.closest('[inert]')).map((el) => el.textContent || el.getAttribute('aria-label')), 'fond inerte').toEqual([])
     const list = focusables(dialog)
     list.at(-1).focus()
     fireEvent.keyDown(document.activeElement, { key: 'Tab' })
@@ -114,6 +125,7 @@ describe('focus des panneaux (clavier)', () => {
     await act(async () => fireEvent.keyDown(document.activeElement, { key: 'Escape' }))
     expect(dialog.isConnected).toBe(false)
     expect(document.activeElement).toBe(screen.getByRole('button', { name })) // la Collection rend la main au menu pause
+    expect(document.activeElement.closest('[inert]')).toBeNull()
   })
 })
 
