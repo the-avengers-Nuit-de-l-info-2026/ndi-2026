@@ -1836,6 +1836,14 @@ html[data-reduce-motion] .hotspot__thumb { animation: none; }
   inset: -15px;
   border-radius: 50%;
 }
+/* téléphone : deux années voisines ne sont qu'à 6 px l'une de l'autre, la zone ne s'étend plus qu'en hauteur
+   pour ne pas recouvrir le repère d'à côté (la touche Lecture et les flèches parcourent aussi la frise) */
+@media (max-width: 700px) {
+  .imm__dot::after {
+    inset: -15px 0;
+    border-radius: 0;
+  }
+}
 /* interrupteurs : 46 × 26 px à l'œil, zone de toucher étendue à 46 × 46 px */
 .switch {
   position: relative;

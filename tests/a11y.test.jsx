@@ -133,6 +133,8 @@ describe('feuille de style : règles d’accessibilité', () => {
     expect(parseFloat(prop('.imm__dot', 'width'))).toBe(15)
     expect(prop('.imm__dot::after', 'inset')).toBe('-15px')
     expect(prop('.imm__dot::after', 'position')).toBe('absolute')
+    // sur téléphone, la zone ne déborde plus sur les côtés : les repères voisins ne se recouvrent pas
+    expect(prop('.imm__dot::after', 'inset', '@media (max-width: 700px)')).toBe('-15px 0')
     // interrupteur : 26 px de haut, prolongé de 10 px en haut et en bas
     expect(prop('.switch', 'height')).toBe('26px')
     expect(prop('.switch::after', 'inset')).toBe('-10px 0')
