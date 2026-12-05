@@ -475,7 +475,7 @@ Pour les régénérer après un changement voulu : `TRANSCRIPTS=write npx vitest
 
 ## Preuves à fournir
 
-- [ ] Lien direct vers le chatbot sur le site en ligne : `/?detective` (absent du déploiement du 4 décembre : redéployer, puis vérifier)
+- [ ] Lien direct vers le chatbot sur le site en ligne : `/?detective` (absent du déploiement du 4 décembre) · à fournir par l’équipe : redéployer, puis vérifier le lien
 - [x] Trois transcriptions complètes : un humain, une IA (avec le verdict), une sortie en cours de route (voir « Transcriptions »)
 - [ ] Capture du bouton Quitter et de la ligne de sortie · à fournir par l’équipe (sur le site en ligne, ordinateur et téléphone)
 - [x] Tests du détective (5/12) : `npx vitest run tests/chatbot.test.js tests/chatbot-ui.test.jsx tests/chatbot-transcripts.test.js tests/detective-server.test.js` → 4 fichiers, 188 tests réussis ; `npm run coverage` : 636 tests, 94,5 % des lignes

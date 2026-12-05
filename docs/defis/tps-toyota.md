@@ -142,5 +142,6 @@ du tableau « Entrées » (le repère `kaizen:fin` marque cette fin : ne pas le 
 - [x] Lien du tableau de bord SonarCloud avec le Quality Gate vert : https://sonarcloud.io/dashboard?id=the-avengers-Nuit-de-l-info-2026_ndi-2026&branch=main (statut `OK` le 5/12, analyse automatique)
 - [ ] Ligne de l'équipe sur le classement : https://haingue.github.io/nuitdelinfo2026/ · à fournir par l’équipe après le fichier d’appel et le premier scan Toyota
 - [x] Sortie de `npm run coverage` (résumé) et artefact `coverage` de la CI : [run du 5/12 sur `main`](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/actions/runs/47506024377)
-- [ ] Graphe des commits (Insights → Commits) et sortie de la commande de régularité ci-dessus
-- [x] Ce journal Kaizen (ci-dessous)
+- [ ] Graphe des commits (Insights → Commits) · à fournir par l’équipe (capture)
+- [x] Sortie de la commande de régularité ci-dessus, sur `main`, heure de Paris, le 5/12 (une PR fusionnée en squash compte pour un commit) : 03/12 22h : 1 · 04/12 05h : 2 · 06h : 3 · 07h : 22 · 08h : 1 · 09h : 7 · 10h : 14 · 14h : 9 · 19h : 16 · 20h : 9 · 21h : 11 · 22h : 10 · 23h : 53 · 05/12 00h : 13 · 08h : 1 · 09h : 3 · 10h : 1
+- [x] Ce journal Kaizen (ci-dessus)

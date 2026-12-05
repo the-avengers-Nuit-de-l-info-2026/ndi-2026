@@ -93,5 +93,5 @@ Rien n'existe encore. Fichiers envisagés : `src/pingu/physics.js`, `src/pingu/l
 
 - [ ] Lien direct vers le mini-jeu sur le site en ligne · à fournir par l’équipe : confirmation que le défi est ouvert (date, heure, lien de la page), l’illustration de Pingu et sa licence, puis E6
 - [ ] Courte vidéo ou GIF d'une partie · à fournir par l’équipe après E6
-- [ ] Le tableau « Chaque élément HTML a un rôle de jeu », mis à jour avec ce qui est réellement implémenté · après E6, avec le lien de la PR `feat/pingu-game`
+- [ ] Le tableau « Chaque élément HTML a un rôle de jeu », mis à jour avec ce qui est réellement implémenté · à fournir par l’équipe : débloquer E6, puis le lien de la PR `feat/pingu-game`
 - [ ] Une capture de l'inspecteur du navigateur montrant que les plateformes sont de vrais éléments HTML · à fournir par l’équipe après E6
