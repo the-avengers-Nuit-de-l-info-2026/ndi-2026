@@ -75,6 +75,13 @@ export const LOOK_KEYS = { left: 'KeyJ', right: 'KeyL', up: 'PageUp', down: 'Pag
 const LOOK_SPEED = 1.9 // radians par seconde, à sensibilité 1
 const PITCH_MAX = 1.2 // même butée que la souris
 
+/** Garde l'horloge R3F croissante : suspendre puis reprendre le rendu (`frameloop`) la remet à 0, ce qui
+ * fausserait les minuteries des scènes (`clock.elapsedTime - s.lastCall`…). Renvoie la nouvelle valeur. */
+export function steadyClock(clock, last) {
+  if (clock.elapsedTime < last) clock.elapsedTime += last
+  return clock.elapsedTime
+}
+
 /** Tourne le regard au clavier : modifie `player` sur place, sans allocation (appelé à chaque image). Vrai s'il a bougé. */
 export function stepLook(player, keys, dt, sensitivity = 1) {
   const turn = (keys[LOOK_KEYS.left] ? 1 : 0) - (keys[LOOK_KEYS.right] ? 1 : 0)

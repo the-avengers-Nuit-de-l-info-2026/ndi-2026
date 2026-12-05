@@ -17,6 +17,7 @@ import {
   roomZ,
   sideOf,
   stepLook,
+  steadyClock,
   world,
 } from '../src/world/state'
 import { atBeat, band, clamp, easeInOut, easeOut, lerp, pulse, qualityScale, rng, roundRect, smooth, wrapText } from '../src/world/props/common'
@@ -186,5 +187,16 @@ describe('regard au clavier (stepLook)', () => {
     const look = Object.values(LOOK_KEYS)
     expect(new Set(look).size).toBe(look.length)
     expect(look.filter((k) => taken.includes(k))).toEqual([])
+  })
+})
+
+describe('horloge de la scène (steadyClock)', () => {
+  it('reprend où elle en était quand le rendu repart de 0, et ne touche à rien sinon', () => {
+    const clock = { elapsedTime: 0.016 } // première image après la version texte : R3F a remis l'horloge à 0
+    expect(steadyClock(clock, 300)).toBeCloseTo(300.016)
+    expect(clock.elapsedTime).toBeCloseTo(300.016)
+    clock.elapsedTime = 300.032
+    expect(steadyClock(clock, 300.016)).toBe(300.032)
+    expect(steadyClock({ elapsedTime: 0 }, 0)).toBe(0)
   })
 })
