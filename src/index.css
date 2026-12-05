@@ -912,7 +912,12 @@ body:has(.textmode) {
 .textmode__beats dt { font-family: var(--sans); font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-top: 0.6rem; }
 .textmode__beats dd { margin: 0.15rem 0 0; }
 .textmode__stat strong { color: var(--gold); }
-.textmode__people { margin: 0; padding-left: 1.2rem; }
+.textmode__people { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
+.textmode__person { display: flex; gap: 0.7rem; align-items: flex-start; }
+.textmode__person img { flex: none; border-radius: 50%; object-fit: cover; }
+.textmode__fiction { color: var(--gold); }
+.textmode__credit { display: block; color: var(--ivory-dim); }
+.textmode__credit a { color: inherit; }
 
 /* ---------- Responsive ---------- */
 

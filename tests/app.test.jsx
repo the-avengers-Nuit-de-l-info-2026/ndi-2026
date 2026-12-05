@@ -31,6 +31,7 @@ const { useGame } = await import('../src/store')
 const { world } = await import('../src/world/state')
 const { ROOMS } = await import('../src/data/rooms')
 const { tourOf } = await import('../src/data/tour')
+const { PHOTOS } = await import('../src/data/photos')
 
 beforeEach(() => {
   fake3d.fails = false
@@ -111,6 +112,31 @@ describe('version texte complète', () => {
       expect(lines).toHaveLength(st.people.length)
       st.people.forEach((p, n) => expect(lines[n].textContent).toContain(p.name))
     })
+  })
+})
+
+describe('version texte : portraits et personnages imaginaires', () => {
+  it('« personnage imaginaire » seulement sur les personnages déclarés par fiction(...)', () => {
+    useGame.getState().patch({ screen: 'text' })
+    render(<App />)
+    const articles = document.querySelectorAll('.textmode__step')
+    let fictions = 0
+    ROOMS.flatMap((r) => tourOf(r).steps).forEach((st, k) => {
+      const lines = articles[k].querySelectorAll('.textmode__people > li')
+      st.people.forEach((p, n) => {
+        expect(Boolean(lines[n].querySelector('.textmode__fiction')), p.name).toBe(p.fiction)
+        fictions += p.fiction ? 1 : 0
+      })
+    })
+    expect(fictions).toBeGreaterThan(0)
+  })
+
+  it('chaque portrait de photos.js est crédité, avec son adresse', () => {
+    useGame.getState().patch({ screen: 'text' })
+    render(<App />)
+    const links = new Set([...document.querySelectorAll('.textmode__credit a')].map((a) => a.getAttribute('href')))
+    for (const [name, ph] of Object.entries(PHOTOS)) expect(links.has(ph.url), name).toBe(true)
+    for (const img of document.querySelectorAll('.textmode__person img')) expect(img.getAttribute('alt')).toMatch(/^Portrait de /)
   })
 })
 

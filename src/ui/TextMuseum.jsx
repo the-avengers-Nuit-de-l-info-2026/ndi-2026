@@ -4,12 +4,22 @@ import { tourOf } from '../data/tour'
 import { openDetective } from '../world/actions'
 import { Btn } from './Ui'
 
-/** Une personne d'une étape, sur sa propre ligne. */
+/** Une personne d'une étape, sur sa propre ligne : portrait libre crédité, ou mention « personnage imaginaire ». */
 function Person({ p }) {
   return (
-    <li>
-      <strong>{p.name}</strong>, {p.role}
-      {p.award && ` · ${p.award}`}
+    <li className="textmode__person">
+      {p.photo && <img src={p.photo.src} alt={`Portrait de ${p.name}`} width="56" height="56" loading="lazy" />}
+      <span>
+        <strong>{p.name}</strong>, {p.role}
+        {p.award && ` · ${p.award}`}
+        {p.fiction && <em className="textmode__fiction"> (personnage imaginaire)</em>}
+        {p.photo && (
+          <small className="textmode__credit">
+            {' '}
+            Portrait : <a href={p.photo.url}>{p.photo.credit}</a>, Wikimedia Commons.
+          </small>
+        )}
+      </span>
     </li>
   )
 }
