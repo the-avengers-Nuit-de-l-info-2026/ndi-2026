@@ -47,7 +47,7 @@ ils sont corrigés par E8.
 | E1 | SonarQube Cloud : Fiabilité D → A, 7 tests sans assertion, avertissements du lint | `fix/sonar-reliability` | ✅ fusionnée : [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24) | 13 | 4 h 55 |
 | E1b | SonarQube Cloud : Sécurité C → A (une ligne de `ci.yml`) | `ci/npm-ci-ignore-scripts` | 🟢 accord reçu le 5 décembre ; **fusion humaine** | 1 | 15 min |
 | E2 | Détective hors ligne : finition du verdict et transcriptions | `fix/chatbot-verdict-reasons` | ✅ fusionnée : [#25](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/25) | 6 | 2 h 05 |
-| E3 | Accessibilité de tout le musée | `feat/a11y-museum` | ✅ fusionnée : [#26](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/26) | 16 (lot A) + 5 (lot B) | 6 h 30 + 1 h 45 |
+| E3 | Accessibilité de tout le musée | `feat/a11y-museum` | ✅ fusionnée : [#26](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/26) ; suite de revue : [#28](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/28) | 16 (lot A) + 5 (lot B) + 4 (suite) | 6 h 30 + 1 h 45 |
 | E4 | Détective : essai avec un vrai modèle | `feat/chatbot-llm` | 🔴 bloquée : fournisseur et clé | 3 | 1 h |
 | E5 | Intégration Brandak et note explicative | `style/brandak-integration` | 🔴 bloquée : lien du pack | 6 | 3 h |
 | E6 | Mini-jeu Pingu en HTML | `feat/pingu-game` | 🔴 bloquée : défi encore ouvert ? | 8 | 4 h |
@@ -349,6 +349,21 @@ lecteur d'écran (NVDA, VoiceOver, TalkBack) : à faire par l'équipe.
 **Dépendances.** E2 fusionnée (`Menus.jsx`, `index.css`). Changement de structure prévu : `TextMuseum` quitte
 `src/App.jsx` pour `src/ui/TextMuseum.jsx`, et un module `src/ui/a11y.js` apparaît.
 **Estimation : lot A 6 h 30, lot B 1 h 45.**
+
+### Suite de revue · ✅ fusionnée : [#28](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/28)
+
+La revue automatique de #26 avait laissé 4 constats `MINOR`, non bloquants. Ils sont corrigés après coup, un commit
+et un test chacun, sur `fix/a11y-minor-findings`. Revue de #28 : 0 constat ; CI et SonarQube Cloud verts.
+
+| # | Constat de la revue de #26 | Correction | Commit |
+| --- | --- | --- | --- |
+| 3.22 | « Réduire les animations » ne se décoche pas quand le système l'impose (le réglage et la préférence du système sont combinés par un « ou ») | L'interrupteur s'affiche coché et verrouillé (`aria-disabled`), avec la note « Imposé par votre système… » liée par `aria-describedby` ; le réglage de l'utilisateur n'est pas modifié | `e092198` |
+| 3.23 | Complexité cognitive de l'effet de `useDialog` (~16, règle S3776) | `focusInto` et `trapTab` sortis de l'effet, exportés et testés seuls | `9cc8696` |
+| 3.24 | `.imm__dot::after { inset: -15px }` : sur 360 px, deux années voisines sont à ~6 px et les zones de toucher se recouvrent | Sous 700 px, la zone ne s'étend plus qu'en hauteur (`inset: -15px 0`, 45 px de haut) | `a2ac615` |
+| 3.25 | Espaces insécables manquantes dans les libellés visibles ajoutés par #26 | U+00A0 avant `:` et `?` et dans « » (onglet Commandes, note de qualité, essai de la voix, invite de l'inspectrice, avis « pas de 3D », version texte) ; libellés `aria-*` et textes réservés aux lecteurs d'écran inchangés | `06045e6` |
+
+**Mesuré sur `main` (`29b778e`).** 644 → 650 tests ; lignes 94,52 % → 94,53 % ; branches 85,33 % → 85,36 % ;
+lint 0 erreur, 132 avertissements (inchangé). Journal Kaizen : [#29](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/29).
 
 ---
 
