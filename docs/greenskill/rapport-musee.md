@@ -1,6 +1,6 @@
 # 🌱 Rapport GreenSkill · Musée de l'Avenir 2046
 
-**Mode** : correction · **Périmètre** : `src/ server/ public/ blender/` · **Date** : 2026-12-04
+**Mode** : correction · **Périmètre** : `src/ server/ public/ blender/` · **Date** : 2026-12-04 · 3e passe (lecture seule) : 2026-12-05
 **Commandes** : 1re passe `/greenskill-analyser src server public blender --fix` (§1 à §7) ;
 2e passe `/greenskill-analyser src server public`, puis `--fix src/world` (§6 mis à jour, §8, §9, PR #11)
 
@@ -189,14 +189,15 @@ que la salle ne change pas ; personne ne modifie `tour.years` (`WorldHud` le lit
 
 | Règle | Emplacement | Raison |
 | --- | --- | --- |
-| GS-R3F-005 | `src/world/RoomWorld.jsx:991` | branche de commande d'interface (« recommencer », un clic), pas chaque image |
+| GS-R3F-005 | `src/world/RoomWorld.jsx:983` | branche de commande d'interface (« recommencer », un clic), pas chaque image |
 | GS-R3F-005 | `src/dev/PropGallery.jsx:26` | outil de dev, appelé seulement au changement de temps |
 | GS-R3F-005 | `src/world/Guide.jsx` (`setObj`) | 1re passe : ne notifie zustand que si l'objectif change (plus signalé depuis le découpage par phase) |
-| GS-R3F-006 | `src/dev/PropGallery.jsx:61`, `PropSheet.jsx:28` | outils de dev, props du `<Canvas>` lues au montage |
+| GS-R3F-006 | `src/dev/PropGallery.jsx:66`, `PropSheet.jsx:28` | outils de dev, props du `<Canvas>` lues au montage |
 | GS-PY-001 | `blender/build_*.py` (render, read_factory_settings) | un rendu / une réinitialisation par fichier : normal |
 | GS-GEN-002 | `blender/compress_avatars.mjs` ×2 | script de build ; tableaux de 3 et 5 éléments |
 | GS-GEN-002 | `src/world/GuideModel.jsx` (`rig.blink`) | marqué `greenskill-ignore` : une seule fois, dans `useMemo` |
 | GS-GEN-002 / GS-GEN-005 | 17 + 4 constats 🟡 (`env/*`, `props/*`, `data/*`, `ui/*`) | collections petites (< 50) ou calculs faits une fois au chargement |
+| GS-GEN-002 / GS-GEN-005 | `src/chatbot/*` ×6, `server/detective.js` ×1 | 5 à 8 réponses par partie, quelques blocs par réponse de modèle : collections minuscules, une fois par réponse |
 
 1re passe, `RoomWorld.jsx` (`years`) : écarté car protégé par un test de changement ; la 2e passe l'a quand
 même corrigé (§9), puisque le tableau était recréé à chaque changement d'année.
@@ -234,3 +235,22 @@ même corrigé (§9), puisque le tableau était recréé à chaque changement d'
 - Application complète sur la branche : accueil, puis un monde ouvert à une étape (`/?world=ecole&step=0`) :
   aucune erreur JavaScript, les 9 glb servis (200), guide et frise des années affichés. Seule erreur : 502 du
   serveur de voix local, absent ici, comme prévu.
+
+## 3e passe · 2026-12-05 (code de la nuit : PR #24, #25, #26)
+
+**Commande** : `node .claude/skills/greenskill-analyser/scripts/scan.mjs src server` (rapport seulement, aucun correctif).
+
+| `src server` | `main` avant les PR (`c84808e`) | Après les PR (`fa084a9`) |
+| --- | --- | --- |
+| Fichiers analysés | 55 | 63 |
+| Score vert | 97/100 | 97/100 |
+| 🔴 élevé | 2 | 2 |
+| 🟠 moyen | 0 | 0 |
+| 🟡 faible | 30 | 28 |
+
+- **Aucun nouveau constat**, y compris dans les fichiers ajoutés cette nuit (`src/ui/a11y.js`, `src/ui/TextMuseum.jsx`, `src/webgl.js`…).
+- **2 🟡 disparus** ([#25](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/25)) : `src/chatbot/provider.js` (mots interdits indexés dans un `Set`) et `src/chatbot/engine.js` (boucle `some` remplacée par `fillReasons`).
+- **Relu à la main** (le scanner ne le voit pas) : `stepLook` et `steadyClock` (`src/world/state.js`), appelés à chaque image, n’allouent rien. La version texte ouverte depuis la pause suspend le rendu 3D (`frameloop="never"`, `src/Scene.jsx`) : aucune image dessinée pendant la lecture.
+- Les 2 🔴 restent des faux positifs (`RoomWorld.jsx:983`, « recommencer » ; `PropGallery.jsx:26`, outil de dev).
+- Auto-test : 4/4 fixtures ok · micro-benchmark : 17 620 → 114 Ko alloués/min, 52,64 → 2,58 ms CPU/min, résultats identiques.
+- `npm run lint` : 0 erreur, 132 avertissements · `npm run coverage` : 636/636 tests · `npm run build` : ok.

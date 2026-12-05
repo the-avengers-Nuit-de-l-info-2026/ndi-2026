@@ -54,18 +54,19 @@ La skill est un livrable noté : on ne la modifie pas sans accord de l'équipe.
 
 ## Statut
 
-🟢 **Fait.** Deux passes appliquées et fusionnées (PR [#4](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/4), [#7](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/7), [#9](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/9), [#11](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/11)).
+🟢 **Fait.** Deux passes appliquées et fusionnées (PR [#4](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/4), [#7](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/7), [#9](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/9), [#11](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/11)). Troisième passe (lecture seule) le 5 décembre 2026 sur le code de la nuit : aucun nouveau constat.
 
 ## Reste à faire
 
-- [ ] Relancer la skill sur le code des nouveaux défis (chatbot, designs Brandak, mini-jeu) avant la fin de la nuit
-- [ ] Ajouter au rapport une ligne par nouvelle passe
+- [x] Relancer la skill sur le code des nouveaux défis : chatbot et accessibilité (PR #24 à #26) scannés le 5 décembre 2026, aucun nouveau constat
+- [ ] La relancer sur les designs Brandak et le mini-jeu quand ils seront intégrés
+- [x] Ajouter au rapport une ligne par nouvelle passe ([3e passe](../greenskill/rapport-musee.md#3e-passe--2026-12-05-code-de-la-nuit--pr-24-25-26))
 
 ## Preuves à fournir
 
-- [ ] Lien vers la skill et vers le rapport (ci-dessus)
-- [ ] Démonstration de la commande et du déclenchement en langage naturel (capture ou courte vidéo)
-- [ ] Sortie de l'auto-test et du micro-benchmark :
+- [x] Lien vers la skill et vers le rapport (ci-dessus)
+- [ ] Démonstration de la commande et du déclenchement en langage naturel (capture ou courte vidéo) · à fournir par l’équipe
+- [x] Sortie de l'auto-test et du micro-benchmark (5/12 : 4/4 fixtures ok ; 17 620 → 114 Ko alloués/min, résultats identiques ; scanner `src server public --min=medium` : 97/100, 🔴 2 faux positifs vérifiés, 🟠 0) :
 
 ```bash
 node .claude/skills/greenskill-analyser/tests/selftest.mjs
