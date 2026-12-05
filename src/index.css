@@ -900,6 +900,13 @@ kbd {
 body:has(.textmode) {
   overflow: auto;
 }
+/* version texte ouverte depuis la pause : elle couvre la visite figée */
+.textlayer {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: var(--bg);
+}
 .textmode h1,
 .textmode h2 {
   font-family: var(--display);

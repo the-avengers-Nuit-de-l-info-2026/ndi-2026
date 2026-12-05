@@ -5,7 +5,7 @@ import { DEFAULT_PROFILE, useGame, useSettings } from '../store'
 import { ROMAN, ROOMS } from '../data/rooms'
 import { PHOTOS } from '../data/photos'
 import { GUIDE_NAME, voiceTest } from '../data/script'
-import { openDetective, quitToTitle, resume, startGame } from '../world/actions'
+import { openDetective, openText, quitToTitle, resume, startGame } from '../world/actions'
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
 import { tick } from './feedback'
 import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field } from './Ui'
@@ -35,7 +35,6 @@ const voiceInfo = (engine) => VOICE_ENGINES[engine] ?? VOICE_ENGINES.browser
 export function TitleMenu() {
   const root = useRef(null)
   const setOverlay = useGame((s) => s.setOverlay)
-  const setScreen = useGame((s) => s.setScreen)
   const engine = useGame((s) => s.voiceEngine)
   const [visits, setVisits] = useState(null)
   const reduce = useReducedMotion()
@@ -80,7 +79,7 @@ export function TitleMenu() {
         <Btn onClick={() => setOverlay('wishes')}>Vœux pour 2046</Btn>
         <Btn onClick={openDetective}>Humain ou IA ?</Btn>
         <Btn onClick={() => setOverlay('settings')}>Paramètres</Btn>
-        <Btn onClick={() => setScreen('text')}>Version texte accessible</Btn>
+        <Btn onClick={openText}>Version texte accessible</Btn>
         <Btn onClick={() => setOverlay('credits')}>Crédits</Btn>
       </nav>
       <p className="title__status">
@@ -100,7 +99,6 @@ export function TitleMenu() {
 
 export function PauseMenu() {
   const setOverlay = useGame((s) => s.setOverlay)
-  const setScreen = useGame((s) => s.setScreen)
   const dialog = useDialog()
   return (
     <div className="pause" role="dialog" aria-modal="true" aria-label="Menu pause" ref={dialog}>
@@ -114,7 +112,7 @@ export function PauseMenu() {
           <Btn onClick={openDetective}>Humain ou IA ?</Btn>
           <Btn onClick={() => setOverlay('customize')}>Personnaliser</Btn>
           <Btn onClick={() => setOverlay('settings')}>Paramètres</Btn>
-          <Btn onClick={() => setScreen('text')}>Version texte accessible</Btn>
+          <Btn onClick={openText}>Version texte accessible</Btn>
           <Btn onClick={quitToTitle}>Quitter vers le menu</Btn>
         </div>
       </div>

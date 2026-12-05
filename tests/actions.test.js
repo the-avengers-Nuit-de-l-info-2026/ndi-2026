@@ -22,6 +22,20 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('cycle de partie', () => {
+  it('version texte : le retour ramène à l’écran d’où on l’a ouverte', () => {
+    actions.openText()
+    expect(useGame.getState()).toMatchObject({ screen: 'text', textBack: 'title' })
+    actions.closeText()
+    expect(useGame.getState().screen).toBe('title')
+
+    actions.startGame()
+    actions.pause()
+    actions.openText()
+    expect(useGame.getState()).toMatchObject({ screen: 'text', textBack: 'paused' })
+    actions.closeText()
+    expect(useGame.getState()).toMatchObject({ screen: 'paused', textBack: 'title' })
+  })
+
   it('démarre, met en pause, reprend et revient au titre', () => {
     actions.startGame()
     expect(useGame.getState().screen).toBe('playing')

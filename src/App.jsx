@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react'
 import { useGame } from './store'
-import { closeDetective, resume } from './world/actions'
+import { closeDetective, closeText, resume } from './world/actions'
 import { hasWebGL } from './webgl'
 import { Hud, Reading } from './ui/Hud'
 import { GateFx, WorldHud } from './ui/WorldHud'
@@ -50,7 +50,7 @@ export default function App() {
   const reading = useGame((s) => s.reading)
   const portal = useGame((s) => s.portal)
   const setOverlay = useGame((s) => s.setOverlay)
-  const setScreen = useGame((s) => s.setScreen)
+  const textBack = useGame((s) => s.textBack)
   useMotionFlag() // réglage « réduire les animations » ou préférence du système → html[data-reduce-motion]
   const [broken, setBroken] = useState(() => (hasWebGL() ? null : 'webgl')) // raison pour laquelle la 3D est indisponible
 
@@ -68,7 +68,7 @@ export default function App() {
   // Liens directs : https://…/?detective (le chatbot), https://…/?text (la version texte)
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
-    if (q.has('text')) useGame.getState().patch({ screen: 'text' })
+    if (q.has('text')) useGame.getState().patch({ screen: 'text', textBack: 'title' })
     if (q.has('detective')) useGame.getState().patch({ overlay: 'detective' })
   }, [])
 
@@ -86,13 +86,15 @@ export default function App() {
 
   // Un panneau ouvert rend le fond inerte : ni focus ni clic n'y arrivent (le panneau, lui, reste hors du fond).
   const modal = overlay !== null
-  const frozen = modal || screen === 'paused' || reading !== null
+  // Version texte ouverte depuis la pause : la visite reste montée (figée) sous la lecture, pour y revenir telle quelle.
+  const overVisit = screen === 'text' && textBack === 'paused'
+  const frozen = modal || overVisit || screen === 'paused' || reading !== null
 
-  if (screen === 'text' || broken) {
+  if ((screen === 'text' && !overVisit) || broken) {
     return (
       <>
         <div className="app__base" inert={modal || undefined}>
-          <TextMuseum onBack={broken ? null : () => setScreen('title')} notice={broken && NO_3D[broken]} />
+          <TextMuseum onBack={broken ? null : closeText} notice={broken && NO_3D[broken]} />
         </div>
         {detective}
       </>
@@ -103,7 +105,7 @@ export default function App() {
 
   return (
     <main className="app" aria-label="Musée de l’Avenir">
-      <div className="app__base" inert={modal || undefined}>
+      <div className="app__base" inert={modal || overVisit || undefined}>
         {/* la scène 3D n'a rien à lire : les lecteurs d'écran passent par les boutons et la version texte */}
         <div className="stage" inert={frozen || undefined} aria-hidden="true">
           <SceneBoundary onError={() => setBroken('crash')}>
@@ -127,6 +129,11 @@ export default function App() {
         {screen === 'paused' && !overlay && <PauseMenu />}
       </div>
 
+      {overVisit && (
+        <div className="textlayer" inert={modal || undefined}>
+          <TextMuseum onBack={closeText} />
+        </div>
+      )}
       {overlay === 'settings' && <SettingsSheet onClose={close} />}
       {overlay === 'customize' && <CustomizeSheet onClose={close} />}
       {overlay === 'collection' && <CollectionSheet onClose={close} />}

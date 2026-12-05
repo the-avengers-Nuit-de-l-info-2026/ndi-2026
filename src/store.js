@@ -66,6 +66,7 @@ export const useSettings = create(
 /** État de la partie en cours (non sauvegardé). */
 export const useGame = create((set) => ({
   screen: 'title', // title | playing | paused | text
+  textBack: 'title', // écran où ramène le retour de la version texte (title | paused)
   overlay: null, // settings | customize | credits | collection | wishes | detective | null
   reading: null, // index de la salle ouverte en lecture plein écran
   seen: [], // salles vues

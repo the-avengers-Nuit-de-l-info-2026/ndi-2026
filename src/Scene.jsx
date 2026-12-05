@@ -381,6 +381,7 @@ const SPARKLES = { low: 30, medium: 80, high: 140 }
 export default function Scene() {
   const quality = useSettings((s) => s.quality)
   const portal = useGame((s) => s.portal)
+  const asText = useGame((s) => s.screen === 'text') // version texte par-dessus la visite : rien à dessiner
   const reduce = useReducedMotion()
   // Précharge les mondes quand le navigateur est libre, pour qu'un portail s'ouvre sans attente.
   useEffect(() => {
@@ -391,6 +392,7 @@ export default function Scene() {
   const sparkles = SPARKLES[quality] ?? SPARKLES.high
   return (
     <Canvas
+      frameloop={asText ? 'never' : 'always'}
       dpr={dpr}
       camera={{ fov: 70, near: 0.1, far: 200, position: [-0.2, 1.55, 7.2 + TITLE_SHIFT] }}
       gl={{ antialias: quality !== 'low', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}

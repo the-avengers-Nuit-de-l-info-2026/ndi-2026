@@ -69,6 +69,18 @@ export function startGame() {
   countVisit()
 }
 
+/** Ouvre la version texte. Depuis la pause, la visite reste en place pour y revenir telle quelle. */
+export function openText() {
+  const g = useGame.getState()
+  g.patch({ screen: 'text', textBack: g.screen === 'paused' ? 'paused' : 'title' })
+}
+
+/** Quitte la version texte vers l'écran d'où on l'a ouverte. */
+export function closeText() {
+  const g = useGame.getState()
+  g.patch({ screen: g.textBack, textBack: 'title' })
+}
+
 export function quitToTitle() {
   audio.stopVoice()
   releaseLock()

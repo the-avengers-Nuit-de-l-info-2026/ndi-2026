@@ -93,6 +93,26 @@ describe('application', () => {
     fireEvent.click(screen.getByText(/Retour au musée 3D/))
     expect(useGame.getState().screen).toBe('title')
   })
+
+  it('version texte ouverte depuis la pause : le retour rend la visite figée, intacte', async () => {
+    useGame.getState().newRun()
+    useGame.getState().patch({ screen: 'paused', seen: [0, 2] })
+    const runId = useGame.getState().runId
+    render(<App />)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Version texte accessible' })))
+    // la visite reste montée sous la lecture, mais inerte ; la version texte la couvre
+    expect(document.querySelector('.stage')).toBeTruthy()
+    expect(document.querySelector('.app__base').hasAttribute('inert')).toBe(true)
+    expect(document.querySelector('.textlayer .textmode')).toBeTruthy()
+    expect(document.querySelector('.textlayer').hasAttribute('inert')).toBe(false)
+    await act(async () => fireEvent.click(screen.getByText(/Retour au musée 3D/)))
+    const g = useGame.getState()
+    expect(g.screen).toBe('paused')
+    expect(g.seen).toEqual([0, 2])
+    expect(g.runId).toBe(runId)
+    expect(screen.getByRole('dialog', { name: 'Menu pause' })).toBeTruthy()
+    expect(document.querySelector('.textlayer')).toBeNull()
+  })
 })
 
 describe('focus des panneaux (clavier)', () => {
