@@ -4,7 +4,7 @@ import Humanoid, { GUIDE_LOOK } from './Humanoid'
 import { audio } from '../audio'
 import { useGame, useSettings } from '../store'
 
-import { callLine, farewell, greeting, narration } from '../data/script'
+import { DEFAULT_NAME, callLine, farewell, greeting, narration } from '../data/script'
 import { ATRIUM, N, TITLE_GUIDE, guideStop, world } from './state'
 
 const SPEED = 1.9
@@ -25,7 +25,7 @@ const fresh = () => ({
   talk: 0,
 })
 
-const visitorName = () => useSettings.getState().profile.name || 'Voyageur'
+const visitorName = () => useSettings.getState().profile.name || DEFAULT_NAME
 /** Tourne le guide vers (tx, tz), en douceur (k : vivacité). */
 function turn(c, tx, tz, k = 6) {
   const s = c.s
@@ -59,7 +59,7 @@ const PHASES = {
     s.timer -= c.dt
     if (s.timer <= 0) {
       s.phase = 'greeting'
-      c.say(greeting(visitorName()), () => (s.phase = 'go'))
+      c.say(greeting(visitorName()), () => (s.phase = 'go'), greeting())
     }
   },
   greeting: faceVisitor,
@@ -128,10 +128,11 @@ const PHASES = {
   farewell(c) {
     const { s } = c
     s.phase = 'farewelling'
-    c.say(farewell(visitorName()), () => {
+    const done = () => {
       s.phase = 'free'
       useGame.getState().patch({ tourDone: true, objective: 'Visite terminée · explorez librement' })
-    })
+    }
+    c.say(farewell(visitorName()), done, farewell())
   },
   farewelling: faceVisitor,
 }
@@ -170,8 +171,7 @@ export default function Guide() {
     if (runId > 0) {
       S.current.phase = 'greet'
       S.current.timer = 1.4
-      const name = useSettings.getState().profile.name || 'Voyageur'
-      audio.prefetch(greeting(name))
+      audio.prefetch(greeting(visitorName()), greeting())
       audio.prefetch(narration(0))
     }
   }, [runId])
@@ -181,14 +181,15 @@ export default function Guide() {
     if (useGame.getState().objective !== text) useGame.getState().patch({ objective: text })
   }
 
-  const say = (text, done) => {
+  // alt : version de la réplique sans le prénom du visiteur, la seule enregistrée pour un prénom choisi
+  const say = (text, done, alt) => {
     const s = S.current
     const id = ++s.speakId
     s.speaking = true
     const g = useGame.getState()
     g.patch({ subtitle: { text, p: 0 } })
     audio
-      .speak(text, { onProgress: (p) => useGame.getState().patch({ subtitle: { text, p } }) })
+      .speak(text, { alt, onProgress: (p) => useGame.getState().patch({ subtitle: { text, p } }) })
       .then((r) => {
         if (id !== s.speakId) return
         s.speaking = false

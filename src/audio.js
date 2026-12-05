@@ -1,8 +1,12 @@
+import { voiceKey } from './data/script'
 import { useGame, useSettings } from './store'
 
-// Moteur audio 100 % procédural (aucun fichier à télécharger) :
-// musique d'ambiance, pas, clics d'interface, et voix du guide (ElevenLabs via /api/tts,
-// avec la synthèse vocale du navigateur en secours).
+// Moteur audio : musique d'ambiance, pas et clics d'interface 100 % procéduraux, et voix du guide.
+// La voix vient, dans l'ordre : d'ElevenLabs via /api/tts (serveur local), des répliques enregistrées
+// de public/voice/ (les mêmes sur tous les appareils), puis de la synthèse vocale du navigateur.
+
+const VOICE_DIR = '/voice'
+const CACHE_MAX = 24 // répliques gardées en mémoire (mp3 compressés, environ 1 Mo au plus)
 
 const CHORDS = [
   [146.83, 220.0, 261.63, 329.63], // Dm
@@ -23,7 +27,9 @@ class AudioEngine {
   chordTimer = null
   bellTimer = null
   musicOn = false
-  audioEl = null
+  clip = null
+  catalog = null
+  probe = null
   speaking = false
   usingBrowserVoice = false
   token = 0
@@ -68,18 +74,25 @@ class AudioEngine {
     this.musicBus.gain.setTargetAtTime(s.music * 0.6, t, 0.1)
     this.sfxBus.gain.setTargetAtTime(s.sfx, t, 0.05)
     this.voiceBus.gain.setTargetAtTime(s.voice, t, 0.05)
-    if (this.audioEl) this.audioEl.volume = 1
   }
 
-  async fetchStatus() {
+  /** Cherche, une seule fois, quelle voix est disponible (serveur local, enregistrements ou navigateur). */
+  fetchStatus() {
+    this.probe ??= this.detect()
+    return this.probe
+  }
+
+  async detect() {
     try {
       const r = await fetch('/api/status')
       this.status = await r.json()
-      useGame.getState().patch({ voiceEngine: this.status.elevenlabs ? 'elevenlabs' : 'browser' })
     } catch {
       this.status = { elevenlabs: false }
-      useGame.getState().patch({ voiceEngine: 'browser' })
     }
+    let voiceEngine = 'browser'
+    if (this.status.elevenlabs) voiceEngine = 'elevenlabs'
+    else if ((await this.recordings()).size) voiceEngine = 'recorded'
+    useGame.getState().patch({ voiceEngine })
   }
 
   /* ---------- Musique ---------- */
@@ -259,40 +272,107 @@ class AudioEngine {
     return this.status?.elevenlabs
   }
 
-  async load(text) {
-    if (this.cache.has(text)) return this.cache.get(text)
+  /** Réplique synthétisée par ElevenLabs (mp3). */
+  async tts(text) {
     const r = await fetch('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     })
     if (!r.ok) throw new Error(`tts ${r.status}`)
-    const url = URL.createObjectURL(await r.blob())
-    this.cache.set(text, url)
-    return url
+    return { engine: 'elevenlabs', data: await r.arrayBuffer() }
   }
 
-  /** Précharge une réplique pour éviter l'attente (ElevenLabs uniquement). */
-  prefetch(text) {
-    if (this.voiceReady() && !this.cache.has(text)) this.load(text).catch(() => {})
+  /**
+   * mp3 d'une réplique et son moteur : ElevenLabs (serveur local), sinon l'enregistrement de public/voice/,
+   * sinon null. Les dernières répliques restent en mémoire, encore compressées, pour la relecture et le préchargement.
+   */
+  async load(text, alt) {
+    if (this.cache.has(text)) return this.cache.get(text)
+    if (this.status === null) await this.fetchStatus()
+    let found = this.voiceReady() ? await this.tts(text).catch(() => null) : null
+    if (!found) {
+      const url = await this.recorded(text, alt)
+      if (url) found = { engine: 'recorded', data: await (await fetch(url)).arrayBuffer() }
+    }
+    if (found) {
+      this.cache.set(text, found)
+      if (this.cache.size > CACHE_MAX) this.cache.delete(this.cache.keys().next().value)
+    }
+    return found
+  }
+
+  /** Précharge une réplique (et, à défaut, sa variante `alt`) pour que le guide parle sans attendre. */
+  prefetch(text, alt) {
+    this.load(text, alt).catch(() => {})
+  }
+
+  /** Catalogue des répliques enregistrées (clé → fichier), lu une seule fois. Vide s'il est absent. */
+  recordings() {
+    this.catalog ??= fetch(`${VOICE_DIR}/index.json`)
+      .then((r) => r.json())
+      .then((d) => new Map(Object.entries(d.lines)))
+      .catch(() => new Map())
+    return this.catalog
+  }
+
+  /** Adresse de l'enregistrement d'une réplique, ou de sa variante `alt`, sinon null. */
+  async recorded(text, alt) {
+    const lines = await this.recordings()
+    const file = lines.get(voiceKey(text)) ?? (alt ? lines.get(voiceKey(alt)) : null)
+    return file ? `${VOICE_DIR}/${file}` : null
+  }
+
+  /** Son décodé d'une réplique et son moteur, ou null s'il n'y a ni serveur de voix ni enregistrement lisible. */
+  async clipFor(text, alt) {
+    try {
+      const found = await this.load(text, alt)
+      if (!found) return null
+      // decodeAudioData vide le tampon qu'on lui confie : on lui donne une copie, le cache garde l'original
+      const buffer = await new Promise((ok, ko) => this.ctx.decodeAudioData(found.data.slice(0), ok, ko))
+      return { engine: found.engine, buffer }
+    } catch {
+      return null
+    }
+  }
+
+  /** Lance (ou relance après une pause) la source Web Audio de la réplique en cours. */
+  startClip() {
+    const c = this.clip
+    if (!c || c.src) return
+    const src = this.ctx.createBufferSource()
+    src.buffer = c.buffer
+    src.connect(this.voiceBus)
+    src.onended = () => c.src === src && c.ended()
+    c.t0 = this.ctx.currentTime - c.at
+    c.src = src
+    src.start(0, c.at)
+  }
+
+  /** Coupe la source en retenant sa position : une source Web Audio ne se met pas en pause. */
+  haltClip() {
+    const c = this.clip
+    if (!c?.src) return
+    c.at = this.ctx.currentTime - c.t0
+    const src = c.src
+    c.src = null
+    src.stop()
   }
 
   stopVoice() {
     this.token++
     this.speaking = false
-    if (this.audioEl) {
-      this.audioEl.pause()
-      this.audioEl = null
-    }
+    this.haltClip()
+    this.clip = null
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
   }
 
   pauseVoice() {
-    this.audioEl?.pause()
+    this.haltClip()
     if (this.usingBrowserVoice && 'speechSynthesis' in window) window.speechSynthesis.pause()
   }
   resumeVoice() {
-    this.audioEl?.play().catch(() => {})
+    this.startClip()
     if (this.usingBrowserVoice && 'speechSynthesis' in window) window.speechSynthesis.resume()
   }
 
@@ -322,53 +402,45 @@ class AudioEngine {
   /**
    * Dit une phrase. Résout 'ended' ou 'cancelled'.
    * onProgress(p) reçoit l'avancement 0..1 (pour les sous-titres).
+   * alt : texte équivalent dont l'enregistrement convient aussi (la salutation sans le prénom du visiteur).
    */
-  async speak(text, { onProgress } = {}) {
+  async speak(text, { onProgress, alt } = {}) {
     this.init()
     this.stopVoice()
     const token = this.token
-    let url = null
-    if (this.voiceReady() !== false) {
-      if (this.status === null) await this.fetchStatus()
-      if (this.voiceReady()) {
-        try {
-          url = await this.load(text)
-        } catch {
-          url = null
-        }
-      }
-    }
+    const clip = await this.clipFor(text, alt)
     if (token !== this.token) return 'cancelled'
-    return url ? this.playUrl(url, token, onProgress) : this.playBrowser(text, token, onProgress)
+    return clip ? this.playClip(clip, token, onProgress) : this.playBrowser(text, token, onProgress)
   }
 
-  playUrl(url, token, onProgress) {
+  /**
+   * Lit un son décodé sur le bus de la voix : il suit les volumes, anime la bouche du guide (analyseur)
+   * et, passant par le contexte audio déjà débloqué par un geste, il joue aussi sur iOS.
+   */
+  playClip({ buffer, engine }, token, onProgress) {
     return new Promise((resolve) => {
-      const a = new Audio(url)
-      this.audioEl = a
       this.usingBrowserVoice = false
-      useGame.getState().patch({ voiceEngine: 'elevenlabs' })
-      if (!a._src) {
-        const node = this.ctx.createMediaElementSource(a)
-        node.connect(this.voiceBus)
-        a._src = node
-      }
+      useGame.getState().patch({ voiceEngine: engine })
       this.speaking = true
+      const clip = { buffer, at: 0, t0: 0, src: null }
       const done = (r) => {
-        if (token === this.token) this.speaking = false
+        if (token === this.token) {
+          this.speaking = false
+          this.clip = null
+        }
         clearInterval(timer)
         resolve(r)
       }
       const timer = setInterval(() => {
         if (token !== this.token) return done('cancelled')
-        if (a.duration && onProgress) onProgress(a.currentTime / a.duration)
+        if (clip.src) onProgress?.(Math.min(1, (this.ctx.currentTime - clip.t0) / buffer.duration))
       }, 120)
-      a.onended = () => {
+      clip.ended = () => {
         onProgress?.(1)
         done('ended')
       }
-      a.onerror = () => done('cancelled')
-      a.play().catch(() => done('cancelled'))
+      this.clip = clip
+      this.startClip()
     })
   }
 

@@ -28,6 +28,7 @@ flowchart LR
   end
   AUDIO -- "POST /api/tts (local)" --> SRV["server/<br/>127.0.0.1:8787"]
   SRV -- "clé côté serveur" --> EL["ElevenLabs"]
+  AUDIO -- "répliques enregistrées" --> REC["public/voice/<br/>mp3 + index.json"]
   AUDIO -. "secours" .-> TTS["Voix du navigateur"]
   BACK -- "SDK lite" --> FS[("Cloud Firestore<br/>counters · wishes")]
   UI --> BACK
@@ -78,15 +79,19 @@ sequenceDiagram
   participant A as audio.speak()
   participant S as server/ (local)
   participant E as ElevenLabs
+  participant R as public/voice/
   participant N as Voix du navigateur
-  G->>A: texte + onProgress
+  G->>A: texte + onProgress (+ alt)
   A->>S: GET /api/status
   alt serveur local avec clé
     A->>S: POST /api/tts { text }
     S->>S: cache disque (SHA-256 voix|modèle|texte)
     S->>E: seulement si absent du cache
     S-->>A: audio/mpeg
-  else pas de serveur ou pas de clé (site en ligne)
+  else réplique enregistrée (site en ligne)
+    A->>R: index.json (une fois), puis le mp3 de la réplique
+    R-->>A: audio/mpeg
+  else texte sans enregistrement
     A->>N: speechSynthesis (voix française)
   end
   A-->>G: avancement 0..1 → sous-titres (useGame.subtitle)
@@ -96,8 +101,21 @@ sequenceDiagram
   uniquement. Vite lui transmet `/api/*` en développement (`vite.config.js`).
 - `server/voice.js` contient la logique pure (validation, limite de 1 200 caractères, corps limité à 16 ko,
   choix de la voix, réponses HTTP). Elle est testée sans réseau par `tests/voice-server.test.js`.
-- **Le serveur n'est pas déployé.** Sur le site en ligne, `/api/status` ne répond pas en JSON, donc la voix du
-  navigateur prend le relais. Toute fonction qui dépend de `server/` doit avoir un mode sans serveur.
+- **Le serveur n'est pas déployé.** Sur le site en ligne, `/api/status` ne répond pas en JSON : le guide lit alors
+  ses **répliques enregistrées**, les mêmes sur tous les appareils. Toute fonction qui dépend de `server/` doit
+  avoir un mode sans serveur.
+- **Répliques enregistrées.** `src/data/voice.js` liste tout ce que dit le guide (272 répliques). `npm run voix`
+  (`server/record-cli.js`, logique pure dans `server/record.js`) les synthétise avec Piper, les encode en mp3 mono
+  32 kbit/s et écrit `public/voice/index.json` (clé `voiceKey(texte)` → fichier). Le nom du fichier dépend de la
+  voix et du texte prononcé : un changement de prononciation ne laisse jamais un cache périmé.
+  `LEXICON` (`server/record.js`) corrige ce que la synthèse lit mal (sigles, chiffres romains) sans toucher au
+  texte affiché. `tests/voice-record.test.js` échoue si une réplique n'a pas son fichier.
+- **Lecture.** ElevenLabs comme les enregistrements sont décodés puis joués par Web Audio sur le bus de la voix :
+  mêmes volumes, même analyseur pour la bouche du guide, et pas de blocage de lecture automatique sur iOS (le
+  contexte audio est débloqué par le premier geste). La pause retient la position et relance une source.
+- **Prénom du visiteur.** La salutation et l'adieu sont enregistrés avec « Voyageur » et sans prénom ; pour un
+  prénom choisi, `alt` désigne la version sans prénom. Le sous-titre, lui, garde le prénom.
+- La voix du navigateur ne sert plus qu'aux textes sans enregistrement (répliques de l'inspectrice).
 - Le même serveur porte `/api/detective` (`server/detective.js`, testé par `tests/detective-server.test.js`) : avec
   un modèle réglé dans `.env` (gratuit : Ollama, Groq, Gemini, OpenRouter ; ou Claude), il écrit les répliques de
   l'inspectrice du jeu « Humain ou IA ? ». Sans serveur ou sans modèle réglé, le moteur hors ligne de `src/chatbot/` répond seul
