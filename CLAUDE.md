@@ -46,7 +46,7 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 
 | Path | Role |
 | --- | --- |
-| `src/main.jsx` · `src/App.jsx` | Entry + dev shortcuts · screen router (`title`, `playing`, `paused`, `text`) and overlays |
+| `src/main.jsx` · `src/App.jsx` · `src/webgl.js` | Entry + dev shortcuts · screen router (`title`, `playing`, `paused`, `text`) and overlays · WebGL probe (no WebGL or a 3D crash → text version) |
 | `src/store.js` | Zustand: `useSettings` (persisted, key `musee-avenir-v1`) and `useGame` (current run, not persisted) |
 | `src/data/*` | **Content.** `rooms.js` (10 rooms), `timeline.js` (62 steps), `tour.js` (4-beat narration), `script.js` (guide lines), `voice.js` (every line that gets recorded), `photos.js` (portrait credits) |
 | `src/Scene.jsx` | R3F `<Canvas>` of the museum hall; lazy-loads `world/RoomWorld` |
@@ -97,7 +97,7 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 ## Definition of done (every change)
 
 1. `npm run lint` exits 0.
-2. `npm run coverage` is green and coverage does not drop (baseline 2026-12-04: 93.7 % lines, 82.0 % branches).
+2. `npm run coverage` is green and coverage does not drop (baseline 2026-12-05: 94.5 % lines, 85.3 % branches).
 3. `npm run build` succeeds.
 4. A test is added or updated for the behaviour you changed.
 5. One small commit per logical change, with a Conventional Commit message (`feat(ui): …`, `fix(world): …`, `docs: …`).
@@ -166,13 +166,13 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 
 ## Défis
 
-| Défi | Doc | Status (2026-12-04) |
+| Défi | Doc | Status (2026-12-05) |
 | --- | --- | --- |
-| Développez façon TPS (Toyota) | [docs/defis/tps-toyota.md](docs/defis/tps-toyota.md) | Partial: CI, tests and coverage done; call file, Sonar and branch protection missing |
+| Développez façon TPS (Toyota) | [docs/defis/tps-toyota.md](docs/defis/tps-toyota.md) | Partial: CI, tests, coverage and SonarCloud PR analysis done (Quality Gate green on `main`); call file, coverage read by Sonar and branch protection missing |
 | GreenSkill (Salvia) | [docs/defis/greenskill.md](docs/defis/greenskill.md) | Done |
-| Designs pro sans designer (Brandak) | [docs/defis/brandak.md](docs/defis/brandak.md) | Not started |
-| To IA or not to BE (Deliwrapp) | [docs/defis/chatbot-detective.md](docs/defis/chatbot-detective.md) | Partial: offline engine, dialog, entry points and tests done (`src/chatbot/`, `src/ui/Detective.jsx`); LLM provider wired for local use (`server/detective.js`, `src/chatbot/remote.js`; free or paid model chosen in `.env`), not yet tried with a real model; live trials missing |
-| Le pingouin prend la page ! (KPS) | [docs/defis/pingouin.md](docs/defis/pingouin.md) | To be confirmed (submissions may be closed) |
+| Designs pro sans designer (Brandak) | [docs/defis/brandak.md](docs/defis/brandak.md) | Blocked (E5): waiting for the pack link |
+| To IA or not to BE (Deliwrapp) | [docs/defis/chatbot-detective.md](docs/defis/chatbot-detective.md) | Partial: offline engine, dialog, entry points and tests done (`src/chatbot/`, `src/ui/Detective.jsx`); LLM provider wired for local use (`server/detective.js`, `src/chatbot/remote.js`; free or paid model chosen in `.env`), not yet tried with a real model (E4); verdict cites exact words (#25); not on the live site until redeployed; live trials missing |
+| Le pingouin prend la page ! (KPS) | [docs/defis/pingouin.md](docs/defis/pingouin.md) | Blocked (E6): to be confirmed (submissions may be closed) |
 
 ## Custom commands
 
