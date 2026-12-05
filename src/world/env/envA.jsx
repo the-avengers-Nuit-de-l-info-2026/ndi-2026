@@ -2832,7 +2832,7 @@ function buildSoleil(site, room) {
   K.put('truck', ix + 25.5, 0, iz + 16, PI, 1, '#e0b030')
   for (let i = 0; i < 6; i++) K.box('metal', ix - 8 + i * 1.3, 1, iz + 27, 1, 0.5, 9, { c: '#6a3a2a' })
   // clôture, baraques de chantier, panneau d'entrée
-  const fX = Math.max(...[12, 0, -12, -24, -36].map(px)) + 15.5
+  const fX = Math.max(...[12, 0, -12, -24, -36].map((z) => px(z))) + 15.5
   fenceLine(K, fX, iz + 26, fX, iz + 6, 2, '#8a9096')
   fenceLine(K, fX, iz + 1, fX, iz - 30, 2, '#8a9096')
   for (const [z, y] of [[iz + 18, 0], [iz + 18, 2.7], [iz + 11.5, 0]]) K.box('module', fX + 3.6, y, z, 2.44, 2.6, 6, { tu: F.module.userData.tu, tv: 5.8, c: '#f2f2ee', tc: '#9aa0a4' })
