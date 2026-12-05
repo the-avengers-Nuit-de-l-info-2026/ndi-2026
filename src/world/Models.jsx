@@ -3,7 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { ATRIUM, sideOf } from './state'
-import { ArchFrame as ProceduralArchFrame, Pavilion as ProceduralPavilion, canvasTexture, mosaicTexture, muralTexture } from './Decor'
+import { ArchFrame as ProceduralArchFrame, Pavilion as ProceduralPavilion } from './Decor'
+import { canvasTexture, mosaicTexture, muralTexture } from './procedural'
 
 // Modèles construits dans Blender (blender/build_architecture.py), chargés depuis /public/models.
 // Si un fichier manque ou échoue, la version générée par le code prend le relais : le jeu ne casse jamais.

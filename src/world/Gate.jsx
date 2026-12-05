@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { canvasTexture } from './Decor'
+import { archShape, canvasTexture } from './procedural'
 import { gatePos, world } from './state'
 
 // Portail de chaque salle : une arche de pierre et d'or, encastrée dans le mur,
@@ -90,17 +90,6 @@ export const portalFragment = /* glsl */ `
     #include <colorspace_fragment>
   }
 `
-
-/** Ouverture en arche (rectangle + demi-cercle), dans le plan XY, base en y = 0. */
-export function archShape(w, h) {
-  const s = new THREE.Shape()
-  s.moveTo(-w, 0)
-  s.lineTo(-w, h)
-  s.absarc(0, h, w, Math.PI, 0, true)
-  s.lineTo(w, 0)
-  s.lineTo(-w, 0)
-  return s
-}
 
 function labelTexture(room) {
   return canvasTexture(1024, 200, (g, w, h) => {

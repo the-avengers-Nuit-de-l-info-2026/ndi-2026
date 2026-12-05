@@ -15,7 +15,8 @@ vi.mock('../src/world/Humanoid', () => ({
 }))
 
 const { ThemeStage, THEMES } = await import('../src/world/Themes')
-const { RoomDecor, Pavilion, ArchFrame, sandstoneTexture } = await import('../src/world/Decor')
+const { RoomDecor, Pavilion, ArchFrame } = await import('../src/world/Decor')
+const { sandstoneTexture } = await import('../src/world/procedural')
 const { Gate } = await import('../src/world/Gate')
 const { default: Player } = await import('../src/world/Player')
 const { default: Guide } = await import('../src/world/Guide')
