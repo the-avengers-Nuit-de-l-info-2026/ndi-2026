@@ -3,7 +3,7 @@ import { audio } from '../audio'
 import { useGame, useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
 import { GUIDE_NAME, duration, narration } from '../data/script'
-import { closeRoom, enterPortal, openDetective, openRoom, pause } from '../world/actions'
+import { closeRoom, enterPortal, openDetective, openRoom, pause, talkToGuide } from '../world/actions'
 import { Icon, RoundButton } from './Ui'
 import { Immersion } from './Immersion'
 import { useDialog } from './a11y'
@@ -143,9 +143,9 @@ export function Hud() {
           </button>
         )}
         {nearGuide && !exhibitPrompt && !talk && nearGate < 0 && (
-          <span className="prompt">
+          <button className="prompt" onClick={talkToGuide}>
             <kbd>E</kbd> Parler à {GUIDE_NAME}
-          </span>
+          </button>
         )}
       </div>
 

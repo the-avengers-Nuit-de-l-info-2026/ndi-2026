@@ -134,6 +134,17 @@ describe('HUD du musée', () => {
     await clickAll(container)
   })
 
+  it('« Parler à Aurélien » est un vrai bouton, au doigt comme au clavier', async () => {
+    const { world } = await import('../src/world/state')
+    world.talkGuide = false
+    useGame.getState().patch({ nearExhibit: -1, nearGuide: true, nearGate: -1, nearDetective: false })
+    render(<Hud.Hud />)
+    const talk = screen.getByRole('button', { name: /Parler à Aurélien/ })
+    fireEvent.click(talk)
+    expect(world.talkGuide).toBe(true)
+    world.talkGuide = false
+  })
+
   it('lecture plein écran d’une salle', async () => {
     useGame.getState().openReading(1)
     const { container } = render(<Hud.Reading />)
