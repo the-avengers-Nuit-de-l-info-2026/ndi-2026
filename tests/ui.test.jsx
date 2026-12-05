@@ -317,6 +317,24 @@ describe('essai de la voix sous-titré', () => {
       delete audio.speak
     }
   })
+
+  it('un second essai garde son sous-titre quand le premier, coupé, se termine', async () => {
+    const { audio } = await import('../src/audio')
+    const ends = []
+    audio.speak = vi.fn(() => new Promise((r) => ends.push(r)))
+    try {
+      render(<Menus.SettingsSheet onClose={() => {}} />)
+      const status = document.querySelector('.voicetest')
+      await act(async () => fireEvent.click(screen.getByText('Tester la voix')))
+      await act(async () => fireEvent.click(screen.getByText('Tester la voix')))
+      await act(async () => ends[0]('cancelled')) // le second essai a coupé le premier
+      expect(status.textContent).toContain('Aurélien')
+      await act(async () => ends[1]('ended'))
+      expect(status.textContent).toBe('')
+    } finally {
+      delete audio.speak
+    }
+  })
 })
 
 describe('vœux : champs avec un libellé visible', () => {

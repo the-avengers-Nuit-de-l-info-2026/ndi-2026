@@ -151,12 +151,14 @@ export function SettingsSheet({ onClose }) {
   const set = s.setSetting
   const pct = (v) => `${Math.round(v * 100)} %`
   const [testing, setTesting] = useState(false)
+  const testRun = useRef(0) // seul le dernier essai efface le sous-titre (un second clic coupe le premier)
   const testVoice = () => {
+    const id = ++testRun.current
     setTesting(true)
     // la voix peut échouer (hors ligne, navigateur muet) : le sous-titre s'efface quand elle se termine, quoi qu'il arrive
     Promise.resolve(audio.speak(voiceTest))
       .catch(() => {})
-      .finally(() => setTesting(false))
+      .finally(() => id === testRun.current && setTesting(false))
   }
 
   return (
