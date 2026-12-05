@@ -29,8 +29,8 @@ Firebase Hosting + Cloud Firestore (lite SDK) · Node 22 (same as CI). JavaScrip
 | `npm run build` | `vite build` → `dist/` |
 | `npm audit --audit-level=high` | Dependency gate, also run by CI |
 
-Deploy is **automatic on every merge to `main`** (job `deploy` in `ci.yml`, after the checks; repo secrets
-`VITE_FIREBASE_API_KEY` and `FIREBASE_SERVICE_ACCOUNT`). Manual deploy (site + Firestore rules; needs
+Deploy is **automatic on every merge to `main`** (job `deploy` in `ci.yml`, after the checks; secrets
+`VITE_FIREBASE_API_KEY` and `FIREBASE_SERVICE_ACCOUNT` in the `production` environment, least-privilege account: see README). Manual deploy (site + Firestore rules; needs
 `VITE_FIREBASE_API_KEY` in `.env` **before** the build, see `.env.example`):
 
 ```bash
