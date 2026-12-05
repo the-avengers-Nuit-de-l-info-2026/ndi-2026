@@ -2,7 +2,10 @@
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { focusables, useDialog } from '../src/ui/a11y'
 
 const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
@@ -59,4 +62,97 @@ describe('feuille de style : règles d’accessibilité', () => {
   })
 })
 
-export { prop, rules }
+
+afterEach(cleanup)
+
+function Dialog({ onClose, empty, auto }) {
+  const ref = useDialog()
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Panneau" ref={ref}>
+      {!empty && (
+        <>
+          <button onClick={onClose}>Fermer</button>
+          <input aria-label="Nom" data-autofocus={auto || undefined} />
+          <button disabled>Grisé</button>
+          <div inert>
+            <button>Inerte</button>
+          </div>
+          <a href="#x">Dernier</a>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Host({ empty, auto, dropOpener }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      {!(dropOpener && open) && <button onClick={() => setOpen(true)}>Ouvrir</button>}
+      <button>Ailleurs</button>
+      {open && <Dialog onClose={() => setOpen(false)} empty={empty} auto={auto} />}
+    </>
+  )
+}
+
+const tab = (shiftKey = false) => fireEvent.keyDown(document.activeElement, { key: 'Tab', shiftKey })
+
+describe('useDialog : focus d’un panneau', () => {
+  it('à l’ouverture le focus entre dans le panneau, sur le premier contrôle', () => {
+    render(<Host />)
+    screen.getByText('Ouvrir').focus()
+    fireEvent.click(screen.getByText('Ouvrir'))
+    expect(document.activeElement).toBe(screen.getByText('Fermer'))
+  })
+
+  it('data-autofocus choisit le contrôle de départ', () => {
+    render(<Host auto />)
+    fireEvent.click(screen.getByText('Ouvrir'))
+    expect(document.activeElement).toBe(screen.getByLabelText('Nom'))
+  })
+
+  it('Tab depuis le dernier revient au premier, Maj+Tab depuis le premier va au dernier (inertes et grisés exclus)', () => {
+    render(<Host />)
+    fireEvent.click(screen.getByText('Ouvrir'))
+    const dialog = screen.getByRole('dialog')
+    expect(focusables(dialog).map((el) => el.textContent || el.getAttribute('aria-label'))).toEqual(['Fermer', 'Nom', 'Dernier'])
+    tab(true)
+    expect(document.activeElement).toBe(screen.getByText('Dernier'))
+    tab()
+    expect(document.activeElement).toBe(screen.getByText('Fermer'))
+    screen.getByLabelText('Nom').focus()
+    tab() // au milieu : le navigateur fait son travail
+    expect(document.activeElement).toBe(screen.getByLabelText('Nom'))
+    fireEvent.keyDown(document.activeElement, { key: 'a' })
+    expect(document.activeElement).toBe(screen.getByLabelText('Nom'))
+  })
+
+  it('à la fermeture le focus revient à l’ouvreur', () => {
+    render(<Host />)
+    const opener = screen.getByText('Ouvrir')
+    opener.focus()
+    fireEvent.click(opener)
+    fireEvent.click(screen.getByText('Fermer'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('ouvreur disparu : le focus ne part pas vers un élément détaché', () => {
+    render(<Host dropOpener />)
+    screen.getByText('Ouvrir').focus()
+    fireEvent.click(screen.getByText('Ouvrir'))
+    expect(screen.queryByText('Ouvrir')).toBeNull()
+    act(() => fireEvent.click(screen.getByText('Fermer')))
+    expect(document.activeElement.isConnected).toBe(true)
+  })
+
+  it('panneau sans contrôle : le panneau lui-même prend le focus et Tab n’en sort pas', () => {
+    render(<Host empty />)
+    fireEvent.click(screen.getByText('Ouvrir'))
+    const dialog = screen.getByRole('dialog')
+    expect(document.activeElement).toBe(dialog)
+    tab()
+    expect(document.activeElement).toBe(dialog)
+    expect(focusables(null)).toEqual([])
+  })
+})
