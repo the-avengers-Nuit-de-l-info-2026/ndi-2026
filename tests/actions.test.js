@@ -61,6 +61,33 @@ describe('cycle de partie', () => {
     actions.requestLock() // ne verrouille pas la souris sur mobile
     delete window.matchMedia
   })
+
+  it('verrouille la souris, et avale un refus du navigateur (erreur levée ou promesse rejetée)', async () => {
+    const stage = document.createElement('div')
+    stage.className = 'stage'
+    const canvas = document.createElement('canvas')
+    stage.appendChild(canvas)
+    document.body.appendChild(stage)
+    const onRejection = vi.fn()
+    process.on('unhandledRejection', onRejection)
+    try {
+      canvas.requestPointerLock = vi.fn(() => Promise.resolve())
+      actions.requestLock()
+      expect(canvas.requestPointerLock).toHaveBeenCalledTimes(1) // tout de suite, pendant le geste
+      canvas.requestPointerLock = vi.fn(() => Promise.reject(new DOMException('refusé', 'SecurityError')))
+      actions.requestLock()
+      canvas.requestPointerLock = vi.fn(() => {
+        throw new DOMException('refusé', 'InvalidStateError')
+      })
+      expect(() => actions.requestLock()).not.toThrow()
+      vi.useRealTimers()
+      await new Promise((r) => setTimeout(r, 0)) // laisse passer les rejets éventuels
+      expect(onRejection).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', onRejection)
+      stage.remove()
+    }
+  })
 })
 
 describe('portails', () => {
