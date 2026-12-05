@@ -596,10 +596,18 @@ describe('détective : verdict argumenté', () => {
     expect(human.doute).toContain('30 % de doute')
 
     const unsure = buildVerdict(report([{ signal: 'collage', v: 1, fact: 'texte collé', reply: 1 }, { signal: 'forme', v: 0.5, fact: 'bien rangé', reply: 1 }, { signal: 'fautes', v: -0.8, fact: 'du relâchement', reply: 2 }], 'indecis', 55), replies)
-    expect(unsure.doute).toMatch(/2 penchent côté machine, 1 côté humain/)
+    expect(unsure.doute).toBe('Mes indices se contredisent : 2 penchent côté machine, 1 côté humain. Je penche à peine côté machine, mais votre réponse 2 (« réponse 2 ») plaide pour l’autre camp : du relâchement. Je préfère l’avouer que trancher au hasard.')
     expect(unsure.raisons[0].indice).toBe('Texte collé (penche machine)')
     expect(unsure.raisons.some((r) => r.indice.endsWith('(penche humain)'))).toBe(true)
-    expect(buildVerdict(report([{ signal: 'collage', v: 1, fact: 'x', reply: 1 }], 'indecis', 55), replies).doute).toMatch(/1 penche côté machine, 0 côté humain/)
+    expect(buildVerdict(report([{ signal: 'collage', v: 1, fact: 'x', reply: 1 }], 'indecis', 55), replies).doute).toBe('Je peux me tromper : 1 indice penche côté machine, sans aucun indice contraire, mais c’est trop peu pour trancher.')
+    expect(buildVerdict(report([{ signal: 'fautes', v: -0.4, fact: 'x', reply: 1 }, { signal: 'humeur', v: -0.6, fact: 'y', reply: 2 }], 'indecis', 55), replies).doute).toMatch(/^Je peux me tromper : 2 indices penchent côté humain, sans aucun indice contraire/)
+    expect(buildVerdict(report([], 'indecis', 50), replies).doute).toMatch(/aucun indice net/)
+    // deux indices de même poids en sens contraires : le score est nul, il l'avoue
+    const tie = buildVerdict({ ...report([{ signal: 'collage', v: 1, fact: 'x', reply: 1 }, { signal: 'vitesse', v: -1, fact: 'y', reply: 2 }], 'indecis', 50), score: 0 }, replies)
+    expect(tie.doute).toMatch(/s’annulent exactement/)
+    // le score du bilan, quand il est là, décide du côté : ici l'humain, l'indice machine est cité comme contraire
+    const leansHuman = buildVerdict({ ...report([{ signal: 'collage', v: 1, fact: 'texte collé', reply: 1, hit: 'reponse' }, { signal: 'fautes', v: -0.8, fact: 'y', reply: 2 }], 'indecis', 55), score: -0.2 }, replies)
+    expect(leansHuman.doute).toContain('Je penche à peine côté humain, mais votre réponse 1 (« réponse 1 ») plaide pour l’autre camp : texte collé.')
   })
 
   it('chaque raison cite les mots qui ont déclenché son indice', async () => {

@@ -123,11 +123,8 @@ export function buildVerdict(report, replies) {
   const against = undecided ? [] : spread(report.obs.filter((o) => o.v * side < 0), 1)
   const left = 100 - confiance
   let doute
-  if (undecided) {
-    const ai = report.obs.filter((o) => o.v > 0).length
-    const human = report.obs.filter((o) => o.v < 0).length
-    doute = `Mes indices se contredisent : ${ai} penche${ai > 1 ? 'nt' : ''} côté machine, ${human} côté humain. Je préfère l’avouer que trancher au hasard.`
-  } else if (against.length) {
+  if (undecided) doute = undecidedDoubt(report, quote)
+  else if (against.length) {
     const o = against[0]
     doute = `Je peux me tromper, il me reste ${left} % de doute. Votre réponse ${o.reply} (« ${quote(o.reply, o.hit)} ») plaide pour l’autre camp : ${o.fact}.`
   } else {
@@ -135,6 +132,26 @@ export function buildVerdict(report, replies) {
   }
 
   return { verdict, label: VERDICT_LABELS[verdict], confiance, raisons, doute, chute: '', reponses: replies.length }
+}
+
+/**
+ * Doute d'un verdict indécis : il dit de quel côté il penche à peine et cite l'indice contraire le plus fort ;
+ * sans indice contraire, il le dit ; sans indice du tout, aussi.
+ */
+function undecidedDoubt(report, quote) {
+  const ai = report.obs.filter((o) => o.v > 0).length
+  const human = report.obs.filter((o) => o.v < 0).length
+  const plural = (k) => (k > 1 ? 'nt' : '')
+  if (!ai && !human) return 'Je peux me tromper : je n’ai relevé aucun indice net, ni d’un côté ni de l’autre. Je préfère l’avouer que trancher au hasard.'
+  if (!ai || !human) {
+    const k = ai || human
+    return `Je peux me tromper : ${k} indice${k > 1 ? 's' : ''} penche${plural(k)} côté ${camp(ai ? 1 : -1)}, sans aucun indice contraire, mais c’est trop peu pour trancher.`
+  }
+  const head = `Mes indices se contredisent : ${ai} penche${plural(ai)} côté machine, ${human} côté humain.`
+  const tilt = Math.sign(report.score ?? report.obs.reduce((a, o) => a + o.v * WEIGHTS[o.signal], 0))
+  if (!tilt) return `${head} Ils s’annulent exactement. Je préfère l’avouer que trancher au hasard.`
+  const o = spread(report.obs.filter((x) => x.v * tilt < 0), 1)[0]
+  return `${head} Je penche à peine côté ${camp(tilt)}, mais votre réponse ${o.reply} (« ${quote(o.reply, o.hit)} ») plaide pour l’autre camp : ${o.fact}. Je préfère l’avouer que trancher au hasard.`
 }
 
 /** Le verdict en une seule réplique (fil de la conversation, lecteur d'écran, voix). */
