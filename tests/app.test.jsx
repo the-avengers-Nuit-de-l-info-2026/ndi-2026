@@ -24,6 +24,9 @@ vi.mock('../src/Scene.jsx', () => ({
   },
 }))
 vi.mock('../src/webgl', () => ({ hasWebGL: () => fake3d.webgl }))
+// L'intro GSAP du menu, rejouée dans jsdom, fait perdre le focus au bouton rendu (Chromium le garde, vérifié) :
+// ces tests portent sur l'interface, pas sur l'animation.
+vi.mock('gsap', () => ({ default: { context: () => ({ revert() {} }) } }))
 
 const { default: App } = await import('../src/App')
 const { default: Hotspots } = await import('../src/ui/Hotspots')
@@ -32,6 +35,7 @@ const { world } = await import('../src/world/state')
 const { ROOMS } = await import('../src/data/rooms')
 const { tourOf } = await import('../src/data/tour')
 const { PHOTOS } = await import('../src/data/photos')
+const { focusables } = await import('../src/ui/a11y')
 
 beforeEach(() => {
   fake3d.fails = false
@@ -79,6 +83,37 @@ describe('application', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(ROOMS.length)
     fireEvent.click(screen.getByText(/Retour au musée 3D/))
     expect(useGame.getState().screen).toBe('title')
+  })
+})
+
+describe('focus des panneaux (clavier)', () => {
+  const PANELS = [
+    ['paramètres', 'title', 'Paramètres'],
+    ['personnalisation', 'title', 'Personnaliser'],
+    ['crédits', 'title', 'Crédits'],
+    ['vœux', 'title', 'Vœux pour 2046'],
+    ['détective', 'title', 'Humain ou IA ?'],
+    ['pause', 'playing', 'Menu (Échap)'],
+    ['collection', 'paused', 'Collection'],
+    ['fiche de salle', 'playing', `Découvrir : ${ROOMS[0].title}`],
+  ]
+
+  it.each(PANELS)('%s : focus dans le panneau, Tab en boucle, Échap ferme et rend le focus à l’ouvreur', async (_, start, name) => {
+    useGame.getState().patch({ screen: start })
+    render(<App />)
+    const opener = screen.getByRole('button', { name })
+    opener.focus()
+    await act(async () => fireEvent.click(opener))
+    const dialog = document.activeElement.closest('[role="dialog"]')
+    expect(dialog, 'le focus est dans un panneau').toBeTruthy()
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    const list = focusables(dialog)
+    list.at(-1).focus()
+    fireEvent.keyDown(document.activeElement, { key: 'Tab' })
+    expect(document.activeElement).toBe(list[0])
+    await act(async () => fireEvent.keyDown(document.activeElement, { key: 'Escape' }))
+    expect(dialog.isConnected).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name })) // la Collection rend la main au menu pause
   })
 })
 

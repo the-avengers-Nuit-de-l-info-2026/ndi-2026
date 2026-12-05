@@ -9,6 +9,7 @@ import { exitPortal } from '../world/actions'
 import { world } from '../world/state'
 import { Subtitles } from './Hud'
 import { Icon, RoundButton } from './Ui'
+import { useDialog } from './a11y'
 
 const pct = (y) => ((y - Y0) / (Y1 - Y0)) * 100
 const send = (cmd) => {
@@ -213,7 +214,7 @@ export function WorldHud() {
       {!st && <Subtitles />}
 
       {done && !overlay && (
-        <section className="wh__end" role="dialog" aria-label="Fin du voyage">
+        <JourneyEnd>
           <small>Fin du voyage · 2046</small>
           <h3>{room.title}</h3>
           <p>Vous avez traversé quarante ans d’innovations : le passé, notre présent, et un futur possible.</p>
@@ -235,7 +236,7 @@ export function WorldHud() {
               <Icon name="play" /> Revoir le voyage
             </button>
           </div>
-        </section>
+        </JourneyEnd>
       )}
 
       <footer className="imm__dock wh__dock">
@@ -273,6 +274,16 @@ export function WorldHud() {
       </footer>
       <p className="wh__hint">Glissez pour regarder autour de vous · Espace : pause · ← → : étapes · Échap : sortir</p>
     </div>
+  )
+}
+
+/** Panneau de fin du voyage : modal, le focus y entre (« Revenir au musée ») et y reste. */
+function JourneyEnd({ children }) {
+  const dialog = useDialog()
+  return (
+    <section className="wh__end" role="dialog" aria-modal="true" aria-label="Fin du voyage" ref={dialog}>
+      {children}
+    </section>
   )
 }
 

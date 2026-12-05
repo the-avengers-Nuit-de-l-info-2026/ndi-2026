@@ -9,6 +9,7 @@ import { openDetective, quitToTitle, resume, startGame } from '../world/actions'
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
 import { tick } from './feedback'
 import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field } from './Ui'
+import { useDialog } from './a11y'
 
 const fmt = (n) => n.toLocaleString('fr-FR')
 
@@ -97,8 +98,9 @@ export function TitleMenu() {
 
 export function PauseMenu() {
   const setOverlay = useGame((s) => s.setOverlay)
+  const dialog = useDialog()
   return (
-    <div className="pause" role="dialog" aria-label="Menu pause">
+    <div className="pause" role="dialog" aria-modal="true" aria-label="Menu pause" ref={dialog}>
       <div className="card">
         <p className="card__kicker">Pause</p>
         <h2 className="card__title">Musée de l’Avenir</h2>
@@ -119,8 +121,9 @@ export function PauseMenu() {
 /* ---------- Panneau latéral (paramètres, personnalisation…) ---------- */
 
 export function Sheet({ title, onClose, children, wide, className = '' }) {
+  const dialog = useDialog()
   return (
-    <aside className={`sheet ${wide ? 'sheet--wide' : ''} ${className}`} role="dialog" aria-label={title}>
+    <aside className={`sheet ${wide ? 'sheet--wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title} ref={dialog}>
       <header className="sheet__head">
         <h2>{title}</h2>
         <RoundButton icon="close" label="Fermer" onClick={onClose} />
@@ -370,9 +373,10 @@ export function CollectionSheet({ onClose }) {
   const setScreen = useGame((s) => s.setScreen)
   const setOverlay = useGame((s) => s.setOverlay)
   const pct = Math.round((seen.length / ROOMS.length) * 100)
+  const dialog = useDialog()
 
   return (
-    <div className="collmodal" role="dialog" aria-label="Collection">
+    <div className="collmodal" role="dialog" aria-modal="true" aria-label="Collection" ref={dialog}>
       <div className="collmodal__panel">
         <button className="collmodal__close" onClick={() => { tick(); onClose() }} aria-label="Fermer">
           <Icon name="close" size={18} />

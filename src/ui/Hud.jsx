@@ -6,6 +6,7 @@ import { GUIDE_NAME, duration, narration } from '../data/script'
 import { closeRoom, enterPortal, openDetective, openRoom, pause } from '../world/actions'
 import { Icon, RoundButton } from './Ui'
 import { Immersion } from './Immersion'
+import { useDialog } from './a11y'
 
 const N = ROOMS.length
 
@@ -238,7 +239,7 @@ export function Reading() {
   }
 
   return (
-    <div className="reading" role="dialog" aria-modal="true" aria-labelledby="reading-title">
+    <ReadingPanel>
       <div className="reading__top">
         <span className="reading__count">
           {i + 1}/{N}
@@ -282,6 +283,16 @@ export function Reading() {
         <RoundButton icon="prev" label="Salle précédente" onClick={() => go(i - 1)} disabled={i === 0} />
         <RoundButton icon="next" label="Salle suivante" onClick={() => go(i + 1)} disabled={i === N - 1} />
       </div>
+    </ReadingPanel>
+  )
+}
+
+/** Conteneur modal du récit d'une salle (le focus y entre, y tourne et revient à l'ouvreur). */
+function ReadingPanel({ children }) {
+  const dialog = useDialog()
+  return (
+    <div className="reading" role="dialog" aria-modal="true" aria-labelledby="reading-title" ref={dialog}>
+      {children}
     </div>
   )
 }

@@ -8,10 +8,22 @@ export function focusables(node) {
   return [...node.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[inert], [hidden], [aria-hidden="true"]'))
 }
 
+/** Nom accessible simple d'un contrôle (aria-label, sinon son texte). */
+const nameOf = (el) => (el.getAttribute?.('aria-label') ?? el.textContent ?? '').trim()
+
+/** Élément à qui rendre le focus : l'ouvreur s'il est encore là, sinon son jumeau remonté (même nom, même balise). */
+export function returnTarget(opener, doc = globalThis.document) {
+  if (!opener || opener === doc?.body || typeof opener.focus !== 'function') return null
+  if (opener.isConnected) return opener
+  const name = nameOf(opener)
+  if (!name) return null
+  return focusables(doc.body).find((el) => el.tagName === opener.tagName && nameOf(el) === name) ?? null
+}
+
 /**
  * Panneau modal accessible : à l'ouverture le focus entre dans le panneau (élément `data-autofocus`, sinon le premier
  * contrôle), Tab et Maj+Tab tournent en boucle à l'intérieur, et à la fermeture le focus revient à l'élément qui l'a
- * ouvert s'il est encore dans la page. Renvoie la ref à poser sur le conteneur du panneau.
+ * ouvert, ou à son jumeau quand l'écran a été remonté (menu pause). Renvoie la ref à poser sur le conteneur du panneau.
  */
 export function useDialog() {
   const ref = useRef(null)
@@ -49,7 +61,7 @@ export function useDialog() {
     node.addEventListener('keydown', onKey)
     return () => {
       node.removeEventListener('keydown', onKey)
-      if (opener?.isConnected && opener !== document.body && typeof opener.focus === 'function') opener.focus()
+      returnTarget(opener)?.focus()
     }
   }, [opener])
 

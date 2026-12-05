@@ -6,6 +6,7 @@ import { PHOTOS } from '../data/photos'
 import { ERA_LABEL, PRESENT, Y0, Y1, eraOf, eventsOf, initials } from '../data/timeline'
 import { world } from '../world/state'
 import { Icon, RoundButton } from './Ui'
+import { useDialog } from './a11y'
 
 const STEP_MS = 7000
 const pct = (y) => ((y - Y0) / (Y1 - Y0)) * 100
@@ -23,6 +24,7 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
   const reduced = useSettings((s) => s.reducedMotion)
   const [ev, setEv] = useState(0)
   const [playing, setPlaying] = useState(!reduced)
+  const dialog = useDialog()
   const [tick, setTick] = useState(0) // relance l'animation de la barre de progression
   // nouvelle salle → on repart de 2006, sans démonter le composant (le bouton « Salle suivante » garde le focus)
   const [shownIndex, setShownIndex] = useState(index)
@@ -97,7 +99,7 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
   }, [])
 
   return (
-    <div className={`imm imm--${era}`} style={{ '--accent': room.accent }} role="dialog" aria-modal="true" aria-label={`Voyage dans le temps : ${room.title}`}>
+    <div className={`imm imm--${era}`} style={{ '--accent': room.accent }} role="dialog" aria-modal="true" aria-label={`Voyage dans le temps : ${room.title}`} ref={dialog}>
       <header className="imm__top">
         <div className="imm__title">
           <small>

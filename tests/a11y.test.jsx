@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { focusables, useDialog } from '../src/ui/a11y'
+import { focusables, returnTarget, useDialog } from '../src/ui/a11y'
 
 const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
@@ -84,11 +84,11 @@ function Dialog({ onClose, empty, auto }) {
   )
 }
 
-function Host({ empty, auto, dropOpener }) {
+function Host({ empty, auto, dropOpener, remount }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      {!(dropOpener && open) && <button onClick={() => setOpen(true)}>Ouvrir</button>}
+      {!(dropOpener && open) && <button key={remount ? String(open) : 'o'} onClick={() => setOpen(true)}>Ouvrir</button>}
       <button>Ailleurs</button>
       {open && <Dialog onClose={() => setOpen(false)} empty={empty} auto={auto} />}
     </>
@@ -135,6 +135,27 @@ describe('useDialog : focus d’un panneau', () => {
     fireEvent.click(screen.getByText('Fermer'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(opener)
+  })
+
+  it('ouvreur remonté pendant que le panneau était ouvert : le focus va à son jumeau', () => {
+    render(<Host remount />)
+    const first = screen.getByText('Ouvrir')
+    first.focus()
+    fireEvent.click(first)
+    expect(first.isConnected).toBe(false)
+    fireEvent.click(screen.getByText('Fermer'))
+    expect(document.activeElement).toBe(screen.getByText('Ouvrir'))
+    expect(document.activeElement).not.toBe(first)
+  })
+
+  it('cible de retour : rien pour le corps de page, un élément sans nom ou sans jumeau', () => {
+    expect(returnTarget(null)).toBeNull()
+    expect(returnTarget(document.body)).toBeNull()
+    expect(returnTarget(document.createElement('button'))).toBeNull()
+    const lone = document.createElement('button')
+    lone.textContent = 'Seul au monde'
+    expect(returnTarget(lone)).toBeNull()
+    expect(returnTarget({ focus: 1 })).toBeNull()
   })
 
   it('ouvreur disparu : le focus ne part pas vers un élément détaché', () => {
