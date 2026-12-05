@@ -16,7 +16,7 @@ function Person({ p }) {
         {p.photo && (
           <small className="textmode__credit">
             {' '}
-            Portrait : <a href={p.photo.url}>{p.photo.credit}</a>, Wikimedia Commons.
+            Portrait&nbsp;: <a href={p.photo.url}>{p.photo.credit}</a>, Wikimedia Commons.
           </small>
         )}
       </span>
@@ -41,7 +41,7 @@ function Step({ st, id }) {
         <dd>
           {impact.text}{' '}
           <span className="textmode__stat">
-            Le chiffre : <strong>{st.stat[0]}</strong> {st.stat[1]}.
+            Le chiffre&nbsp;: <strong>{st.stat[0]}</strong> {st.stat[1]}.
           </span>
         </dd>
         {people && (
@@ -78,8 +78,8 @@ export default function TextMuseum({ onBack, notice, landmark = true }) {
       <p className="textmode__lead">{INTRO.text}</p>
       <aside className="textmode__detective" aria-label="Humain ou IA ?">
         <p>
-          <strong>Humain ou IA ?</strong> En 2046, humains et IA visitent les musées ensemble. L’inspectrice Maïa Kessler,
-          personnage imaginaire, vous pose entre cinq et huit questions puis rend un verdict argumenté. C’est un jeu : vous
+          <strong>Humain ou IA&nbsp;?</strong> En 2046, humains et IA visitent les musées ensemble. L’inspectrice Maïa Kessler,
+          personnage imaginaire, vous pose entre cinq et huit questions puis rend un verdict argumenté. C’est un jeu&nbsp;: vous
           quittez quand vous voulez.
         </p>
         <Btn onClick={openDetective}>Passer l’interrogatoire</Btn>
@@ -92,7 +92,7 @@ export default function TextMuseum({ onBack, notice, landmark = true }) {
           <h2 id={`h-${r.id}`}>{r.title}</h2>
           <p className="textmode__sub">{r.subtitle}</p>
           <p>{r.text}</p>
-          <p className="textmode__tags">Thèmes : {r.tags.join(', ')}</p>
+          <p className="textmode__tags">Thèmes&nbsp;: {r.tags.join(', ')}</p>
           {tours[i].map((st, k) => (
             <Step key={st.y + '-' + k} st={st} id={`h-${r.id}-${k}`} />
           ))}

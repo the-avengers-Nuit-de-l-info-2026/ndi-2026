@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { audio } from '../audio'
 import { tick } from './feedback'
 
@@ -139,19 +140,28 @@ export function Slider({ label, value, onChange, min = 0, max = 1, step = 0.01, 
   )
 }
 
-export function Toggle({ label, value, onChange, hint }) {
+/** Interrupteur. `locked` : imposé ailleurs (le système), il reste lisible et focalisable mais ne bascule pas. */
+export function Toggle({ label, value, onChange, hint, locked = false }) {
+  const hintId = useId()
   return (
     <div className="field field--row">
       <div className="field__label">
         <span>{label}</span>
-        {hint && <span className="field__hint">{hint}</span>}
+        {hint && (
+          <span className="field__hint" id={hintId}>
+            {hint}
+          </span>
+        )}
       </div>
       <button
         role="switch"
         aria-checked={value}
         aria-label={label}
-        className={`switch ${value ? 'is-on' : ''}`}
+        aria-describedby={hint ? hintId : undefined}
+        aria-disabled={locked || undefined}
+        className={`switch ${value ? 'is-on' : ''} ${locked ? 'switch--locked' : ''}`}
         onClick={() => {
+          if (locked) return
           tick()
           onChange(!value)
         }}

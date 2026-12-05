@@ -357,7 +357,7 @@ describe('points d’entrée dans le musée', () => {
     const { container } = render(<Hud />)
     const prompts = container.querySelectorAll('.hud__prompts .prompt')
     expect(prompts).toHaveLength(1)
-    expect(prompts[0].textContent).toMatch(/E Parler à l’inspectrice Kessler/)
+    expect(prompts[0].textContent).toMatch(/E Parler à l’inspectrice Kessler · Humain ou IA\u00a0\?$/)
     fireEvent.click(prompts[0])
     expect(useGame.getState().overlay).toBe('detective')
     // devant un portail, c'est le portail qui prime

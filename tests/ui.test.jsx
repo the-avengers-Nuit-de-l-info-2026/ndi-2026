@@ -380,6 +380,42 @@ describe('animations réduites', () => {
   })
 })
 
+describe('réglage « Réduire les animations » face au système', () => {
+  const openAccess = () => {
+    render(<Menus.SettingsSheet onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Accessibilité' }))
+    return screen.getByRole('switch', { name: 'Réduire les animations' })
+  }
+
+  it('le système impose moins d’animations : interrupteur affiché actif, verrouillé, et dit pourquoi', () => {
+    globalThis.__media['(prefers-reduced-motion: reduce)'] = true
+    try {
+      useSettings.getState().setSetting('reducedMotion', false)
+      const sw = openAccess()
+      expect(sw.getAttribute('aria-checked')).toBe('true')
+      expect(sw.getAttribute('aria-disabled')).toBe('true')
+      expect(document.getElementById(sw.getAttribute('aria-describedby')).textContent).toMatch(/Imposé par votre système/)
+      fireEvent.click(sw)
+      expect(useSettings.getState().reducedMotion).toBe(false) // le clic ne fait rien : rien de trompeur à basculer
+    } finally {
+      globalThis.__media['(prefers-reduced-motion: reduce)'] = false
+    }
+  })
+
+  it('sans préférence du système : l’interrupteur bascule le réglage', () => {
+    useSettings.getState().setSetting('reducedMotion', false)
+    try {
+      const sw = openAccess()
+      expect(sw.hasAttribute('aria-disabled')).toBe(false)
+      fireEvent.click(sw)
+      expect(useSettings.getState().reducedMotion).toBe(true)
+      expect(sw.getAttribute('aria-checked')).toBe('true')
+    } finally {
+      useSettings.getState().setSetting('reducedMotion', false)
+    }
+  })
+})
+
 describe('Espace : bouton focalisé ou raccourci de pause', () => {
   it('monde d’une salle : Espace sur un bouton active le bouton, ailleurs il met le récit en pause', () => {
     useGame.getState().patch({ portal: 4, tourPaused: false, overlay: null, gateFx: null, tour: { k: 1, n: 3, beat: 0, phase: 'talk', year: 2016 } })
@@ -495,5 +531,36 @@ describe('composants d’interface', () => {
     for (const b of container.querySelectorAll('button')) fireEvent.click(b)
     expect(onChange).toHaveBeenCalled()
     tick()
+  })
+})
+
+describe('typographie française des libellés visibles', () => {
+  // une espace ordinaire avant « : » ou « ? », ou contre un guillemet, laisse la ponctuation partir seule à la ligne
+  const loose = /[ ][:?!;»]|« /
+
+  it('l’onglet Commandes n’utilise que des espaces insécables', () => {
+    render(<Menus.SettingsSheet onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Commandes' }))
+    const lines = [...document.querySelectorAll('.keys p')].map((p) => p.textContent)
+    expect(lines.length).toBeGreaterThan(5)
+    for (const line of lines) expect(line, line).not.toMatch(loose)
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+    expect(screen.getByText(/^Basse.+modestes/).textContent).toMatch(/^Basse\u00a0: /)
+  })
+
+  it('la version texte : crédit, chiffre, thèmes et encart « Humain ou IA ? »', async () => {
+    const { default: TextMuseum } = await import('../src/ui/TextMuseum')
+    render(<TextMuseum onBack={() => {}} />)
+    const starts = (sel, head) => {
+      const all = [...document.querySelectorAll(sel)]
+      expect(all.length, sel).toBeGreaterThan(0)
+      for (const el of all) expect(el.textContent.trim(), sel).toMatch(head)
+    }
+    starts('.textmode__stat', /^Le chiffre\u00a0: /)
+    starts('.textmode__credit', /^Portrait\u00a0: /)
+    starts('.textmode__tags', /^Thèmes\u00a0: /)
+    const encart = document.querySelector('.textmode__detective p').textContent
+    expect(encart).toMatch(/^Humain ou IA\u00a0\?/)
+    expect(encart).toContain('jeu\u00a0: vous')
   })
 })
