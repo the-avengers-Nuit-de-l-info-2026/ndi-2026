@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../src/audio', () => {
@@ -126,6 +126,76 @@ describe('focus des panneaux (clavier)', () => {
     expect(dialog.isConnected).toBe(false)
     expect(document.activeElement).toBe(screen.getByRole('button', { name })) // la Collection rend la main au menu pause
     expect(document.activeElement.closest('[inert]')).toBeNull()
+  })
+})
+
+describe('parcours complet au clavier seul', () => {
+  /** Atteint un contrôle au clavier (focalisable, hors fond inerte) puis l'active avec Entrée, comme le navigateur. */
+  function press(name, scope = screen) {
+    const el = scope.getByRole('button', { name })
+    expect(focusables(document.body), `« ${name} » atteignable à Tab`).toContain(el)
+    el.focus()
+    fireEvent.keyDown(el, { key: 'Enter' })
+    fireEvent.click(el, { detail: 0 }) // activation clavier d'un bouton : un clic de détail 0, sans souris
+    return el
+  }
+  const key = (k, code = k) => fireEvent.keyDown(document.activeElement ?? document.body, { key: k, code })
+
+  it('titre → visite → pause → reprise → salle (étapes ±) → monde → fin → vœu → retour', async () => {
+    vi.useFakeTimers()
+    try {
+      render(<App />)
+      await act(async () => press('Commencer la visite'))
+      expect(useGame.getState().screen).toBe('playing')
+
+      await act(async () => press('Menu (Échap)'))
+      expect(useGame.getState().screen).toBe('paused')
+      expect(document.activeElement.textContent).toBe('Reprendre')
+      await act(async () => key('Escape'))
+      expect(useGame.getState().screen).toBe('playing')
+
+      // le visiteur s'approche d'une œuvre (ZQSD) : l'invite devient un bouton atteignable
+      await act(async () => useGame.getState().patch({ nearExhibit: 0, nearGate: -1, nearDetective: false }))
+      await act(async () => press(new RegExp(`Voyager dans le temps · ${ROOMS[0].title}`)))
+      expect(useGame.getState().reading).toBe(0)
+      const current = () => document.querySelector('.imm__dot[aria-current="true"]')
+      const first = current()
+      await act(async () => key('ArrowRight'))
+      expect(current()).not.toBe(first)
+      await act(async () => key('ArrowLeft'))
+      expect(current()).toBe(first)
+      await act(async () => key('Escape'))
+      expect(useGame.getState().reading).toBeNull()
+
+      // portail : le monde de la salle, étape suivante puis précédente
+      await act(async () => useGame.getState().patch({ nearExhibit: -1, nearGate: 1 }))
+      await act(async () => press(new RegExp(`Entrer dans le portail · ${ROOMS[1].title}`)))
+      await act(async () => vi.advanceTimersByTime(5000))
+      expect(useGame.getState().portal).toBe(1)
+      const n = tourOf(ROOMS[1]).steps.length
+      await act(async () => useGame.getState().patch({ tour: { k: 0, n, beat: 0, phase: 'talk', year: 2008 } }))
+      await act(async () => key('ArrowRight'))
+      expect(world.tour.cmd).toBe('next')
+      await act(async () => key('ArrowLeft'))
+      expect(world.tour.cmd).toBe('prev')
+
+      // fin du voyage : le panneau prend le focus ; un vœu, puis retour au musée
+      await act(async () => useGame.getState().patch({ tour: { k: n - 1, n, phase: 'done' } }))
+      expect(document.activeElement.closest('[role="dialog"]').getAttribute('aria-label')).toBe('Fin du voyage')
+      await act(async () => press(/Laisser un vœu pour 2046/))
+      expect(useGame.getState().overlay).toBe('wishes')
+      expect(document.activeElement.closest('[role="dialog"]').getAttribute('aria-label')).toBe('Vœux pour 2046')
+      await act(async () => key('Escape'))
+      expect(useGame.getState().overlay).toBeNull()
+      expect(document.activeElement.textContent).toMatch(/Laisser un vœu/)
+      await act(async () => press('Revenir au musée', within(screen.getByRole('dialog', { name: 'Fin du voyage' }))))
+      await act(async () => vi.advanceTimersByTime(5000))
+      expect(useGame.getState().portal).toBeNull()
+      expect(useGame.getState().screen).toBe('playing')
+    } finally {
+      vi.useRealTimers()
+      world.tour.cmd = null
+    }
   })
 })
 
