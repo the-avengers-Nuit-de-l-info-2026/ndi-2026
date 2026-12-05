@@ -63,7 +63,7 @@ class AudioEngine {
 
     this.applyVolumes()
     useSettings.subscribe(() => this.applyVolumes())
-    this.fetchStatus()
+    void this.fetchStatus() // ne lève jamais : repli sur la voix du navigateur
   }
 
   applyVolumes() {

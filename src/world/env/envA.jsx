@@ -1955,7 +1955,7 @@ function buildEcole(site, room) {
   }
 }
 
-function EcoleEnv({ room, layout, quality }) {
+export function EcoleEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildEcole, site, room)
   useNight(W.night)
@@ -2525,7 +2525,7 @@ function buildOcean(site, room) {
   }
 }
 
-function OceanEnv({ room, layout, quality }) {
+export function OceanEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildOcean, site, room)
   useNight(W.night)
@@ -2832,7 +2832,7 @@ function buildSoleil(site, room) {
   K.put('truck', ix + 25.5, 0, iz + 16, PI, 1, '#e0b030')
   for (let i = 0; i < 6; i++) K.box('metal', ix - 8 + i * 1.3, 1, iz + 27, 1, 0.5, 9, { c: '#6a3a2a' })
   // clôture, baraques de chantier, panneau d'entrée
-  const fX = Math.max(...[12, 0, -12, -24, -36].map(px)) + 15.5
+  const fX = Math.max(...[12, 0, -12, -24, -36].map((z) => px(z))) + 15.5
   fenceLine(K, fX, iz + 26, fX, iz + 6, 2, '#8a9096')
   fenceLine(K, fX, iz + 1, fX, iz - 30, 2, '#8a9096')
   for (const [z, y] of [[iz + 18, 0], [iz + 18, 2.7], [iz + 11.5, 0]]) K.box('module', fX + 3.6, y, z, 2.44, 2.6, 6, { tu: F.module.userData.tu, tv: 5.8, c: '#f2f2ee', tc: '#9aa0a4' })
@@ -3026,7 +3026,7 @@ function buildSoleil(site, room) {
   }
 }
 
-function SoleilEnv({ room, layout, quality }) {
+export function SoleilEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildSoleil, site, room)
   useNight(W.night)
@@ -3627,7 +3627,7 @@ function buildCiel(site, room) {
   }
 }
 
-function CielEnv({ room, layout, quality }) {
+export function CielEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildCiel, site, room)
   useNight(W.night)
@@ -4202,7 +4202,7 @@ function buildIa(site, room) {
   }
 }
 
-function IaEnv({ room, layout, quality }) {
+export function IaEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildIa, site, room)
   useNight(W.night)
@@ -4222,5 +4222,3 @@ for (const [C, b] of [[EcoleEnv, buildEcole], [OceanEnv, buildOcean], [SoleilEnv
   C.build = b
   C.makeSite = makeSite
 }
-
-export const ENV_A = { ecole: EcoleEnv, ocean: OceanEnv, soleil: SoleilEnv, ciel: CielEnv, ia: IaEnv }

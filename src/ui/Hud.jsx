@@ -75,13 +75,16 @@ export function Hud() {
   // « Collection mise à jour » quand une nouvelle salle est vue
   const [toast, setToast] = useState(null)
   const seenCount = seen.length
+  const [shownCount, setShownCount] = useState(0) // dernière taille de collection annoncée
+  if (seenCount !== shownCount) {
+    setShownCount(seenCount)
+    setToast(seenCount ? (ROOMS[seen[seenCount - 1]]?.title ?? null) : null)
+  }
   useEffect(() => {
-    if (seenCount === 0) return
-    const last = useGame.getState().seen[seenCount - 1]
-    setToast(ROOMS[last]?.title ?? null)
+    if (!toast) return
     const t = setTimeout(() => setToast(null), 3200)
     return () => clearTimeout(t)
-  }, [seenCount])
+  }, [toast, shownCount])
 
   // le titre de zone disparaît tout seul
   useEffect(() => {
@@ -168,9 +171,13 @@ export function Reading() {
   const [view, setView] = useState('timeline')
   const room = ROOMS[i]
 
-  useEffect(() => {
+  // à chaque ouverture, on revient à la frise (état ajusté pendant le rendu, sans effet)
+  const open = i !== null
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
     setView('timeline')
-  }, [i === null])
+  }
 
   const go = (n) => {
     audio.stopVoice()
@@ -204,9 +211,12 @@ export function Reading() {
     patch({ listening: i })
     audio
       .speak(narration(i), { onProgress: setProgress })
-      .then((r) => {
-        if (r === 'ended') patch({ listening: null })
-      })
+      .then(
+        (r) => {
+          if (r === 'ended') patch({ listening: null })
+        },
+        () => patch({ listening: null }),
+      )
   }
 
   if (i === null || !room) return null

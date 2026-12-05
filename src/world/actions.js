@@ -9,12 +9,11 @@ export const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches
 export function requestLock() {
   if (isTouch()) return
   const canvas = document.querySelector('.stage canvas')
-  try {
-    const p = canvas?.requestPointerLock?.()
-    if (p?.catch) p.catch(() => {})
-  } catch {
-    /* le verrouillage peut être refusé juste après Échap */
-  }
+  if (!canvas?.requestPointerLock) return
+  // Le verrouillage peut être refusé juste après Échap : erreur levée (anciens navigateurs) ou promesse rejetée.
+  // L'exécuteur appelle requestPointerLock tout de suite (geste de l'utilisateur conservé) et transforme
+  // l'erreur levée en rejet : un seul .catch couvre les deux cas.
+  new Promise((resolve) => resolve(canvas.requestPointerLock())).catch(() => {})
 }
 
 export function releaseLock() {

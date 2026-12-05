@@ -37,7 +37,7 @@ async function openWorldFromUrl(q) {
   })
 }
 
-if (import.meta.env.DEV && DEV_Q.has('world')) openWorldFromUrl(DEV_Q)
+if (import.meta.env.DEV && DEV_Q.has('world')) openWorldFromUrl(DEV_Q).catch((e) => console.error('[dev] ?world', e))
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

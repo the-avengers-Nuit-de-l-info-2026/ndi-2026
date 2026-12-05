@@ -30,7 +30,7 @@ function Driver({ clock, playing, setBeat }) {
 }
 
 export default function PropGallery() {
-  const keys = Object.keys(PROPS).sort()
+  const keys = Object.keys(PROPS).sort((a, b) => a.localeCompare(b))
   const [key, setKey] = useState(() => new URLSearchParams(location.search).get('gallery') || keys[0])
   const uses = useMemo(() => usesOf(key), [key])
   const [use, setUse] = useState(0)
@@ -38,11 +38,16 @@ export default function PropGallery() {
   const clock = useMemo(() => ({ active: true, t: 0, beat: 0, bt: 0, k: 0 }), [])
   const playing = useMemo(() => ({ current: true }), [])
   const [, force] = useState(0)
+  // nouvel objet → premier usage, premier temps (ajusté pendant le rendu, sans effet)
+  const [shownKey, setShownKey] = useState(key)
+  if (key !== shownKey) {
+    setShownKey(key)
+    setBeat(0)
+    setUse(0)
+  }
 
   useEffect(() => {
     Object.assign(clock, { t: 0, beat: 0, bt: 0, k: 0, active: true })
-    setBeat(0)
-    setUse(0)
     const u = new URL(location.href)
     u.searchParams.set('gallery', key)
     history.replaceState(null, '', u)

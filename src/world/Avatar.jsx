@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { createPortal, useFrame } from '@react-three/fiber'
 import { useGLTF, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
@@ -10,7 +10,7 @@ import { Accessory } from './Humanoid'
 //  - habille le corps avec des « coques » découpées dans son propre maillage (haut, pantalon, chaussures),
 //  - baisse les bras et anime les os à la main (marche, gestes, regard).
 
-export const AVATAR_URLS = {
+const AVATAR_URLS = {
   male: '/models/avatar_male.glb',
   female: '/models/avatar_female.glb',
   hair: '/models/avatar_hair.glb',
@@ -105,7 +105,7 @@ let qi = 0
 const tmpQuat = () => QPOOL[qi++] ?? (QPOOL[qi - 1] = new THREE.Quaternion())
 
 /** Matériau d'hologramme : contour lumineux (Fresnel), lignes de balayage, léger scintillement. */
-export function holoMaterial(color) {
+function holoMaterial(color) {
   const m = new THREE.MeshStandardMaterial({
     color: 0x000000,
     emissive: color,
@@ -141,23 +141,24 @@ export function holoMaterial(color) {
 export const ANIM_URL = '/models/avatar_anims.glb'
 let clipsState = null // null = inconnu, true / false
 const clipsWaiters = new Set()
-const probe = fetch(ANIM_URL, { method: 'HEAD' })
+const settleClips = (ok) => {
+  clipsState = ok
+  clipsWaiters.forEach((f) => f(ok))
+}
+// réseau en erreur ou page HTML (réécriture de l'hébergeur) : pas de clips, animation par le code
+fetch(ANIM_URL, { method: 'HEAD' })
   .then((r) => r.ok && !(r.headers.get('content-type') || '').includes('text/html'))
-  .catch(() => false)
-  .then((ok) => {
-    clipsState = ok
-    clipsWaiters.forEach((f) => f(ok))
-  })
+  .then(settleClips, () => settleClips(false))
 
+const subscribeClips = (cb) => {
+  clipsWaiters.add(cb)
+  return () => clipsWaiters.delete(cb)
+}
+const clipsReady = () => clipsState === true
+
+/** Vrai dès que la sonde a trouvé les clips capturés ; faux tant qu'on ne sait pas ou s'ils manquent. */
 function useClipsAvailable() {
-  const [ok, setOk] = useState(clipsState === true)
-  useEffect(() => {
-    if (clipsState !== null) return setOk(clipsState)
-    clipsWaiters.add(setOk)
-    probe.then(() => {})
-    return () => clipsWaiters.delete(setOk)
-  }, [])
-  return ok
+  return useSyncExternalStore(subscribeClips, clipsReady)
 }
 
 /** Retire le déplacement horizontal des clips (la marche est pilotée par le jeu). */

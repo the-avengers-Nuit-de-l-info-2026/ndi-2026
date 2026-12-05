@@ -24,7 +24,17 @@
 //   - Le ciel, la lumière, le brouillard, le sol de base, le chemin, les arches d'époque, les stations et le guide
 //     sont dessinés par RoomWorld : le décor ajoute tout le reste (bâtiments, machines, végétation, eau, véhicules…).
 
-import { ENV_A } from './envA'
-import { ENV_B } from './envB'
+import { CielEnv, EcoleEnv, IaEnv, OceanEnv, SoleilEnv } from './envA'
+import { ForetEnv, MainsEnv, MedecineEnv } from './envB'
 
-export const ENVIRONMENTS = { ...ENV_A, ...ENV_B }
+/** Décor de chaque salle, par identifiant de salle (src/data/rooms.js). */
+export const ENVIRONMENTS = {
+  ecole: EcoleEnv,
+  ocean: OceanEnv,
+  soleil: SoleilEnv,
+  ciel: CielEnv,
+  ia: IaEnv,
+  medecine: MedecineEnv,
+  foret: ForetEnv,
+  mains: MainsEnv,
+}

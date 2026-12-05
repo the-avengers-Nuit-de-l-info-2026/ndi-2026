@@ -24,16 +24,17 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
   const [ev, setEv] = useState(0)
   const [playing, setPlaying] = useState(!reduced)
   const [tick, setTick] = useState(0) // relance l'animation de la barre de progression
-  const cur = events[ev]
-  const era = eraOf(cur.y)
-  const timer = useRef(null)
-
-  // nouvelle salle → on repart de 2006
-  useEffect(() => {
+  // nouvelle salle → on repart de 2006, sans démonter le composant (le bouton « Salle suivante » garde le focus)
+  const [shownIndex, setShownIndex] = useState(index)
+  if (index !== shownIndex) {
+    setShownIndex(index)
     setEv(0)
     setPlaying(!reduced)
     setTick((n) => n + 1)
-  }, [index]) // eslint-disable-line react-hooks/exhaustive-deps
+  }
+  const cur = events[ev] ?? events[0] // rendu écarté juste après un changement de salle : ev n'est pas encore remis à zéro
+  const era = eraOf(cur.y)
+  const timer = useRef(null)
 
   // pilote la scène 3D
   useEffect(() => {

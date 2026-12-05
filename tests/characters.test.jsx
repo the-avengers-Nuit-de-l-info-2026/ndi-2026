@@ -52,6 +52,13 @@ async function animate(r, motion) {
   }
 }
 
+/** Empreinte de la pose : rotations et positions de tous les objets de la scène (os compris). */
+function pose(r) {
+  const v = []
+  r.scene.instance.traverse((o) => v.push(o.rotation.x, o.rotation.y, o.rotation.z, o.position.y))
+  return v.map((x) => x.toFixed(4)).join(',')
+}
+
 /** Monte un composant, attend la fin des chargements (Suspense) puis renvoie le rendu. */
 async function mount(el) {
   const r = await ReactThreeTestRenderer.create(el)
@@ -59,9 +66,10 @@ async function mount(el) {
   return r
 }
 
-const { default: Humanoid, GUIDE_LOOK } = await import('../src/world/Humanoid')
-const { Pavilion, ArchFrame, GlbColumn, Atrium, MODELS } = await import('../src/world/Models')
-const { DEFAULT_PROFILE } = await import('../src/store')
+const { default: Humanoid } = await import('../src/world/Humanoid')
+const { Pavilion, ArchFrame, GlbColumn, Atrium } = await import('../src/world/Models')
+const { MODELS } = await import('../src/world/modelUrls')
+const { DEFAULT_PROFILE, GUIDE_LOOK } = await import('../src/store')
 const { ROOMS } = await import('../src/data/rooms')
 
 const LOOKS = [
@@ -84,20 +92,28 @@ describe('personnages (modèles GLB)', () => {
   it('hologramme d’un personnage historique', async () => {
     const motion = { current: { speed: 0, talk: 0.5 } }
     const r = await mount(<Humanoid look={DEFAULT_PROFILE} motion={motion} holo="#7ee0ff" variant="guide" />)
+    const still = pose(r)
     await animate(r, motion)
+    expect(r.scene.findAll((n) => n.instance.isMesh).length).toBeGreaterThan(0)
+    expect(pose(r)).not.toBe(still) // l'hologramme bouge
     await r.unmount()
   })
 
   it('guide réaliste : marche, parle (visèmes), gestes et regard', async () => {
     const motion = { current: { speed: 0, talk: 0, gesture: false, lookYaw: 0 } }
     const r = await mount(<Humanoid look={GUIDE_LOOK} motion={motion} variant="guide" />)
+    const still = pose(r)
     await animate(r, motion)
+    expect(pose(r)).not.toBe(still)
     // longue réplique : le visage passe par plusieurs visèmes et clignements
     Object.assign(motion.current, { speed: 0, gesture: true })
     for (let i = 0; i < 30; i++) {
       motion.current.talk = (i * 37) % 10 / 10
       await run(r, 4, 0.05)
     }
+    const talking = pose(r)
+    await run(r, 4, 0.05)
+    expect(pose(r)).not.toBe(talking) // le visage et les gestes continuent de bouger
     await r.unmount()
   })
 
@@ -161,7 +177,9 @@ describe('sans clips capturés : animation procédurale des avatars', () => {
     for (const props of [{ look: DEFAULT_PROFILE }, { look: { ...DEFAULT_PROFILE, body: 'female' }, holo: '#ffd37a', variant: 'guide' }]) {
       const motion = { current: { speed: 0 } }
       const r = await mount(<H {...props} motion={motion} />)
+      const still = pose(r)
       await animate(r, motion)
+      expect(pose(r)).not.toBe(still) // animé sans clip, par le code
       await r.unmount()
     }
   })

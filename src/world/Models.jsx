@@ -3,17 +3,13 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { ATRIUM, sideOf } from './state'
-import { ArchFrame as ProceduralArchFrame, Pavilion as ProceduralPavilion, canvasTexture, mosaicTexture, muralTexture } from './Decor'
+import { ArchFrame as ProceduralArchFrame, Pavilion as ProceduralPavilion } from './Decor'
+import { canvasTexture, mosaicTexture, muralTexture } from './procedural'
+import { MODELS } from './modelUrls'
 
 // Modèles construits dans Blender (blender/build_architecture.py), chargés depuis /public/models.
 // Si un fichier manque ou échoue, la version générée par le code prend le relais : le jeu ne casse jamais.
 
-export const MODELS = {
-  pavilion: '/models/pavilion.glb',
-  arch: '/models/arch_frame.glb',
-  column: '/models/wall_column.glb',
-  atrium: '/models/atrium.glb',
-}
 Object.values(MODELS).forEach((url) => useGLTF.preload(url))
 
 class Boundary extends Component {

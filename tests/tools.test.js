@@ -134,6 +134,19 @@ describe('GreenSkill : analyseur', () => {
   })
 })
 
+describe('compression des avatars (blender/compress_avatars.mjs)', () => {
+  it('--dry : géométrie identique avant et après, aucun fichier écrit', async () => {
+    const files = ['avatar_female.glb', 'avatar_male.glb', 'avatar_hair.glb'].map((f) => path.join(MODELS, f))
+    const before = files.map((f) => fs.statSync(f).mtimeMs)
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const txt = await run(path.join(ROOT, 'blender/compress_avatars.mjs'), '--dry')
+    expect(err).not.toHaveBeenCalled()
+    expect(txt.match(/^✓ avatar_/gm)).toHaveLength(3)
+    expect(txt).toContain('--dry : rien écrit')
+    expect(files.map((f) => fs.statSync(f).mtimeMs)).toEqual(before)
+  }, 30_000)
+})
+
 describe('inspecteur de GLB (blender/inspect_glb.mjs)', () => {
   it('guide.glb compressé (meshopt, WebP) : images, matériaux, os, boîte englobante', async () => {
     const txt = await run(INSPECT)

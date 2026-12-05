@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import Humanoid, { GUIDE_LOOK } from './Humanoid'
+import Humanoid from './Humanoid'
 import { audio } from '../audio'
-import { useGame, useSettings } from '../store'
+import { GUIDE_LOOK, useGame, useSettings } from '../store'
 
 import { DEFAULT_NAME, callLine, farewell, greeting, narration } from '../data/script'
 import { ATRIUM, N, TITLE_GUIDE, guideStop, world } from './state'
@@ -188,14 +188,15 @@ export default function Guide() {
     s.speaking = true
     const g = useGame.getState()
     g.patch({ subtitle: { text, p: 0 } })
+    const finish = (r) => {
+      if (id !== s.speakId) return
+      s.speaking = false
+      useGame.getState().patch({ subtitle: null })
+      done(r)
+    }
     audio
       .speak(text, { alt, onProgress: (p) => useGame.getState().patch({ subtitle: { text, p } }) })
-      .then((r) => {
-        if (id !== s.speakId) return
-        s.speaking = false
-        useGame.getState().patch({ subtitle: null })
-        done(r)
-      })
+      .then(finish, () => finish('cancelled')) // voix en erreur : on rend la main au récit
   }
 
   useFrame((state, rawDt) => {

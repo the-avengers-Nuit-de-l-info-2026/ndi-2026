@@ -25,6 +25,7 @@ const Hud = await import('../src/ui/Hud')
 const { WorldHud, GateFx } = await import('../src/ui/WorldHud')
 const { Immersion } = await import('../src/ui/Immersion')
 const Ui = await import('../src/ui/Ui')
+const { tick } = await import('../src/ui/feedback')
 
 /** Clique sur tous les boutons rendus (sans quitter la page) : vérifie qu'aucun ne plante. */
 async function clickAll(container) {
@@ -75,7 +76,11 @@ describe('menus', () => {
   it('menu pause', async () => {
     useGame.getState().setScreen('paused')
     const { container } = render(<Menus.PauseMenu />)
-    await clickAll(container)
+    expect(screen.getAllByRole('button')).toHaveLength(7)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reprendre' })))
+    expect(useGame.getState().screen).toBe('playing')
+    await clickAll(container) // le dernier bouton, « Quitter vers le menu », ramène au titre
+    expect(useGame.getState().screen).toBe('title')
   })
 
   it.each(['SettingsSheet', 'CustomizeSheet', 'CollectionSheet', 'CreditsSheet'])('%s : tous les contrôles répondent', async (name) => {
@@ -136,11 +141,72 @@ describe('HUD du musée', () => {
     await clickAll(container)
   })
 
+  it('audio-guide en erreur : le bouton revient à « Écouter »', async () => {
+    const { audio } = await import('../src/audio')
+    audio.speak = vi.fn(async () => {
+      throw new Error('voix indisponible')
+    })
+    useGame.getState().openReading(1)
+    render(<Hud.Reading />)
+    fireEvent.click(screen.getByRole('button', { name: /Lire le récit/ }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Écouter l’audio-guide' })))
+    expect(audio.speak).toHaveBeenCalled()
+    expect(useGame.getState().listening).toBeNull()
+    expect(screen.getByRole('button', { name: 'Écouter l’audio-guide' })).toBeTruthy()
+    delete audio.speak
+  })
+
   it('immersion dans une salle', async () => {
     const handlers = { onClose: vi.fn(), onRead: vi.fn(), onPrev: vi.fn(), onNext: vi.fn() }
     const { container } = render(<Immersion index={2} hasPrev hasNext {...handlers} />)
     await clickAll(container)
     expect(handlers.onClose).toHaveBeenCalled()
+  })
+
+  it('salle suivante : la frise repart du premier repère', async () => {
+    useGame.getState().openReading(1)
+    const { container } = render(<Hud.Reading />)
+    const dots = () => [...container.querySelectorAll('.imm__dot')]
+    fireEvent.click(dots().at(-1))
+    expect(dots().at(-1).getAttribute('aria-current')).toBe('true')
+    await act(async () => useGame.getState().openReading(2))
+    expect(container.textContent).toContain(ROOMS[2].title)
+    expect(dots()[0].getAttribute('aria-current')).toBe('true')
+  })
+
+  it('« Salle suivante » garde le focus clavier d’une salle à l’autre', async () => {
+    useGame.getState().openReading(1)
+    render(<Hud.Reading />)
+    const next = screen.getByRole('button', { name: 'Salle suivante' })
+    next.focus()
+    await act(async () => fireEvent.click(next))
+    expect(useGame.getState().reading).toBe(2)
+    expect(document.activeElement).toBe(next)
+    expect(next.isConnected).toBe(true)
+  })
+
+  it('rouvrir une œuvre revient à la frise, pas au récit', async () => {
+    useGame.getState().openReading(1)
+    const { container } = render(<Hud.Reading />)
+    fireEvent.click(screen.getByRole('button', { name: /Lire le récit/ }))
+    expect(container.querySelector('.imm__track')).toBeNull()
+    await act(async () => useGame.getState().patch({ reading: null }))
+    await act(async () => useGame.getState().openReading(3))
+    expect(container.querySelector('.imm__track')).not.toBeNull()
+  })
+
+  it('une salle vue s’annonce dans un toast qui s’efface', async () => {
+    vi.useFakeTimers()
+    try {
+      const { container } = render(<Hud.Hud />)
+      expect(container.querySelector('.toast')).toBeNull()
+      await act(async () => useGame.getState().markSeen(4))
+      expect(container.querySelector('.toast').textContent).toContain(ROOMS[4].title)
+      await act(async () => vi.advanceTimersByTime(3300))
+      expect(container.querySelector('.toast')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -189,6 +255,6 @@ describe('composants d’interface', () => {
     fireEvent.change(container.querySelector('input[type="range"]'), { target: { value: '0.2' } })
     for (const b of container.querySelectorAll('button')) fireEvent.click(b)
     expect(onChange).toHaveBeenCalled()
-    Ui.tick()
+    tick()
   })
 })

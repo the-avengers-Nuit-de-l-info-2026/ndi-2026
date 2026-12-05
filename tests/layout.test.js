@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ROOMS } from '../src/data/rooms'
-import { STEP, buildLayout } from '../src/world/layout'
+import { STEP, buildLayout, rng } from '../src/world/layout'
 
 describe.each(ROOMS.map((r) => [r.id, r]))('plan du monde %s', (_id, room) => {
   const L = buildLayout(room)
@@ -29,5 +29,35 @@ describe.each(ROOMS.map((r) => [r.id, r]))('plan du monde %s', (_id, room) => {
     expect(L.pointAtZ(s.p.z).p.z).toBeCloseTo(s.p.z, 0)
     expect(Math.abs(L.pathX(s.p.z) - s.p.x)).toBeLessThan(0.5)
     expect(L.uOfNode(0)).toBe(0)
+  })
+})
+
+describe('générateur pseudo-aléatoire des mondes', () => {
+  // Version d'origine (repli par « | 0 ») : la nouvelle doit rendre exactement la même suite.
+  function reference(seed) {
+    let a = seed >>> 0
+    return () => {
+      a = (a + 0x6d2b79f5) | 0
+      let t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  it.each([0, 1, 42, 14081, 2 ** 31 - 1, 2 ** 32 - 1])('même suite que l’original sur 10 000 tirages (graine %i)', (seed) => {
+    const R = rng(seed)
+    const ref = reference(seed)
+    let same = 0
+    for (let i = 0; i < 10000; i++) if (R() === ref()) same++
+    expect(same).toBe(10000)
+  })
+
+  it('rend des réels de [0, 1[', () => {
+    const R = rng(7)
+    for (let i = 0; i < 1000; i++) {
+      const x = R()
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(x).toBeLessThan(1)
+    }
   })
 })

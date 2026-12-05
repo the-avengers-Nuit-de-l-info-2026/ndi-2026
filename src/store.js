@@ -29,6 +29,18 @@ export const DEFAULT_PROFILE = {
   accessory: 'none', // none | glasses | cap | hat
 }
 
+/** Apparence d'Aurélien, le guide. */
+export const GUIDE_LOOK = {
+  skin: '#e6bf9d',
+  hairStyle: 'parted',
+  hair: '#b9b6b0',
+  outfit: '#5a0f1e',
+  pants: '#1b1618',
+  accessory: 'none',
+  body: 'male',
+  beard: true,
+}
+
 /** Réglages et profil du visiteur : sauvegardés dans le navigateur. */
 export const useSettings = create(
   persist(

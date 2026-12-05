@@ -405,7 +405,7 @@ function popSilhouettes(sils, s) {
   }
 }
 
-function Car({ clock, accent }) {
+export function Car({ clock, accent }) {
   const R = useRes(() => {
     const body = paramGeo(
       (u, v, p) => {
@@ -697,7 +697,7 @@ function drawLivery(g, W, H, { fut, accent, nl, emissive }) {
   }
 }
 
-function Maglev({ o, clock, accent }) {
+export function Maglev({ o, clock, accent }) {
   const fut = !!o?.future
   const gy = fut ? 0.17 : 0.035 // bas de la voie
   const LEN = fut ? 0.77 : 0.75
@@ -1153,7 +1153,7 @@ function spinProps(list, dz) {
   for (const pr of list) if (pr) pr.rotation.z += dz
 }
 
-function Solarplane({ clock, accent }) {
+export function Solarplane({ clock, accent }) {
   const SPAN = 1.5, C = 0.085
   const ROUTE = 200
   const E = useEarth()
@@ -1380,7 +1380,7 @@ function runwayEnd(g, W, H, end) {
   g.restore()
 }
 
-function Plane({ clock }) {
+export function Plane({ clock }) {
   const R = useRes(() => {
     const fus = paramGeo(
       (u, v, p) => {
@@ -1689,7 +1689,7 @@ function rotorWash(st, puffs, low, dt) {
   }
 }
 
-function Evtol({ clock, accent }) {
+export function Evtol({ clock, accent }) {
   const R = useRes(() => {
     const cab = paramGeo(
       (u, v, p) => {
@@ -1916,7 +1916,7 @@ function Evtol({ clock, accent }) {
 const RK = { r: 0.0525, body: 1.2, top: 1.35, legL: 0.3, legA: 1.95, hinge: 0.06, padTop: 0.035 }
 RK.rest = RK.padTop + 0.054 // le bas des tuyères repose 5 cm au-dessus de la plateforme (jambes)
 
-function Rocket({ clock, accent }) {
+export function Rocket({ clock, accent }) {
   const R = useRes(() => {
     const soot = canvasTex(256, 1024, (g, W, H) => {
       const r = rng(8)
@@ -2294,7 +2294,7 @@ function drawCharon(g, W, H) {
   g.fillRect(0, 0, W, H * 0.25)
 }
 
-function Probe({ clock, accent }) {
+export function Probe({ clock, accent }) {
   const PR = 0.33
   const R = useRes(() => {
     const plutoTex = canvasTex(1024, 512, drawPluto)
@@ -2493,7 +2493,7 @@ function placePackets(pk, o, w, C, a, t, i) {
   }
 }
 
-function Blackhole({ clock, accent }) {
+export function Blackhole({ clock, accent }) {
   const C = BH_C
   const P = 0.98 // taille de l'image (m)
   const ER = 0.15
@@ -2784,7 +2784,7 @@ const SHIELD = {
   back: [[-0.53, 0], [0.53, 0], [0.42, -0.14], [-0.42, -0.14]],
 }
 
-function Jwst({ clock }) {
+export function Jwst({ clock }) {
   const Y_S = 0.34
   const R = useRes(() => {
     const flat = (pts) => {
@@ -3062,7 +3062,7 @@ function DataPanel({ kind, accent, refp, ...p }) {
   return <Panel refp={refp} s={s} w={0.3} h={0.19} {...p} />
 }
 
-function Station({ clock, accent }) {
+export function Station({ clock, accent }) {
   const ER = 3, EC = new THREE.Vector3(0, 0.36 - ER, -0.05), CAP = 0.235
   const R = useRes(() => {
     const top = canvasTex(512, 512, drawTopEarth, { repeat: [1, 1] })
@@ -3323,7 +3323,7 @@ function drawExoplanet(g, W, H, accent) {
   g.textAlign = 'left'
 }
 
-function Telescope({ clock, accent }) {
+export function Telescope({ clock, accent }) {
   const PT = 0.32 // plateau sommital
   const R = useRes(() => {
     const mtn = lathe([[0.78, 0], [0.74, 0.04], [0.64, 0.12], [0.52, 0.21], [0.43, 0.28], [0.395, 0.31], [0.38, PT], [0.2, PT], [0.001, PT]], 96)
@@ -3511,18 +3511,4 @@ function Telescope({ clock, accent }) {
       <Panel refp={panelP} s={panel} w={0.62} h={0.3875} position={[-0.52, 1.2, 0.2]} rotation-y={0.35} visible={false} />
     </group>
   )
-}
-
-export const MOVE = {
-  car: Car,
-  maglev: Maglev,
-  solarplane: Solarplane,
-  plane: Plane,
-  evtol: Evtol,
-  rocket: Rocket,
-  probe: Probe,
-  blackhole: Blackhole,
-  jwst: Jwst,
-  station: Station,
-  telescope: Telescope,
 }

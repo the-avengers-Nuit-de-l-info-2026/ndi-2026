@@ -136,7 +136,7 @@ export function WorldHud() {
   useEffect(() => {
     if (!isDone || !roomId) return
     let live = true
-    countJourney(roomId).then((n) => live && setFinishers(n))
+    void countJourney(roomId).then((n) => live && setFinishers(n)) // ne lève jamais (null si hors ligne)
     return () => {
       live = false
     }

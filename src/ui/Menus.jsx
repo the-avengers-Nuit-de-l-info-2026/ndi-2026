@@ -7,7 +7,8 @@ import { PHOTOS } from '../data/photos'
 import { GUIDE_NAME, voiceTest } from '../data/script'
 import { openDetective, quitToTitle, resume, startGame } from '../world/actions'
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
-import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field, tick } from './Ui'
+import { tick } from './feedback'
+import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field } from './Ui'
 
 const fmt = (n) => n.toLocaleString('fr-FR')
 
@@ -39,8 +40,8 @@ export function TitleMenu() {
 
   useEffect(() => {
     let live = true
-    audio.fetchStatus() // annonce la bonne voix dès l'écran titre, sans attendre le premier clic
-    readCount('visits').then((n) => live && setVisits(n))
+    void audio.fetchStatus() // annonce la bonne voix dès l'écran titre ; ne lève jamais (repli navigateur)
+    void readCount('visits').then((n) => live && setVisits(n)) // readCount ne lève jamais (null si hors ligne)
     return () => {
       live = false
     }
@@ -436,9 +437,10 @@ export function WishesSheet({ onClose }) {
   const [wishes, setWishes] = useState(null)
   const [state, setState] = useState({ busy: false, msg: '', ok: false })
 
+  // listWishes ne lève jamais : null hors ligne, affiché comme « mur indisponible »
   const load = () => listWishes(30).then((w) => setWishes(w ?? false))
   useEffect(() => {
-    load()
+    void load()
     // le monde d'origine ne vaut que pour cette ouverture du panneau (Échap compris)
     return () => useGame.getState().patch({ wishRoom: null })
   }, [])
@@ -452,7 +454,7 @@ export function WishesSheet({ onClose }) {
       audio.click()
       setText('')
       setState({ busy: false, msg: 'Merci ! Votre vœu rejoint le mur de 2046.', ok: true })
-      load()
+      void load()
     } else setState({ busy: false, msg: res.error, ok: false })
   }
 

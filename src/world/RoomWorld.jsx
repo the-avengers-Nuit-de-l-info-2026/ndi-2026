@@ -3,17 +3,17 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Sparkles } from '@react-three/drei'
 import * as THREE from 'three'
 import { audio } from '../audio'
-import { useGame, useSettings } from '../store'
+import { GUIDE_LOOK, useGame, useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
 import { ERA_INDEX, ERA_SKY, ERA_SUN, WORLDS } from '../data/tour'
 import { ERA_LABEL, Y1, eraOf } from '../data/timeline'
-import Humanoid, { GUIDE_LOOK } from './Humanoid'
+import Humanoid from './Humanoid'
 import { PROPS } from './props'
-import { canvasTexture } from './Decor'
-import { HASH12, archShape, portalFragment, portalVertex } from './Gate'
+import { archShape, canvasTexture } from './procedural'
+import { HASH12, portalFragment, portalVertex } from './Gate'
 import { world } from './state'
 import { ENVIRONMENTS } from './env'
-import { buildLayout } from './layout'
+import { buildLayout, rng } from './layout'
 
 // Le monde d'une salle : on y entre par le portail, et Aurélien nous fait traverser le temps
 // le long d'un chemin lumineux — le passé, notre présent, puis un futur imaginé — station par station.
@@ -25,16 +25,6 @@ const lerp = THREE.MathUtils.lerp
 const clamp = THREE.MathUtils.clamp
 
 /* ------------------------------------------------------------------ outils */
-
-function rng(seed) {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
 
 function wrapLines(g, text, maxW) {
   const words = text.split(' ')
@@ -896,7 +886,8 @@ export default function RoomWorld({ index }) {
     s.hold = null
     const t0 = performance.now()
     useGame.getState().patch({ subtitle: { text, p: 0 } })
-    audio.speak(text, { onProgress: (p) => id === s.speakId && useGame.getState().patch({ subtitle: { text, p } }) }).then(() => {
+    // fin de la voix, ou voix en erreur : même suite, le sous-titre reste le temps de le lire
+    const after = () => {
       if (id !== S.current.speakId) return // interrompu par une commande
       const finish = () => {
         s.speaking = false
@@ -909,7 +900,8 @@ export default function RoomWorld({ index }) {
       const spent = (performance.now() - t0) / 1000
       if (need - spent > 0.6) s.hold = { left: need - spent, total: need, text, id, finish }
       else finish()
-    })
+    }
+    audio.speak(text, { onProgress: (p) => id === s.speakId && useGame.getState().patch({ subtitle: { text, p } }) }).then(after, after)
   }
   const hush = () => {
     const s = S.current
