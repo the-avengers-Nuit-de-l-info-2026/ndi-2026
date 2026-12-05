@@ -5,23 +5,23 @@ amélioration continue. Classement : https://haingue.github.io/nuitdelinfo2026/
 
 ## Exigences (checklist)
 
-État vérifié le 4 décembre 2026 sur `main` (`87887db`).
+État vérifié le 5 décembre 2026 sur `main` (`fa084a9`).
 
 - [x] Dépôt GitHub **public**
-- [ ] Branche `main` **protégée** : merge bloqué si le Quality Gate SonarCloud est rouge
+- [ ] Branche `main` **protégée** : merge bloqué si le Quality Gate SonarCloud est rouge (5/12 : **non protégée**, API GitHub « Branch not protected »)
 - [ ] **Fichier d'appel officiel Toyota** présent : 3 lignes, **identique au modèle, jamais modifié**, avec notre empreinte d'inscription
 - [ ] Secret **`SONAR_TOKEN`** (jeton de l'équipe) enregistré dans le dépôt (non vérifiable depuis le code)
-- [x] **Au moins 20 commits** pendant la nuit (76 commits datés du 4 décembre ; horaires officiels de la nuit à confirmer)
-- [x] **Tests** : 295 tests Vitest, 19 fichiers
-- [x] **Rapport de couverture LCOV** : `coverage/lcov.info` (93,7 % des lignes)
+- [x] **Au moins 20 commits** pendant la nuit (176 commits sur `main` : 170 le 4 décembre, 5 le 5 décembre, heure de Paris ; horaires officiels de la nuit à confirmer)
+- [x] **Tests** : 636 tests Vitest, 27 fichiers
+- [x] **Rapport de couverture LCOV** : `coverage/lcov.info` (94,5 % des lignes, 85,3 % des branches) ; artefact `coverage` publié par la CI
 
 ## Critères du jury
 
 | Critère | Ce qui compte | Où nous en sommes |
 | --- | --- | --- |
-| Statut du Quality Gate | vert sur `main` | SonarCloud analyse déjà chaque PR (check « SonarCloud Code Analysis ») ; sur `main` le 5/12 : Fiabilité D (55 problèmes ouverts), corrigés par [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24) |
-| Tests | présents et qui passent | 557 tests verts (5/12) |
-| Couverture | rapport LCOV lu par Sonar | rapport produit ; lecture par Sonar à vérifier |
+| Statut du Quality Gate | vert sur `main` | **vert** sur `main` (`fa084a9`, « Quality Gate passed ») ; fiabilité A (0 bug, après [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24)), maintenabilité A, sécurité C (1 vulnérabilité : `ci.yml`, corrigée par [#22](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/22), en attente de fusion humaine). Analyse automatique de SonarCloud, pas encore le scan Toyota |
+| Tests | présents et qui passent | 636 tests verts, 27 fichiers (5/12) |
+| Couverture | rapport LCOV lu par Sonar | rapport produit en CI, mais **non lu par SonarCloud** : aucune mesure de couverture sur le projet (5/12) |
 | Régularité des commits | des commits répartis sur toute la nuit, pas un gros paquet à la fin | voir « Discipline de commit » |
 | Trajectoire Kaizen | les indicateurs s'améliorent au fil des scans | voir le journal Kaizen |
 
@@ -44,14 +44,14 @@ amélioration continue. Classement : https://haingue.github.io/nuitdelinfo2026/
 | `.github/workflows/ci.yml` | Garde-fous de l'équipe, sur chaque PR et sur `main` |
 | `.github/workflows/call-tps-challenge.yml` | Fichier d'appel Toyota. **Absent.** Nom repris du commentaire de `ci.yml`, à confirmer avec le modèle officiel |
 | `vite.config.js` | Configuration Vitest : couverture V8, rapports `text-summary` et `lcov`, périmètre analysé |
-| `tests/` | Les 19 fichiers de tests |
+| `tests/` | Les 27 fichiers de tests |
 | `package.json` | Scripts `lint`, `test`, `coverage`, `build` ; `overrides` de sécurité |
 | `sonar-project.properties` | **Absent.** À créer seulement si le workflow Toyota le demande (voir plus bas) |
 
 ## Statut
 
-🟠 **Partiel.** La qualité locale est en place et verte. Tout ce qui relie le dépôt au défi (fichier d'appel,
-SonarCloud, protection de branche) reste à faire : sans cela le défi vaut zéro.
+🟠 **Partiel.** La qualité locale est verte et SonarCloud analyse déjà `main` (Quality Gate vert). Restent le fichier
+d’appel Toyota, la protection de `main` et la couverture lue par Sonar : sans le fichier d’appel, le défi vaut zéro.
 
 ## Reste à faire
 
@@ -60,12 +60,12 @@ script ne crée ou ne modifie le fichier d'appel.
 
 1. [ ] **Fichier d'appel** : copier le modèle Toyota de 3 lignes, avec notre empreinte, dans `.github/workflows/`.
    Ne rien changer : ni nom, ni espace, ni commentaire. Le commiter seul (`ci(tps): add official Toyota call file`).
-2. [ ] **SonarCloud** : importer le dépôt dans l'organisation de l'équipe et **désactiver l'analyse automatique**
-   (elle entre en conflit avec une analyse lancée par un workflow).
+2. [ ] **SonarCloud** : projet importé ([tableau de bord](https://sonarcloud.io/dashboard?id=the-avengers-Nuit-de-l-info-2026_ndi-2026&branch=main)), analyse automatique active. La **désactiver**
+   **seulement quand le workflow Toyota tourne** (les deux entrent en conflit), sinon plus aucune analyse.
 3. [ ] **`SONAR_TOKEN`** : GitHub → Settings → Secrets and variables → Actions → New repository secret.
    Le jeton ne se colle nulle part ailleurs (ni code, ni doc, ni message).
 4. [ ] **Premier scan** : fusionner sur `main`, ouvrir l'onglet Actions, lire le journal du workflow Toyota.
-5. [ ] **Chemin de couverture** : vérifier dans SonarCloud (Measures → Coverage) que la couverture n'est pas à 0 %.
+5. [ ] **Chemin de couverture** : constaté le 5/12, SonarCloud n’affiche **aucune** couverture (analyse automatique, sans le LCOV).
    Voir « Couverture : le point à vérifier ».
 6. [ ] **Protection de `main`** : Settings → Branches (ou Rulesets) :
    - pull request obligatoire avant merge ;
@@ -78,8 +78,8 @@ script ne crée ou ne modifie le fichier d'appel.
 ### Couverture : le point à vérifier
 
 - Vitest écrit `coverage/lcov.info` (dossier par défaut), avec des chemins relatifs à la racine (`SF:src/...`).
-- Aujourd'hui, **rien dans le dépôt n'indique ce chemin à Sonar**, et le rapport est produit dans le job de
-  `ci.yml`, pas dans celui du workflow Toyota. Deux cas :
+- Aujourd’hui, **rien dans le dépôt n’indique ce chemin à Sonar**, et le rapport est produit dans le job de
+  `ci.yml`, pas dans celui du workflow Toyota : SonarCloud n’affiche aucune couverture (5/12). Deux cas :
   - le workflow Toyota lance lui-même les tests et connaît le chemin : rien à faire ;
   - sinon la couverture sera à 0 % sur SonarCloud. Il faudra alors suivre la documentation du défi. La piste
     habituelle est un `sonar-project.properties` à la racine :
@@ -136,11 +136,11 @@ du tableau « Entrées » (le repère `kaizen:fin` marque cette fin : ne pas le 
 
 ## Preuves à fournir
 
-- [ ] Lien du dépôt public : https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026
-- [ ] Capture de la protection de `main` (checks requis visibles)
-- [ ] Capture d'une PR bloquée par un check rouge, puis débloquée
-- [ ] Lien du tableau de bord SonarCloud avec le Quality Gate vert
-- [ ] Ligne de l'équipe sur le classement : https://haingue.github.io/nuitdelinfo2026/
-- [ ] Sortie de `npm run coverage` (résumé) et artefact `coverage` de la CI
+- [x] Lien du dépôt public : https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026
+- [ ] Capture de la protection de `main` (checks requis visibles) · à fournir par l’équipe après la protection de `main`
+- [ ] Capture d'une PR bloquée par un check rouge, puis débloquée · à fournir par l’équipe après la protection de `main`
+- [x] Lien du tableau de bord SonarCloud avec le Quality Gate vert : https://sonarcloud.io/dashboard?id=the-avengers-Nuit-de-l-info-2026_ndi-2026&branch=main (statut `OK` le 5/12, analyse automatique)
+- [ ] Ligne de l'équipe sur le classement : https://haingue.github.io/nuitdelinfo2026/ · à fournir par l’équipe après le fichier d’appel et le premier scan Toyota
+- [x] Sortie de `npm run coverage` (résumé) et artefact `coverage` de la CI : [run du 5/12 sur `main`](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/actions/runs/47506024377)
 - [ ] Graphe des commits (Insights → Commits) et sortie de la commande de régularité ci-dessus
-- [ ] Ce journal Kaizen
+- [x] Ce journal Kaizen (ci-dessous)
