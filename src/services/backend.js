@@ -72,7 +72,7 @@ export function countVisit() {
   } catch {
     /* stockage indisponible : on compte quand même */
   }
-  inc('visits') // valeur non utilisée : pas de relecture
+  void inc('visits') // ne lève jamais (safe) ; valeur non utilisée : pas de relecture
 }
 
 /**
@@ -85,7 +85,7 @@ export async function countJourney(roomId) {
   const n = await bump(`world-${roomId}`)
   if (n !== null) {
     store.set('musee-worlds-done', [...done, roomId])
-    inc('journeys') // valeur non utilisée : pas de relecture
+    void inc('journeys') // ne lève jamais (safe) ; valeur non utilisée : pas de relecture
   }
   return n
 }

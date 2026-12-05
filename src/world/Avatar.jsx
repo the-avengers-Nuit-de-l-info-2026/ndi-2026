@@ -154,7 +154,6 @@ function useClipsAvailable() {
   useEffect(() => {
     if (clipsState !== null) return setOk(clipsState)
     clipsWaiters.add(setOk)
-    probe.then(() => {})
     return () => clipsWaiters.delete(setOk)
   }, [])
   return ok

@@ -270,4 +270,20 @@ describe('guide', () => {
     expect(audio.speak.mock.calls.length).toBeGreaterThan(2)
     await r.unmount()
   })
+
+  it('voix en erreur : le sous-titre s’efface et la visite continue', async () => {
+    vi.mocked(audio.speak).mockRejectedValue(new Error('voix indisponible'))
+    const r = await ReactThreeTestRenderer.create(<Guide />)
+    useGame.getState().newRun()
+    for (let i = 0; i < 30; i++) {
+      Object.assign(world.player, { x: world.guide.x + 0.5, z: world.guide.z + 0.5 })
+      world.talkGuide = i % 3 === 0
+      await run(r, 5, 0.05, 5)
+    }
+    // chaque réplique échoue, mais le guide enchaîne et ne laisse aucun sous-titre figé
+    expect(audio.speak.mock.calls.length).toBeGreaterThan(2)
+    expect(useGame.getState().subtitle).toBeNull()
+    vi.mocked(audio.speak).mockImplementation(async () => 'ended')
+    await r.unmount()
+  })
 })

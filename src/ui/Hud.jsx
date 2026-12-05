@@ -204,9 +204,12 @@ export function Reading() {
     patch({ listening: i })
     audio
       .speak(narration(i), { onProgress: setProgress })
-      .then((r) => {
-        if (r === 'ended') patch({ listening: null })
-      })
+      .then(
+        (r) => {
+          if (r === 'ended') patch({ listening: null })
+        },
+        () => patch({ listening: null }),
+      )
   }
 
   if (i === null || !room) return null

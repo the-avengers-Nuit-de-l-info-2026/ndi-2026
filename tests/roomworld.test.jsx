@@ -72,6 +72,20 @@ describe('RoomWorld : visite guidée d’un monde', () => {
     await r.unmount()
   })
 
+  it('voix en erreur : la visite va quand même jusqu’au bout', async () => {
+    const { audio } = await import('../src/audio')
+    vi.mocked(audio.speak).mockRejectedValue(new Error('voix indisponible'))
+    const r = await ReactThreeTestRenderer.create(<RoomWorld index={1} />)
+    await run(r, 5)
+    world.tour.cmd = { goto: useGame.getState().tour.n - 1 }
+    await run(r, 5)
+    world.tour.cmd = { beat: 3 }
+    for (let i = 0; i < 40 && useGame.getState().tour?.phase !== 'done'; i++) await run(r, 200, 0.05, 50)
+    expect(useGame.getState().tour.phase).toBe('done')
+    vi.mocked(audio.speak).mockImplementation(async () => 'ended')
+    await r.unmount()
+  })
+
   it('reste figé en pause', async () => {
     const r = await ReactThreeTestRenderer.create(<RoomWorld index={2} />)
     await run(r, 2)

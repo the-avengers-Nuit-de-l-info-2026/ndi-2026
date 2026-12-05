@@ -187,14 +187,15 @@ export default function Guide() {
     s.speaking = true
     const g = useGame.getState()
     g.patch({ subtitle: { text, p: 0 } })
+    const finish = (r) => {
+      if (id !== s.speakId) return
+      s.speaking = false
+      useGame.getState().patch({ subtitle: null })
+      done(r)
+    }
     audio
       .speak(text, { onProgress: (p) => useGame.getState().patch({ subtitle: { text, p } }) })
-      .then((r) => {
-        if (id !== s.speakId) return
-        s.speaking = false
-        useGame.getState().patch({ subtitle: null })
-        done(r)
-      })
+      .then(finish, () => finish('cancelled')) // voix en erreur : on rend la main au récit
   }
 
   useFrame((state, rawDt) => {

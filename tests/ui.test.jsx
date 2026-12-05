@@ -122,6 +122,21 @@ describe('HUD du musée', () => {
     await clickAll(container)
   })
 
+  it('audio-guide en erreur : le bouton revient à « Écouter »', async () => {
+    const { audio } = await import('../src/audio')
+    audio.speak = vi.fn(async () => {
+      throw new Error('voix indisponible')
+    })
+    useGame.getState().openReading(1)
+    render(<Hud.Reading />)
+    fireEvent.click(screen.getByRole('button', { name: /Lire le récit/ }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Écouter l’audio-guide' })))
+    expect(audio.speak).toHaveBeenCalled()
+    expect(useGame.getState().listening).toBeNull()
+    expect(screen.getByRole('button', { name: 'Écouter l’audio-guide' })).toBeTruthy()
+    delete audio.speak
+  })
+
   it('immersion dans une salle', async () => {
     const handlers = { onClose: vi.fn(), onRead: vi.fn(), onPrev: vi.fn(), onNext: vi.fn() }
     const { container } = render(<Immersion index={2} hasPrev hasNext {...handlers} />)

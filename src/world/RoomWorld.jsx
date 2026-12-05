@@ -886,7 +886,8 @@ export default function RoomWorld({ index }) {
     s.hold = null
     const t0 = performance.now()
     useGame.getState().patch({ subtitle: { text, p: 0 } })
-    audio.speak(text, { onProgress: (p) => id === s.speakId && useGame.getState().patch({ subtitle: { text, p } }) }).then(() => {
+    // fin de la voix, ou voix en erreur : même suite, le sous-titre reste le temps de le lire
+    const after = () => {
       if (id !== S.current.speakId) return // interrompu par une commande
       const finish = () => {
         s.speaking = false
@@ -899,7 +900,8 @@ export default function RoomWorld({ index }) {
       const spent = (performance.now() - t0) / 1000
       if (need - spent > 0.6) s.hold = { left: need - spent, total: need, text, id, finish }
       else finish()
-    })
+    }
+    audio.speak(text, { onProgress: (p) => id === s.speakId && useGame.getState().patch({ subtitle: { text, p } }) }).then(after, after)
   }
   const hush = () => {
     const s = S.current
