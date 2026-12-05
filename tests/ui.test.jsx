@@ -139,7 +139,7 @@ describe('HUD du musée', () => {
     world.talkGuide = false
     useGame.getState().patch({ nearExhibit: -1, nearGuide: true, nearGate: -1, nearDetective: false })
     render(<Hud.Hud />)
-    const talk = screen.getByRole('button', { name: /Parler à Aurélien/ })
+    const talk = screen.getByRole('button', { name: 'Parler à Aurélien' }) // le <kbd>E</kbd> n'entre pas dans le nom
     fireEvent.click(talk)
     expect(world.talkGuide).toBe(true)
     world.talkGuide = false

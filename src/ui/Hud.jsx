@@ -144,22 +144,22 @@ export function Hud() {
       <div className="hud__prompts">
         {nearGate >= 0 && (
           <button className="prompt prompt--gate" style={{ '--accent': ROOMS[nearGate].accent }} onClick={() => enterPortal(nearGate)}>
-            <kbd>E</kbd> Entrer dans le portail · {ROOMS[nearGate].title}
+            <kbd aria-hidden="true">E</kbd> Entrer dans le portail · {ROOMS[nearGate].title}
           </button>
         )}
         {nearGate < 0 && exhibitPrompt && (
           <button className="prompt" onClick={() => openRoom(nearExhibit)}>
-            <kbd>E</kbd> {exhibitPrompt}
+            <kbd aria-hidden="true">E</kbd> {exhibitPrompt}
           </button>
         )}
         {talk && (
           <button className="prompt prompt--talk" onClick={openDetective}>
-            <kbd>E</kbd> Parler à l’inspectrice Kessler · Humain ou IA ?
+            <kbd aria-hidden="true">E</kbd> Parler à l’inspectrice Kessler · Humain ou IA ?
           </button>
         )}
         {nearGuide && !exhibitPrompt && !talk && nearGate < 0 && (
           <button className="prompt" onClick={talkToGuide}>
-            <kbd>E</kbd> Parler à {GUIDE_NAME}
+            <kbd aria-hidden="true">E</kbd> Parler à {GUIDE_NAME}
           </button>
         )}
       </div>
