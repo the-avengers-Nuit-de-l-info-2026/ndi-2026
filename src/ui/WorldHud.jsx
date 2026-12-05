@@ -9,7 +9,7 @@ import { exitPortal } from '../world/actions'
 import { world } from '../world/state'
 import { Subtitles } from './Hud'
 import { Icon, RoundButton } from './Ui'
-import { useDialog } from './a11y'
+import { ownsSpace, useDialog } from './a11y'
 
 const pct = (y) => ((y - Y0) / (Y1 - Y0)) * 100
 const send = (cmd) => {
@@ -164,7 +164,7 @@ export function WorldHud() {
     if (g.gateFx || g.overlay) return // un panneau est ouvert (ex. : on écrit un vœu)
     if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return
     if (e.key === 'Escape') exitPortal()
-    if (e.code === 'Space') {
+    if (e.code === 'Space' && !ownsSpace(e.target)) {
       e.preventDefault()
       togglePause()
     }

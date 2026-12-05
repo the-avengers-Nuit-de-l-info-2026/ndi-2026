@@ -8,6 +8,11 @@ export function focusables(node) {
   return [...node.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[inert], [hidden], [aria-hidden="true"]'))
 }
 
+/** Vrai si la touche Espace revient à l'élément qui a le focus (bouton, lien, champ) plutôt qu'à un raccourci global. */
+export function ownsSpace(target) {
+  return typeof target?.closest === 'function' && Boolean(target.closest('button, a[href], input, textarea, select, [role="button"], [contenteditable="true"]'))
+}
+
 /** Nom accessible simple d'un contrôle (aria-label, sinon son texte). */
 const nameOf = (el) => (el.getAttribute?.('aria-label') ?? el.textContent ?? '').trim()
 

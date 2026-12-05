@@ -210,6 +210,36 @@ describe('HUD du musée', () => {
   })
 })
 
+describe('Espace : bouton focalisé ou raccourci de pause', () => {
+  it('monde d’une salle : Espace sur un bouton active le bouton, ailleurs il met le récit en pause', () => {
+    useGame.getState().patch({ portal: 4, tourPaused: false, overlay: null, gateFx: null, tour: { k: 1, n: 3, beat: 0, phase: 'talk', year: 2016 } })
+    render(<WorldHud />)
+    const next = screen.getByRole('button', { name: 'Étape suivante (→)' })
+    next.focus()
+    fireEvent.keyDown(next, { code: 'Space', key: ' ' })
+    expect(useGame.getState().tourPaused).toBe(false)
+    fireEvent.keyDown(document.body, { code: 'Space', key: ' ' })
+    expect(useGame.getState().tourPaused).toBe(true)
+  })
+
+  it('frise d’une salle : Espace sur un repère ne relance pas la lecture', () => {
+    useSettings.getState().setSetting('reducedMotion', true) // lecture arrêtée au départ
+    try {
+      render(<Immersion index={2} hasPrev hasNext onClose={vi.fn()} onRead={vi.fn()} onPrev={vi.fn()} onNext={vi.fn()} />)
+      const play = () => screen.getByRole('button', { name: /^(Lecture|Pause|Rejouer)$/ })
+      expect(play().getAttribute('aria-label')).toBe('Lecture')
+      const dot = document.querySelector('.imm__dot')
+      dot.focus()
+      fireEvent.keyDown(dot, { code: 'Space', key: ' ' })
+      expect(play().getAttribute('aria-label')).toBe('Lecture')
+      act(() => fireEvent.keyDown(document.body, { code: 'Space', key: ' ' }))
+      expect(play().getAttribute('aria-label')).toBe('Pause')
+    } finally {
+      useSettings.getState().setSetting('reducedMotion', false)
+    }
+  })
+})
+
 describe('HUD des mondes', () => {
   it.each([0, 1, 2, 3])('étape en cours, temps %i', async (beat) => {
     const room = ROOMS[4]

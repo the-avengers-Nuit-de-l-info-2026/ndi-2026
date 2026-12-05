@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { focusables, returnTarget, useDialog } from '../src/ui/a11y'
+import { focusables, ownsSpace, returnTarget, useDialog } from '../src/ui/a11y'
 
 const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
@@ -175,5 +175,15 @@ describe('useDialog : focus d’un panneau', () => {
     tab()
     expect(document.activeElement).toBe(dialog)
     expect(focusables(null)).toEqual([])
+  })
+})
+
+describe('ownsSpace', () => {
+  it('Espace appartient aux contrôles, pas au reste de la page', () => {
+    const wrap = document.createElement('div')
+    wrap.innerHTML = '<button><span>x</span></button><a href="#">l</a><a>sans lien</a><div role="button">r</div><p>texte</p>'
+    const [button, link, bare, role, p] = wrap.children
+    expect([button.firstChild, link, role].map(ownsSpace)).toEqual([true, true, true])
+    expect([bare, p, null, window].map(ownsSpace)).toEqual([false, false, false, false])
   })
 })

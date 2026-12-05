@@ -6,7 +6,7 @@ import { PHOTOS } from '../data/photos'
 import { ERA_LABEL, PRESENT, Y0, Y1, eraOf, eventsOf, initials } from '../data/timeline'
 import { world } from '../world/state'
 import { Icon, RoundButton } from './Ui'
-import { useDialog } from './a11y'
+import { ownsSpace, useDialog } from './a11y'
 
 const STEP_MS = 7000
 const pct = (y) => ((y - Y0) / (Y1 - Y0)) * 100
@@ -84,7 +84,7 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
 
   // gestionnaire clavier toujours à jour, mais abonné une seule fois (et non à chaque rendu)
   const onKey = useEffectEvent((e) => {
-    if (e.code === 'Space') {
+    if (e.code === 'Space' && !ownsSpace(e.target)) {
       e.preventDefault()
       toggle()
     }
