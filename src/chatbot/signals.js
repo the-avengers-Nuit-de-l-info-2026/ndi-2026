@@ -94,6 +94,13 @@ const prevWordStart = (s, i, from) => {
   return wordStart(s, i, from)
 }
 
+/** Retire les blancs et la ponctuation pendante (virgule, point-virgule, deux-points) en fin de citation. */
+function trimTail(q) {
+  let e = q.length
+  while (e && ' \t\n,;:'.includes(q[e - 1])) e--
+  return q.slice(0, e)
+}
+
 /** Élargit la fenêtre [lo, hi) mot par mot, à droite puis à gauche, sans sortir de [from, to) ni dépasser `max`. */
 function widen(s, lo, hi, from, to, max) {
   for (let grew = true; grew; ) {
@@ -126,7 +133,7 @@ export function quoteOf(text, hit, max = 60) {
     hi = cut > lo ? cut : lo + max // un mot géant se coupe net
   }
   const [a, b] = widen(s, lo, hi, from, to, max)
-  return s.slice(a, b).trim().replace(/[\s,;:]+$/, '') || s.slice(lo, Math.min(to, lo + max)).trim()
+  return trimTail(s.slice(a, b).trim()) || s.slice(lo, Math.min(to, lo + max)).trim()
 }
 
 const seconds = (ms) => {
