@@ -52,7 +52,7 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 | `src/Scene.jsx` | R3F `<Canvas>` of the museum hall; lazy-loads `world/RoomWorld` |
 | `src/world/*` | **3D.** `state.js` (geometry + mutable per-frame `world`), `actions.js` (game actions), `layout.js` (pure world layout), `Player`, `Guide`, `Avatar`, `Gate`, `RoomWorld` (tour director) |
 | `src/world/props/*` · `src/world/env/*` | 3D objects of each step (registry key = `obj` in `timeline.js`) · themed scenery per room. Contracts are in `props/common.js` and `env/index.js` |
-| `src/ui/*` | **HUD and menus.** `Ui.jsx` (primitives), `Menus.jsx` (title, pause, sheets), `Hud.jsx`, `WorldHud.jsx`, `Immersion.jsx`, `Hotspots.jsx`, `Detective.jsx` (chatbot dialog) |
+| `src/ui/*` | **HUD and menus.** `Ui.jsx` (primitives, `LiveRegion`), `Menus.jsx` (title, pause, sheets), `Hud.jsx`, `WorldHud.jsx`, `Immersion.jsx`, `Hotspots.jsx`, `Detective.jsx` (chatbot dialog), `TextMuseum.jsx` (accessible text version), `a11y.js` (`useDialog`, `useReducedMotion`, `pageTitle`) |
 | `src/chatbot/*` | **"Humain ou IA ?" detective, pure, offline by default.** `engine.js` (state machine, 5 to 8 replies, verdict), `signals.js` (scoring), `questions.js` (bank + French lines), `provider.js` (`replyProvider` contract, wordlist, fallback), `remote.js` (optional LLM provider, calls `/api/detective`) |
 | `src/audio.js` | Procedural Web Audio engine + guide voice (ElevenLabs through `/api/tts` in local dev, recorded lines of `public/voice/` everywhere else, browser TTS as last resort) |
 | `src/services/backend.js` | Firestore: `counters/*` (+1 only) and `wishes/*` ("Vœux pour 2046"). Never throws: returns `null` or `{ error }` |
@@ -143,11 +143,12 @@ Team version in French: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 - **Assets:** compress every new GLB (`blender/compress_models.sh`); avatars only through `compress_avatars.mjs` (lossless).
 - **Mobile:** touch controls exist (joystick left, look right); test at a phone viewport before shipping UI.
 - **Keyboard:** every action must be reachable without a mouse; keep `:focus-visible` outlines and `aria-*` labels.
-- **Reduced motion:** respect both the `reducedMotion` setting and `prefers-reduced-motion`.
+  Every panel uses `useDialog` (`src/ui/a11y.js`) with `role="dialog"` and `aria-modal`; new keys must not collide (`LOOK_KEYS` test).
+- **Reduced motion:** use `useReducedMotion()` (setting or system); CSS goes under `html[data-reduce-motion]`.
 - **Captions:** anything the guide says must go through the subtitle system (`subtitle` in `useGame`); never voice-only.
 - **Recorded voice:** after changing any text the guide says (`src/data/`), run `npm run voix` and commit `public/voice/`;
   `tests/voice-record.test.js` fails otherwise. Never hand-edit `public/voice/`.
-- **Text mode:** new content must also appear in the accessible text version (`TextMuseum` in `src/App.jsx`).
+- **Text mode:** new content must also appear in the accessible text version (`src/ui/TextMuseum.jsx`, also at `/?text`).
 - **Offline:** the museum must keep working without Firestore and without the voice server.
 - For a performance review run `/greenskill-analyser [path] [--fix]`.
 

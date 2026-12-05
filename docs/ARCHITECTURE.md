@@ -71,6 +71,18 @@ La clé `obj` d'une étape désigne un composant du registre `src/world/props/in
 de `src/world/env/index.js` (8 salles ont un décor dédié ; `etoiles` et `aube` utilisent le décor générique de
 `RoomWorld`). Les contrats à respecter sont écrits en tête de `src/world/props/common.js` et `src/world/env/index.js`.
 
+### Accessibilité
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/ui/a11y.js` | `useDialog` (focus d'un panneau : entrée, boucle de Tab, retour à l'ouvreur ou à son jumeau), `useReducedMotion` et `useMotionFlag` (réglage ou système → `html[data-reduce-motion]`), `ownsSpace`, `arrowIndex`, `pageTitle` |
+| `src/ui/TextMuseum.jsx` | Version texte complète, construite avec `tourOf` : 62 étapes, quatre temps, chiffre, personnes, crédits |
+| `src/webgl.js` | Sonde WebGL : sans elle, `App` affiche la version texte avec un message ; `SceneBoundary` fait de même si la scène plante |
+| `src/App.jsx` | Fond inerte (`app__base`, `inert`) sous un panneau ; scène `aria-hidden` ; titre de page par écran ; `?text` |
+| `LiveRegion` (`src/ui/Ui.jsx`) | Zone vivante toujours présente : sous-titres, temps du récit, repère de la frise |
+
+`tests/a11y.test.jsx` lit aussi la feuille de style : contraste des jetons, cibles de 44 px, animations réduites.
+
 ## 2. La voix du guide
 
 ```mermaid

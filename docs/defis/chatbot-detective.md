@@ -280,7 +280,7 @@ est statique. Le jury teste le site en ligne. Donc :
 | Lien direct | `src/App.jsx` | `/?detective` ouvre la fenêtre au chargement |
 | État | `src/store.js`, `src/world/actions.js` | Valeur `'detective'` pour `overlay` ; actions `openDetective` et `closeDetective` |
 | Affichage | `src/App.jsx` | `{overlay === 'detective' && <DetectiveSheet onClose={closeDetective} />}`, comme les autres panneaux |
-| Version texte | `TextMuseum` dans `src/App.jsx` | Encart « Humain ou IA ? » et bouton vers le même dialogue : il est en HTML, donc déjà accessible |
+| Version texte | `src/ui/TextMuseum.jsx` | Encart « Humain ou IA ? » et bouton vers le même dialogue : il est en HTML, donc déjà accessible |
 
 Interface : réutiliser `Sheet`, `Btn` et `Icon` (`src/ui/Menus.jsx`, `src/ui/Ui.jsx`) et les jetons de
 `src/index.css`. Si un design Brandak de messagerie est retenu, c'est ici qu'il va ([fiche Brandak](brandak.md)).

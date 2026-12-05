@@ -55,7 +55,7 @@ Règles d'intégration :
 | 2 | Mur des vœux | `WishesSheet` dans `src/ui/Menus.jsx` | Lire les vœux des autres facilement, avoir envie d'écrire le sien | carte de témoignage, fil de messages | `[À COMPLÉTER]` |
 | 3 | Chiffre marquant d'une étape | `SideCards` (`doc__stat`) dans `src/ui/WorldHud.jsx` | Retenir un chiffre par étape | carte d'indicateur, compteur | `[À COMPLÉTER]` |
 | 4 | Collection | `CollectionSheet` dans `src/ui/Menus.jsx` | Voir sa progression et ce qu'il reste à découvrir | grille de cartes, badges | `[À COMPLÉTER]` |
-| 5 | Version texte accessible | `TextMuseum` dans `src/App.jsx` | Lire tout le musée confortablement, sans 3D | mise en page éditoriale, article | `[À COMPLÉTER]` |
+| 5 | Version texte accessible | `src/ui/TextMuseum.jsx` | Lire tout le musée confortablement, sans 3D | mise en page éditoriale, article | `[À COMPLÉTER]` |
 | 6 | Interrogatoire du détective | futur `src/ui/Detective.jsx` ([fiche](chatbot-detective.md)) | Suivre un dialogue et lire un verdict | messagerie, carte de résultat | `[À COMPLÉTER]` |
 
 Critère de choix : si on ne peut pas écrire en une phrase le besoin du visiteur, on n'intègre pas le design.
