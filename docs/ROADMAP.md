@@ -43,9 +43,9 @@ ils sont corrigés par E8.
 
 | # | Épopée | Branche | Statut | Tâches | Estimation |
 | --- | --- | --- | --- | --- | --- |
-| E0 | Cette feuille de route | `docs/executable-roadmap` | 🟡 en attente du GO | 1 | fait |
+| E0 | Cette feuille de route | `docs/executable-roadmap` | 🟢 GO reçu le 5 décembre | 1 | fait |
 | E1 | SonarQube Cloud : Fiabilité D → A, 7 tests sans assertion, avertissements du lint | `fix/sonar-reliability` | 🟢 prête | 13 | 4 h 55 |
-| E1b | SonarQube Cloud : Sécurité C → A (une ligne de `ci.yml`) | `ci/npm-ci-ignore-scripts` | 🟠 prête, **accord et fusion humains** | 1 | 15 min |
+| E1b | SonarQube Cloud : Sécurité C → A (une ligne de `ci.yml`) | `ci/npm-ci-ignore-scripts` | 🟢 accord reçu le 5 décembre ; **fusion humaine** | 1 | 15 min |
 | E2 | Détective hors ligne : finition du verdict et transcriptions | `fix/chatbot-verdict-reasons` | 🟢 prête (le moteur est déjà sur `main`) | 6 | 2 h 05 |
 | E3 | Accessibilité de tout le musée | `feat/a11y-museum` | 🟢 prête | 16 (lot A) + 5 (lot B) | 6 h 30 + 1 h 45 |
 | E4 | Détective : essai avec un vrai modèle | `feat/chatbot-llm` | 🔴 bloquée : fournisseur et clé | 3 | 1 h |
@@ -183,7 +183,7 @@ majuscules ; défilement du fil au clavier ; une assertion par test de la règle
 passent. Aucune dépendance du projet n'a besoin de son script d'installation.
 
 **Risque.** Une dépendance future qui compile à l'installation échouerait en CI : le message d'erreur le dira.
-**Dépendance.** Accord explicite d'un humain pour modifier `ci.yml`, puis **fusion par un humain** (chemin protégé).
+**Dépendance.** Accord explicite d'un humain pour modifier `ci.yml` (reçu le 5 décembre), puis **fusion par un humain** (chemin protégé).
 **Estimation : 15 min.**
 
 ---
@@ -455,7 +455,7 @@ Aucune de ces lignes n'est faite par Claude.
 | [ ] | Coller le fichier d'appel officiel Toyota, **tel quel**, dans `.github/workflows/` | TPS | E7 |
 | [ ] | Dans SonarQube Cloud : désactiver l'analyse automatique une fois le fichier d'appel en place ; créer le secret `SONAR_TOKEN` | TPS | lecture de la couverture |
 | [ ] | Protéger `main` : PR obligatoire, checks CI et Quality Gate requis (aujourd'hui `main` n'est pas protégée) | TPS | preuve du défi |
-| [ ] | Donner l'accord pour la ligne de `ci.yml`, puis fusionner la PR d'E1b | TPS | Sécurité A |
+| [ ] | Fusionner la PR d'E1b (accord donné le 5 décembre) | TPS | Sécurité A |
 | [ ] | Choisir le fournisseur du détective, poser la clé dans `.env`, décider d'héberger ou non `server/` | Chatbot | E4 |
 | [ ] | Essai humain (3 personnes) et essai IA sur le site en ligne | Chatbot | preuves |
 | [ ] | Fournir le lien du pack Brandak et sa licence | Brandak | E5 |
