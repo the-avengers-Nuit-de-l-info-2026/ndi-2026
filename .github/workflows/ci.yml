@@ -1,4 +1,5 @@
 # Poka-yoke : garde-fous de l'équipe, exécutés sur chaque pull request avant tout merge sur main.
+# Sur main, une fois les garde-fous au vert, le site est déployé sur Firebase (job « deploy »).
 # (Le scan officiel Toyota tourne à part, à chaque push sur main : call-tps-challenge.yml.)
 name: CI
 
@@ -12,7 +13,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # sur une PR, un nouveau push annule l'ancien run ; sur main, jamais : un déploiement va toujours au bout
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
@@ -47,3 +49,59 @@ jobs:
           name: coverage
           path: coverage/lcov.info
           retention-days: 3
+
+  deploy:
+    name: Déploiement Firebase
+    needs: verify
+    # seulement après un merge sur main, jamais depuis une PR (ses secrets ne doivent pas en sortir)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://nuitdinfo-fce77.web.app
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Secrets présents
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          # sans la clé web, le site perdrait ses compteurs et le mur des vœux : on refuse de déployer
+          [ -n "$VITE_FIREBASE_API_KEY" ] || { echo "::error::Secret VITE_FIREBASE_API_KEY manquant"; exit 1; }
+          [ -n "$FIREBASE_SERVICE_ACCOUNT" ] || { echo "::error::Secret FIREBASE_SERVICE_ACCOUNT manquant"; exit 1; }
+
+      # sans scripts d'installation : aucun paquet ne doit exécuter de code dans le job qui détient les secrets
+      - run: npm ci --ignore-scripts
+
+      - name: Build
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+        run: npm run build
+
+      - name: Identifiants du compte de service
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          umask 077
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+
+      - name: Déploiement (site et règles Firestore)
+        # version exacte et sans scripts d'installation : ce paquet tourne avec la clé de production
+        env:
+          npm_config_ignore_scripts: 'true'
+        run: npx --yes firebase-tools@15.38.1 deploy --project nuitdinfo-fce77 --non-interactive --message "${GITHUB_SHA::7}"
+
+      - name: Nettoyage des identifiants
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"

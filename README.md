@@ -98,6 +98,30 @@ des règles.
 
 ## Déployer
 
+**Automatique** : chaque merge sur `main` déploie le site et les règles Firestore, une fois lint, tests, audit et
+build au vert (job `deploy` de `.github/workflows/ci.yml`, environnement GitHub `production`). Il faut deux secrets ;
+sans eux le job échoue sans rien publier.
+
+1. Settings → Environments → `production` (le créer s'il n'existe pas) → Deployment branches and tags :
+   **Selected branches**, `main` seulement.
+2. Dans ce même environnement, Environment secrets → Add secret (pas en secrets du dépôt : tout workflow de toute
+   branche pourrait les lire) :
+
+| Secret | Valeur |
+| --- | --- |
+| `VITE_FIREBASE_API_KEY` | la même clé web que dans `.env` |
+| `FIREBASE_SERVICE_ACCOUNT` | le JSON complet d'une clé du compte de service de déploiement (voir ci-dessous) |
+
+Compte de service de déploiement (console Google Cloud, projet `nuitdinfo-fce77` → IAM → Comptes de service) : un
+compte **dédié au déploiement**, avec seulement les rôles « Administrateur Firebase Hosting »
+(`roles/firebasehosting.admin`), « Administrateur des règles Firebase » (`roles/firebaserules.admin`),
+« Administrateur des index Cloud Datastore » (`roles/datastore.indexAdmin`) et « Consommateur Service Usage »
+(`roles/serviceusage.serviceUsageConsumer`). **Jamais** « Administrateur Firebase » : ce rôle lit et efface toutes les
+données (vœux, compteurs) sans passer par `firestore.rules`. Si le déploiement échoue sur une permission, le journal
+du job nomme celle qui manque. En cas de fuite : supprimer la clé dans la console, en créer une autre.
+
+**Manuel**, depuis un poste qui a la clé web dans `.env` :
+
 ```powershell
 npm run build
 npx firebase deploy --project nuitdinfo-fce77
