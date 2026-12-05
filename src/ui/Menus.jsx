@@ -150,6 +150,14 @@ export function SettingsSheet({ onClose }) {
   const engine = useGame((g) => g.voiceEngine)
   const set = s.setSetting
   const pct = (v) => `${Math.round(v * 100)} %`
+  const [testing, setTesting] = useState(false)
+  const testVoice = () => {
+    setTesting(true)
+    // la voix peut échouer (hors ligne, navigateur muet) : le sous-titre s'efface quand elle se termine, quoi qu'il arrive
+    Promise.resolve(audio.speak(voiceTest))
+      .catch(() => {})
+      .finally(() => setTesting(false))
+  }
 
   return (
     <Sheet title="Paramètres" onClose={onClose}>
@@ -178,9 +186,11 @@ export function SettingsSheet({ onClose }) {
           <Slider label="Effets (pas, interface)" value={s.sfx} onChange={(v) => set('sfx', v)} format={pct} />
           <Field label="Voix du guide" hint={voiceInfo(engine).hint}>
             <p className="note">{voiceInfo(engine).note}</p>
-            <Btn onClick={() => audio.speak(voiceTest)}>
-              Tester la voix
-            </Btn>
+            <Btn onClick={testVoice}>Tester la voix</Btn>
+            {/* sous-titre de l'essai : rien n'est dit sans être écrit */}
+            <p className="note voicetest" role="status">
+              {testing && `${GUIDE_NAME} : « ${voiceTest} »`}
+            </p>
           </Field>
         </>
       )}

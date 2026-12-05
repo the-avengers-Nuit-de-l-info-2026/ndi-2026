@@ -44,8 +44,10 @@ describe('cycle de partie', () => {
     actions.openRoom(1)
     expect(useGame.getState().reading).toBeNull()
     useGame.getState().setScreen('playing')
+    useGame.getState().patch({ subtitle: { text: 'Bienvenue au musée.', p: 0.4 } })
     actions.openRoom(1)
     expect(useGame.getState().reading).toBe(1)
+    expect(useGame.getState().subtitle).toBeNull() // la voix du hall se tait avec ses sous-titres
     actions.closeRoom()
     expect(useGame.getState().reading).toBeNull()
   })

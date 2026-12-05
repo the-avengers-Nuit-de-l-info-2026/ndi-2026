@@ -25,8 +25,10 @@ export function openRoom(i) {
   const g = useGame.getState()
   if (g.screen !== 'playing' || g.reading !== null) return
   audio.init()
+  audio.stopVoice() // la fiche cache les sous-titres du hall : le guide se tait plutôt que de parler sans eux
   audio.open()
   releaseLock()
+  g.patch({ subtitle: null })
   g.openReading(i)
 }
 

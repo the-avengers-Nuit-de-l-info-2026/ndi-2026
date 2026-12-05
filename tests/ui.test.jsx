@@ -221,6 +221,30 @@ describe('HUD du musée', () => {
   })
 })
 
+describe('essai de la voix sous-titré', () => {
+  it('« Tester la voix » écrit ce qui est dit, puis l’efface à la fin', async () => {
+    const { audio } = await import('../src/audio')
+    let done
+    audio.speak = vi.fn(() => new Promise((r) => (done = r)))
+    try {
+      render(<Menus.SettingsSheet onClose={() => {}} />)
+      const status = document.querySelector('.voicetest')
+      expect(status.getAttribute('role')).toBe('status')
+      expect(status.textContent).toBe('')
+      await act(async () => fireEvent.click(screen.getByText('Tester la voix')))
+      expect(status.textContent).toContain('Aurélien')
+      expect(audio.speak).toHaveBeenCalled()
+      await act(async () => done('ended'))
+      expect(status.textContent).toBe('')
+      audio.speak = vi.fn(() => Promise.reject(new Error('muet')))
+      await act(async () => fireEvent.click(screen.getByText('Tester la voix')))
+      expect(status.textContent).toBe('')
+    } finally {
+      delete audio.speak
+    }
+  })
+})
+
 describe('vœux : champs avec un libellé visible', () => {
   it('le vœu et le prénom ont chacun un <label> affiché', async () => {
     render(<Menus.WishesSheet onClose={() => {}} />)
