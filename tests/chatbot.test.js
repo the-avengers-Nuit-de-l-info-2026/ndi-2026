@@ -669,6 +669,10 @@ describe('détective : verdict argumenté', () => {
     const empty = buildVerdict({ verdict: 'indecis', confiance: 50, score: 0, obs: [] }, replies)
     expect(empty.raisons[0]).toEqual({ reponse: 3, citation: 'réponse 3', indice: 'Vue d’ensemble : 0 indice côté machine, 0 côté humain', signal: null })
     expect(empty.raisons.slice(1).map((r) => r.indice)).toEqual(['Indice faible : 9 caractères, pile la longueur moyenne de vos réponses', 'Indice faible : 9 caractères, pile la longueur moyenne de vos réponses'])
+    // indécis avec des longueurs qui varient : l'indice faible dit de quel côté il penche
+    const varied = ['oui', 'Une réponse nettement plus longue que la première', 'moyenne ici'].map((text, i) => ({ n: i + 1, text, obs: [], metrics: metrics() }))
+    const tagged = buildVerdict({ verdict: 'indecis', confiance: 52, score: 0.05, obs: [{ signal: 'collage', v: 1, fact: 'a', reply: 1 }] }, varied)
+    expect(tagged.raisons[1].indice).toMatch(/^Indice faible : \d+ caractères, \d+ % de (plus|moins) que la moyenne de vos réponses \(penche (machine|humain)\)$/)
     const two = buildVerdict({ verdict: 'indecis', confiance: 55, score: 0.1, obs: [{ signal: 'collage', v: 1, fact: 'a', reply: 2 }, { signal: 'forme', v: 0.5, fact: 'b', reply: 2 }] }, replies)
     expect(two.raisons.map((r) => r.indice)).toContain('Vue d’ensemble : 2 indices côté machine, 0 côté humain')
   })
