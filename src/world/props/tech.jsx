@@ -624,7 +624,7 @@ function drawLesson(ctx, W, H, s) {
   drawPlayer(ctx, W, H, beat, bt)
 }
 
-function Laptop({ clock }) {
+export function Laptop({ clock }) {
   const screen = useScreen(1024, 640, drawLesson)
   const R = useRes(() => {
     const keyG = new RoundedBoxGeometry(0.062, 0.01, 0.062, 1, 0.008)
@@ -966,7 +966,7 @@ function drawVisio(ctx, W, H, s) {
   }
 }
 
-function Tablet({ clock }) {
+export function Tablet({ clock }) {
   const screen = useScreen(960, 640, drawVisio)
   const R = useRes(() => ({
     body: slabGeo(1.3, 0.9, 0.034, 0.055, 0.007),
@@ -1602,7 +1602,7 @@ function PhoneVoiceOver({ clock, accent }) {
   )
 }
 
-function Phone(props) {
+export function Phone(props) {
   return props.o?.screen === 'voiceover' ? <PhoneVoiceOver {...props} /> : <PhoneTutor {...props} />
 }
 
@@ -1723,7 +1723,7 @@ function drawChat(ctx, W, H, s) {
   }
 }
 
-function ChatMonitor({ clock, accent }) {
+export function ChatMonitor({ clock, accent }) {
   const screen = useScreen(1024, 576, drawChat)
   const R = useRes(() => ({
     body: slabGeo(1.48, 0.88, 0.03, 0.022, 0.006),
@@ -1886,7 +1886,7 @@ function superEllipse(a, b, n = 3.4, seg = 56, taper = 0.12) {
   return pts
 }
 
-function Glasses({ clock, accent }) {
+export function Glasses({ clock, accent }) {
   const scrA = useScreen(512, 352, drawGlGraph)
   const scrB = useScreen(512, 352, drawGlWord)
   const scrC = useScreen(400, 400, drawGlRing)
@@ -2228,7 +2228,7 @@ function flyIcons(refs, seeds, c, flow) {
   }
 }
 
-function Kiosk({ clock, accent }) {
+export function Kiosk({ clock, accent }) {
   const screen = useScreen(800, 576, drawKiosk)
   const R = useRes(() => {
     const cells = canvasTex(512, 320, drawCells)
@@ -2786,7 +2786,7 @@ function drawErrChart(ctx, W, H, s) {
   }
 }
 
-function Gpu({ clock, accent }) {
+export function Gpu({ clock, accent }) {
   const tiles = useScreen(TILE_W * 3, TILE_H * 3, drawTiles)
   const chart = useScreen(800, 480, drawErrChart)
   const R = useRes(() => {
@@ -3048,7 +3048,7 @@ function drawScore(ctx, W, H, s) {
   T(ctx, 'parties', W - 40, 186, 22, '#9ca3af', 500, 'right')
 }
 
-function GoBoard({ clock, accent }) {
+export function GoBoard({ clock, accent }) {
   const score = useScreen(768, 244, drawScore)
   const R = useRes(() => {
     const top = canvasTex(1024, 1096, drawGoban)
@@ -3430,7 +3430,7 @@ function buildAttention(langs, accent) {
   return out
 }
 
-function Attention({ o, clock, accent }) {
+export function Attention({ o, clock, accent }) {
   const langs = !!o?.langs
   const R = useRes(() => buildAttention(langs, accent))
   const root = useRef()
@@ -3698,7 +3698,7 @@ function neuralWave(c, time, out) {
   return out
 }
 
-function Medal({ clock, accent }) {
+export function Medal({ clock, accent }) {
   const R = useRes(() => {
     const prof = [
       [0, -0.011], [0.2, -0.011], [0.206, -0.0135], [0.212, -0.017], [0.238, -0.017], [0.247, -0.0135], [0.25, -0.006],
@@ -3889,7 +3889,7 @@ const CAB_RAD = 6
 /** Appui de l'accessoire k dans le cycle de 3 s (0..1). */
 const pressAt = (cyc, k) => (cyc >= k && cyc < k + 0.6 ? Math.sin((Math.PI * (cyc - k)) / 0.6) : 0)
 
-function Controller({ clock, accent }) {
+export function Controller({ clock, accent }) {
   const R = useRes(() => {
     const plus = new THREE.Shape()
     const a = 0.026
@@ -4266,7 +4266,7 @@ function MiniStall({ R, i, groupRef }) {
   )
 }
 
-function Coins({ clock }) {
+export function Coins({ clock }) {
   const R = useRes(() => {
     const coinG = new THREE.CylinderGeometry(0.06, 0.06, 0.012, 40)
     const coinM = mat.metal('#c9a04a', 0.32)
@@ -4583,7 +4583,7 @@ function pageTopGeo(side) {
   return g
 }
 
-function Book({ clock }) {
+export function Book({ clock }) {
   const R = useRes(() => {
     const pageL = canvasTex(512, 680, (g, w, h) => drawPage(g, w, h, true))
     const pageR = canvasTex(512, 680, (g, w, h) => drawPage(g, w, h, false))
@@ -4990,7 +4990,7 @@ function netGlow(R, idle, b, tA, time, net) {
   col.needsUpdate = true
 }
 
-function Agora({ clock, accent }) {
+export function Agora({ clock, accent }) {
   const vote = useScreen(1024, 476, drawAgoraVote)
   const R = useRes(() => {
     // gradins et sol
@@ -5295,7 +5295,7 @@ function stepVisitor(R, s, i, t2, time, dt) {
   R.peopleIM.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.set(g, g * (1 + 0.012 * Math.sin(time * 1.4 + P.ph)), g)))
 }
 
-function Dome({ clock, accent }) {
+export function Dome({ clock, accent }) {
   const R = useRes(() => {
     const stone = new THREE.MeshStandardMaterial({ color: '#ddd6c9', roughness: 0.7 })
     const colG = new THREE.LatheGeometry(
@@ -5536,24 +5536,4 @@ function Dome({ clock, accent }) {
       </group>
     </group>
   )
-}
-
-// ═════════════════════════════════════════════ REGISTRE ═════════════════════════════════════════════
-
-export const TECH = {
-  laptop: Laptop,
-  tablet: Tablet,
-  phone: Phone,
-  chat: ChatMonitor,
-  glasses: Glasses,
-  kiosk: Kiosk,
-  gpu: Gpu,
-  goboard: GoBoard,
-  attention: Attention,
-  medal: Medal,
-  controller: Controller,
-  coins: Coins,
-  book: Book,
-  agora: Agora,
-  dome: Dome,
 }
