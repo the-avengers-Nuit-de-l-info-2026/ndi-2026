@@ -126,9 +126,9 @@ Règles de prudence :
   "verdict": "humain | ia | indecis",
   "confiance": 82,
   "raisons": [
-    { "indice": "412 caractères en 4 secondes à la question 3", "reponse": 3 },
-    { "indice": "aucune faute, même dans la réponse en quatre mots", "reponse": 5 },
-    { "indice": "vous avez refusé de trancher sur l'ananas", "reponse": 2 }
+    { "reponse": 3, "citation": "…", "indice": "412 caractères en 4 secondes à la question 3" },
+    { "reponse": 5, "citation": "…", "indice": "aucune faute, même dans la réponse en quatre mots" },
+    { "reponse": 2, "citation": "…", "indice": "vous avez refusé de trancher sur l'ananas" }
   ],
   "doute": "Votre agacement contre le tram de ce matin avait pourtant l'air sincère.",
   "chute": "Verdict : machine, mais bien élevée."
@@ -304,7 +304,7 @@ En place :
 | `server/detective.js` | Route `/api/detective` : validation, message système, bornes, limite de débit (logique pure) |
 | `src/ui/Detective.jsx` | Fenêtre de dialogue et ligne de sortie |
 | `src/world/Inspector.jsx` | L'inspectrice dans la salle V |
-| `tests/chatbot.test.js`, `tests/chatbot-ui.test.jsx`, `tests/detective-server.test.js` | Tests du moteur et du fournisseur distant (85), de l'interface (19) et de la route (70) |
+| `tests/chatbot.test.js`, `tests/chatbot-ui.test.jsx`, `tests/chatbot-transcripts.test.js`, `tests/detective-server.test.js` | Tests du moteur et du fournisseur distant (92), de l’interface (20), des transcriptions (6) et de la route (70) : 188 au total |
 
 Modifiés : `src/store.js`, `src/App.jsx`, `src/Scene.jsx`, `src/world/actions.js`, `src/world/state.js`,
 `src/world/Player.jsx`, `src/ui/Menus.jsx`, `src/ui/Hud.jsx`, `src/ui/Hotspots.jsx`, `src/ui/Ui.jsx`, `src/index.css`,
@@ -315,7 +315,8 @@ Modifiés : `src/store.js`, `src/App.jsx`, `src/Scene.jsx`, `src/world/actions.j
 🟠 **Partiel.** Le défi est jouable hors ligne, sans serveur ni clé : moteur, fenêtre de dialogue, points
 d'entrée, version texte et tests sont en place. Le modèle de langage (facultatif) est branché pour un usage
 local, mais pas encore essayé contre l'API réelle. Restent cet essai, les essais avec de vraies personnes et la
-vérification sur le site en ligne.
+vérification sur le site en ligne. Le site en ligne date du 4 décembre 2026 et ne contient pas encore le détective :
+`/?detective` n’y ouvre rien tant qu’il n’est pas redéployé.
 
 ## Reste à faire
 
@@ -348,7 +349,7 @@ vérification sur le site en ligne.
   du serveur ;
 - un extrait de réponse contenant du HTML est affiché comme du texte.
 
-**Essai humain** (3 personnes, sur le site en ligne)
+**Essai humain** (3 personnes, sur le site en ligne une fois redéployé)
 
 | Profil | Attendu |
 | --- | --- |
@@ -474,8 +475,10 @@ Pour les régénérer après un changement voulu : `TRANSCRIPTS=write npx vitest
 
 ## Preuves à fournir
 
-- [ ] Lien direct vers le chatbot sur le site en ligne : `/?detective` (à vérifier après déploiement)
+- [ ] Lien direct vers le chatbot sur le site en ligne : `/?detective` (absent du déploiement du 4 décembre) · à fournir par l’équipe : redéployer, puis vérifier le lien
 - [x] Trois transcriptions complètes : un humain, une IA (avec le verdict), une sortie en cours de route (voir « Transcriptions »)
-- [ ] Capture du bouton Quitter et de la ligne de sortie
-- [ ] Sortie de `npm run coverage` montrant les tests du détective
-- [ ] Une phrase sur le respect de la personne et sur la clé gardée côté serveur
+- [ ] Capture du bouton Quitter et de la ligne de sortie · à fournir par l’équipe (sur le site en ligne, ordinateur et téléphone)
+- [x] Tests du détective (5/12) : `npx vitest run tests/chatbot.test.js tests/chatbot-ui.test.jsx tests/chatbot-transcripts.test.js tests/detective-server.test.js` → 4 fichiers, 188 tests réussis ; `npm run coverage` : 644 tests, 94,5 % des lignes
+- [x] Respect et clé : l’inspectrice se moque des réponses, jamais de la personne ; chaque réplique, même écrite par un modèle, passe par la liste de mots interdits (`src/chatbot/provider.js`, tests « détective : jamais la personne »). La clé du modèle reste dans `.env`, lue par `server/` seul : aucune clé ni aucun appel direct à un fournisseur sous `src/`.
+- [ ] Comptes rendus des essais humain et IA (verdict, confiance, raisons citées) · à fournir par l’équipe
+- [ ] Transcription d’une partie avec un vrai modèle (fournisseur, modèle, délai mesuré) · à fournir par l’équipe (épopée E4 : fournisseur et clé)

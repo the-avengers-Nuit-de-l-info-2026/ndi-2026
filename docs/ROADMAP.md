@@ -47,12 +47,12 @@ ils sont corrigés par E8.
 | E1 | SonarQube Cloud : Fiabilité D → A, 7 tests sans assertion, avertissements du lint | `fix/sonar-reliability` | ✅ fusionnée : [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24) | 13 | 4 h 55 |
 | E1b | SonarQube Cloud : Sécurité C → A (une ligne de `ci.yml`) | `ci/npm-ci-ignore-scripts` | 🟢 accord reçu le 5 décembre ; **fusion humaine** | 1 | 15 min |
 | E2 | Détective hors ligne : finition du verdict et transcriptions | `fix/chatbot-verdict-reasons` | ✅ fusionnée : [#25](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/25) | 6 | 2 h 05 |
-| E3 | Accessibilité de tout le musée | `feat/a11y-museum` | 🟢 prête | 16 (lot A) + 5 (lot B) | 6 h 30 + 1 h 45 |
+| E3 | Accessibilité de tout le musée | `feat/a11y-museum` | ✅ fusionnée : [#26](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/26) | 16 (lot A) + 5 (lot B) | 6 h 30 + 1 h 45 |
 | E4 | Détective : essai avec un vrai modèle | `feat/chatbot-llm` | 🔴 bloquée : fournisseur et clé | 3 | 1 h |
 | E5 | Intégration Brandak et note explicative | `style/brandak-integration` | 🔴 bloquée : lien du pack | 6 | 3 h |
 | E6 | Mini-jeu Pingu en HTML | `feat/pingu-game` | 🔴 bloquée : défi encore ouvert ? | 8 | 4 h |
 | E7 | Fichier d'appel TPS | `ci/tps-call-file` | 🔴 bloquée : inscription ; **fait à la main** | 0 pour Claude | 30 min humain |
-| E8 | Passe finale : `/defi-check`, preuves, README, journal Kaizen | `docs/final-proofs` | ⚪ en dernier | 7 | 1 h 35 |
+| E8 | Passe finale : `/defi-check`, preuves, README, journal Kaizen | `docs/final-proofs` | ✅ fusionnée : [#27](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/27) | 7 | 1 h 35 |
 
 ### Chemin critique
 
@@ -301,30 +301,30 @@ Lot A : bloquants et majeurs, obligatoire. Lot B : mineurs, seulement si le lot 
 
 ### Critères d'acceptation
 
-- [ ] **3D indisponible.** Si la scène lève une erreur ou si `getContext('webgl2')` rend `null`, `App` affiche la
+- [x] **3D indisponible.** Si la scène lève une erreur ou si `getContext('webgl2')` rend `null`, `App` affiche la
   version texte et un message qui le dit (test avec une scène factice qui échoue).
-- [ ] **Version texte complète.** 62 titres d'étape ; pour chacune les quatre temps nommés (Avant, Le déclic,
+- [x] **Version texte complète.** 62 titres d'étape ; pour chacune les quatre temps nommés (Avant, Le déclic,
   Et alors ?, Les personnes) et son chiffre ; chaque personne sur sa propre ligne, « personnage imaginaire »
   seulement sur les personnages déclarés par `fiction(...)` ; chaque adresse de crédit de `photos.js` présente.
-- [ ] **Focus.** Pour chaque panneau (paramètres, vœux, crédits, collection, personnalisation, pause, détective,
+- [x] **Focus.** Pour chaque panneau (paramètres, vœux, crédits, collection, personnalisation, pause, détective,
   fiche de salle) : à l'ouverture le focus est dans le panneau ; Tab depuis le dernier contrôle revient au
   premier ; Échap ferme et rend le focus à l'ouvreur ; le fond est `inert` (un test paramétré par panneau).
-- [ ] **Clavier seul.** Un test enchaîne, sans événement de souris : titre → commencer → pause → reprendre →
+- [x] **Clavier seul.** Un test enchaîne, sans événement de souris : titre → commencer → pause → reprendre →
   ouvrir une salle → étape suivante et précédente → fin → vœux → retour. Le regard tourne au clavier (`stepLook`
   testé). Aucun repère masqué n'est focalisable. Espace sur un bouton ne met pas le récit en pause.
-- [ ] **Raccourcis existants intacts.** ZQSD, flèches, Maj, E, P, M, C, I, Espace et Échap : les tests actuels
+- [x] **Raccourcis existants intacts.** ZQSD, flèches, Maj, E, P, M, C, I, Espace et Échap : les tests actuels
   passent sans être modifiés ; les nouvelles touches n'entrent en collision avec aucune (test sur la table).
-- [ ] **Sous-titres et annonces.** Changer de temps met le nouveau texte dans une zone `aria-live="polite"` déjà
+- [x] **Sous-titres et annonces.** Changer de temps met le nouveau texte dans une zone `aria-live="polite"` déjà
   présente dans la page ; la pastille active porte `aria-current`.
-- [ ] **Animations réduites.** Réglage activé **ou** `prefers-reduced-motion` : `html` porte
+- [x] **Animations réduites.** Réglage activé **ou** `prefers-reduced-motion` : `html` porte
   `data-reduce-motion`, l'intro GSAP n'est pas lancée (espion), le réglage prend la valeur du système au premier
   lancement.
-- [ ] **Contraste AA.** Un test calcule le rapport des paires de jetons utilisées par le HUD et les menus : 4,5:1
+- [x] **Contraste AA.** Un test calcule le rapport des paires de jetons utilisées par le HUD et les menus : 4,5:1
   au moins. `textarea` reçoit une couleur ; plus aucune opacité sous 1 sur un texte de moins de 0,75 rem.
-- [ ] **Cibles.** Les contrôles listés en A12 ont `min-height: 44px` (test sur la feuille de style) ; contrôle à
+- [x] **Cibles.** Les contrôles listés en A12 ont `min-height: 44px` (test sur la feuille de style) ; contrôle à
   la main sur un écran de 360 px avant la PR.
-- [ ] `a11y-ux-reviewer` : 0 constat bloquant ou majeur avant l'ouverture de la PR.
-- [ ] Fichiers nouveaux couverts à 80 % au moins ; couverture globale ≥ point de départ ; paquets `Scene` et
+- [x] `a11y-ux-reviewer` : 0 constat bloquant ou majeur avant l'ouverture de la PR.
+- [x] Fichiers nouveaux couverts à 80 % au moins ; couverture globale ≥ point de départ ; paquets `Scene` et
   `RoomWorld` toujours chargés à la demande.
 
 **Tests à ajouter.** `tests/a11y.test.jsx` : `useDialog` (focus initial, boucle, retour, ouvreur disparu),
@@ -435,13 +435,13 @@ Ce que Claude peut faire **après** le premier scan lancé par le workflow, et s
 
 **Critères d'acceptation.**
 
-- [ ] `/defi-check` rendu pour les 5 fiches ; chaque ligne en échec est corrigée ou assignée à un humain nommé.
-- [ ] Chaque case de « Preuves à fournir » est cochée avec un lien, ou porte « à fournir par l'équipe ».
-- [ ] Aucun chiffre périmé : `grep -rnE "295 tests|93[.,]7 ?%" README.md CLAUDE.md docs/defis/README.md docs/SUJET.md`
+- [x] `/defi-check` rendu pour les 5 fiches ; chaque ligne en échec est corrigée ou assignée à un humain nommé.
+- [x] Chaque case de « Preuves à fournir » est cochée avec un lien, ou porte « à fournir par l'équipe ».
+- [x] Aucun chiffre périmé : `grep -rnE "295 tests|93[.,]7 ?%" README.md CLAUDE.md docs/defis/README.md docs/SUJET.md`
   ne rend rien, ni la liste « Exigences » de `docs/defis/tps-toyota.md` (le journal Kaizen et cette feuille de
   route gardent leurs chiffres d'époque).
-- [ ] Le journal Kaizen a une ligne par épopée fusionnée cette nuit.
-- [ ] Lint, couverture et build verts ; la PR ne touche que de la documentation.
+- [x] Le journal Kaizen a une ligne par épopée fusionnée cette nuit (E1, E2, E3, E8 ; E0, la feuille de route elle-même, ne change aucun indicateur mesuré).
+- [x] Lint, couverture et build verts ; la PR ne touche que de la documentation.
 
 **Risque.** Écrire une preuve qui n'existe pas : une case n'est cochée que si le lien s'ouvre.
 **Dépendances.** E1, E2 et E3 fusionnées. **Estimation : 1 h 35.**
