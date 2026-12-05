@@ -93,7 +93,7 @@ export default function App() {
   if ((screen === 'text' && !overVisit) || broken) {
     return (
       <>
-        <div className="app__base" inert={modal || undefined}>
+        <div className="app__base" inert={overlay === 'detective' || undefined}>
           <TextMuseum onBack={broken ? null : closeText} notice={broken && NO_3D[broken]} />
         </div>
         {detective}

@@ -342,6 +342,19 @@ describe('3D indisponible : la version texte prend le relais', () => {
       error.mockRestore()
     }
   })
+
+  it('la scène plante avec un panneau ouvert : la version texte reste utilisable', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      fake3d.fails = true
+      useGame.getState().patch({ screen: 'paused', overlay: 'collection' })
+      render(<App />)
+      await screen.findByRole('alert')
+      expect(document.querySelector('.textmode').closest('[inert]')).toBeNull()
+    } finally {
+      error.mockRestore()
+    }
+  })
 })
 
 describe('marqueurs d’œuvres', () => {
