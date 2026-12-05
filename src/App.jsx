@@ -22,8 +22,8 @@ const Scene = lazy(() => import('./Scene.jsx'))
 
 /** Message affiché quand la 3D ne peut pas servir. */
 const NO_3D = {
-  webgl: 'Votre navigateur ne peut pas afficher la 3D (WebGL indisponible) : voici la version texte du musée, complète.',
-  crash: 'La scène 3D a rencontré une erreur : voici la version texte du musée, complète.',
+  webgl: 'Votre navigateur ne peut pas afficher la 3D (WebGL indisponible)\u00a0: voici la version texte du musée, complète.',
+  crash: 'La scène 3D a rencontré une erreur\u00a0: voici la version texte du musée, complète.',
 }
 
 /**

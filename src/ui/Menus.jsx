@@ -204,7 +204,7 @@ export function SettingsSheet({ onClose }) {
               <Btn onClick={testVoice}>Tester la voix</Btn>
               {/* sous-titre de l'essai : rien n'est dit sans être écrit */}
               <p className="note voicetest" role="status">
-                {testing && `${GUIDE_NAME} : « ${voiceTest} »`}
+                {testing && `${GUIDE_NAME}\u00a0: «\u00a0${voiceTest}\u00a0»`}
               </p>
             </Field>
           </>
@@ -222,7 +222,7 @@ export function SettingsSheet({ onClose }) {
                 { value: 'high', label: 'Haute' },
               ]}
             />
-            <p className="note">Basse : sans reflets au sol, pour les ordinateurs modestes.</p>
+            <p className="note">Basse&nbsp;: sans reflets au sol, pour les ordinateurs modestes.</p>
             <Slider
               label="Champ de vision"
               value={s.fov}
@@ -258,15 +258,15 @@ export function SettingsSheet({ onClose }) {
             <Toggle label="Inverser l’axe vertical" value={s.invertY} onChange={(v) => set('invertY', v)} />
             <Toggle label="Balancement de la caméra" value={s.headBob} onChange={(v) => set('headBob', v)} />
             <div className="keys">
-              <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> / flèches : se déplacer</p>
-              <p><kbd>J</kbd><kbd>L</kbd> : tourner la tête · <kbd>Page ↑</kbd><kbd>Page ↓</kbd> : regarder en haut, en bas</p>
-              <p><kbd>Maj</kbd> : courir · <kbd>E</kbd> : lire une œuvre, entrer dans un portail ou parler au guide</p>
-              <p><kbd>Échap</kbd> ou <kbd>P</kbd> : pause · <kbd>M</kbd> : couper la voix</p>
-              <p><kbd>C</kbd> : collection · <kbd>I</kbd> : l’interrogatoire « Humain ou IA ? »</p>
-              <p>Frise d’une salle : <kbd>←</kbd><kbd>→</kbd> repères · <kbd>Espace</kbd> lecture ou pause · <kbd>Échap</kbd> fermer</p>
-              <p>Monde d’une salle : <kbd>←</kbd><kbd>→</kbd> étapes · <kbd>Espace</kbd> pause · <kbd>Échap</kbd> sortir</p>
+              <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> / flèches&nbsp;: se déplacer</p>
+              <p><kbd>J</kbd><kbd>L</kbd>&nbsp;: tourner la tête · <kbd>Page ↑</kbd><kbd>Page ↓</kbd>&nbsp;: regarder en haut, en bas</p>
+              <p><kbd>Maj</kbd>&nbsp;: courir · <kbd>E</kbd>&nbsp;: lire une œuvre, entrer dans un portail ou parler au guide</p>
+              <p><kbd>Échap</kbd> ou <kbd>P</kbd>&nbsp;: pause · <kbd>M</kbd>&nbsp;: couper la voix</p>
+              <p><kbd>C</kbd>&nbsp;: collection · <kbd>I</kbd>&nbsp;: l’interrogatoire «&nbsp;Humain ou IA&nbsp;?&nbsp;»</p>
+              <p>Frise d’une salle&nbsp;: <kbd>←</kbd><kbd>→</kbd> repères · <kbd>Espace</kbd> lecture ou pause · <kbd>Échap</kbd> fermer</p>
+              <p>Monde d’une salle&nbsp;: <kbd>←</kbd><kbd>→</kbd> étapes · <kbd>Espace</kbd> pause · <kbd>Échap</kbd> sortir</p>
               <p><kbd>Tab</kbd> passe d’un bouton à l’autre, <kbd>Entrée</kbd> l’active.</p>
-              <p>Mobile : joystick à gauche, glisser à droite pour regarder.</p>
+              <p>Mobile&nbsp;: joystick à gauche, glisser à droite pour regarder.</p>
             </div>
           </>
         )}

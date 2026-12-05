@@ -324,7 +324,7 @@ describe('3D indisponible : la version texte prend le relais', () => {
   it('sans WebGL : version texte, message, pas de retour vers la 3D', () => {
     fake3d.webgl = false
     render(<App />)
-    expect(screen.getByRole('alert').textContent).toMatch(/WebGL indisponible/)
+    expect(screen.getByRole('alert').textContent).toMatch(/WebGL indisponible\)\u00a0: voici/)
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(ROOMS.length)
     expect(screen.queryByText(/Retour au musée 3D/)).toBeNull()
     expect(screen.queryByTestId('scene')).toBeNull()
@@ -335,7 +335,7 @@ describe('3D indisponible : la version texte prend le relais', () => {
     try {
       fake3d.fails = true
       render(<App />)
-      expect((await screen.findByRole('alert')).textContent).toMatch(/erreur/)
+      expect((await screen.findByRole('alert')).textContent).toMatch(/erreur\u00a0: voici/)
       expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Musée de l’Avenir/)
       expect(error).toHaveBeenCalled()
     } finally {

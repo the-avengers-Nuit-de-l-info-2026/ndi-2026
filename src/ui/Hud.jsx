@@ -154,7 +154,7 @@ export function Hud() {
         )}
         {talk && (
           <button className="prompt prompt--talk" onClick={openDetective}>
-            <kbd aria-hidden="true">E</kbd> Parler à l’inspectrice Kessler · Humain ou IA ?
+            <kbd aria-hidden="true">E</kbd> Parler à l’inspectrice Kessler · Humain ou IA&nbsp;?
           </button>
         )}
         {nearGuide && !exhibitPrompt && !talk && nearGate < 0 && (

@@ -533,3 +533,34 @@ describe('composants d’interface', () => {
     tick()
   })
 })
+
+describe('typographie française des libellés visibles', () => {
+  // une espace ordinaire avant « : » ou « ? », ou contre un guillemet, laisse la ponctuation partir seule à la ligne
+  const loose = /[ ][:?!;»]|« /
+
+  it('l’onglet Commandes n’utilise que des espaces insécables', () => {
+    render(<Menus.SettingsSheet onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Commandes' }))
+    const lines = [...document.querySelectorAll('.keys p')].map((p) => p.textContent)
+    expect(lines.length).toBeGreaterThan(5)
+    for (const line of lines) expect(line, line).not.toMatch(loose)
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+    expect(screen.getByText(/^Basse.+modestes/).textContent).toMatch(/^Basse\u00a0: /)
+  })
+
+  it('la version texte : crédit, chiffre, thèmes et encart « Humain ou IA ? »', async () => {
+    const { default: TextMuseum } = await import('../src/ui/TextMuseum')
+    render(<TextMuseum onBack={() => {}} />)
+    const starts = (sel, head) => {
+      const all = [...document.querySelectorAll(sel)]
+      expect(all.length, sel).toBeGreaterThan(0)
+      for (const el of all) expect(el.textContent.trim(), sel).toMatch(head)
+    }
+    starts('.textmode__stat', /^Le chiffre\u00a0: /)
+    starts('.textmode__credit', /^Portrait\u00a0: /)
+    starts('.textmode__tags', /^Thèmes\u00a0: /)
+    const encart = document.querySelector('.textmode__detective p').textContent
+    expect(encart).toMatch(/^Humain ou IA\u00a0\?/)
+    expect(encart).toContain('jeu\u00a0: vous')
+  })
+})
