@@ -37,6 +37,12 @@ describe('workflow CI', () => {
     expect(ci).not.toMatch(/"private_key"|AIza[\w-]{20,}/)
   })
 
+  it('n’exécute aucun script d’installation dans le job qui détient les secrets', () => {
+    expect(deploy).toContain('run: npm ci --ignore-scripts')
+    expect(deploy).not.toMatch(/run: npm (ci|install)\n/)
+    expect(deploy).toMatch(/npm_config_ignore_scripts: 'true'\n\s+run: npx --yes firebase-tools@/)
+  })
+
   it('déploie le projet du musée, comme la commande manuelle', () => {
     expect(deploy).toContain('deploy --project nuitdinfo-fce77 --non-interactive')
   })
