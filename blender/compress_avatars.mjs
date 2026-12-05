@@ -60,7 +60,7 @@ function signature(doc) {
       for (let i = 0; i < n; i += 3) {
         const t = [vert(at(i)), vert(at(i + 1)), vert(at(i + 2))]
         // rotation qui garde le sens de parcours (le codec d'indices peut faire tourner un triangle)
-        const r = t.indexOf(t.reduce((m, x) => (x < m ? x : m)))
+        const r = t.indexOf(t.reduce((m, x) => (x < m ? x : m), t[0]))
         tris.push(names.join(',') + '#' + [t[r], t[(r + 1) % 3], t[(r + 2) % 3]].join('/'))
       }
     }
