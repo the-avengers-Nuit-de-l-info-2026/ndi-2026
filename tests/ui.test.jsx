@@ -61,7 +61,11 @@ describe('menus', () => {
   it('menu pause', async () => {
     useGame.getState().setScreen('paused')
     const { container } = render(<Menus.PauseMenu />)
-    await clickAll(container)
+    expect(screen.getAllByRole('button')).toHaveLength(7)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reprendre' })))
+    expect(useGame.getState().screen).toBe('playing')
+    await clickAll(container) // le dernier bouton, « Quitter vers le menu », ramène au titre
+    expect(useGame.getState().screen).toBe('title')
   })
 
   it.each(['SettingsSheet', 'CustomizeSheet', 'CollectionSheet', 'CreditsSheet'])('%s : tous les contrôles répondent', async (name) => {

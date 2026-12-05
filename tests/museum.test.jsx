@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber'
 import ReactThreeTestRenderer from '@react-three/test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -64,8 +65,10 @@ describe('galerie : thèmes de salle et hologrammes', () => {
   })
 
   it('salle sans thème : seul l’hologramme', async () => {
+    expect(THEMES.inconnu).toBeUndefined()
     const r = await ReactThreeTestRenderer.create(<ThemeStage room={{ id: 'inconnu', accent: '#fff' }} index={0} />)
     await run(r, 2)
+    expect(r.scene.children.length).toBeGreaterThan(0) // l'hologramme reste
     await r.unmount()
   })
 })
@@ -92,13 +95,24 @@ describe('galerie : décor, pavillons et portails', () => {
     await run(r, 2)
     Object.assign(world.player, gateFront(i)) // devant le portail : il s'illumine
     await run(r, 10, 0.1)
+    expect(r.scene.children.length).toBeGreaterThan(0)
     await r.unmount()
   })
 })
 
 describe('joueur', () => {
   it('écran titre, personnalisation, lecture, pause, portail', async () => {
-    const r = await ReactThreeTestRenderer.create(<Player />)
+    const cam = {}
+    const Probe = () => {
+      cam.c = useThree((s) => s.camera)
+      return null
+    }
+    const r = await ReactThreeTestRenderer.create(
+      <>
+        <Player />
+        <Probe />
+      </>,
+    )
     const g = useGame.getState()
     g.patch({ screen: 'title' })
     await run(r, 5, 0.1)
@@ -115,6 +129,7 @@ describe('joueur', () => {
     g.patch({ portal: null })
     useSettings.getState().setSetting('fov', 80)
     await run(r, 2)
+    expect(cam.c.fov).toBe(80) // le réglage du champ de vision s'applique à la caméra
     await r.unmount()
   })
 
