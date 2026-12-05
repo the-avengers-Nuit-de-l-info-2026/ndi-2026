@@ -8,7 +8,7 @@ import { ERA_LABEL, PRESENT, Y0, Y1, eraOf } from '../data/timeline'
 import { exitPortal } from '../world/actions'
 import { world } from '../world/state'
 import { Subtitles } from './Hud'
-import { Icon, RoundButton } from './Ui'
+import { Icon, LiveRegion, RoundButton } from './Ui'
 import { ownsSpace, useDialog } from './a11y'
 
 const pct = (y) => ((y - Y0) / (Y1 - Y0)) * 100
@@ -65,7 +65,7 @@ function StoryCard({ st, k, n, beat, showText }) {
       <h3 className="doc__title">{st.t}</h3>
       <nav className="doc__beats" aria-label="Les temps de l’étape">
         {st.beats.map((x, i) => (
-          <button key={x.kind} className={beatClass(i, b)} onClick={() => send({ beat: i })}>
+          <button key={x.kind} className={beatClass(i, b)} onClick={() => send({ beat: i })} aria-current={i === b ? 'step' : undefined}>
             <i>{i + 1}</i> {x.label}
           </button>
         ))}
@@ -118,6 +118,15 @@ function SideCards({ st, beat }) {
         ))}
     </aside>
   )
+}
+
+/** Annonce d'un temps du récit pour les lecteurs d'écran : étape, temps, texte (et le chiffre au troisième temps). */
+function beatNews(st, k, n, beat) {
+  const b = Math.min(beat, st.beats.length - 1)
+  const x = st.beats[b]
+  const head = b === 0 ? `Étape ${k + 1} sur ${n}, ${st.y} : ${st.t}. ` : ''
+  const stat = x.kind === 'impact' ? ` Le chiffre : ${st.stat[0]} ${st.stat[1]}.` : ''
+  return `${head}${x.label} : ${x.text}${stat}`
 }
 
 /** Interface pendant la visite du monde d'une salle. */
@@ -211,7 +220,9 @@ export function WorldHud() {
 
       {st && <StoryCard st={st} k={k} n={steps.length} beat={beat} showText={subsOn} />}
       {st && <SideCards st={st} beat={beat} />}
-      {!st && <Subtitles />}
+      {/* zones vivantes toujours présentes : le temps en cours à une étape, la voix du guide entre deux étapes */}
+      <LiveRegion text={st ? beatNews(st, k, steps.length, beat) : ''} />
+      <Subtitles visual={!st} live={!st} />
 
       {done && !overlay && (
         <JourneyEnd>

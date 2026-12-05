@@ -5,7 +5,7 @@ import { ROOMS } from '../data/rooms'
 import { PHOTOS } from '../data/photos'
 import { ERA_LABEL, PRESENT, Y0, Y1, eraOf, eventsOf, initials } from '../data/timeline'
 import { world } from '../world/state'
-import { Icon, RoundButton } from './Ui'
+import { Icon, LiveRegion, RoundButton } from './Ui'
 import { ownsSpace, useDialog } from './a11y'
 
 const STEP_MS = 7000
@@ -119,7 +119,8 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
         {cur.y}
       </div>
 
-      <section className="imm__card" key={ev} aria-live="polite">
+      <LiveRegion text={`${cur.y} : ${cur.t}. ${cur.d}`} />
+      <section className="imm__card" key={ev}>
         <span className={`imm__era imm__era--${era}`}>{ERA_LABEL[era]}</span>
         <h3>{cur.t}</h3>
         <p>{cur.d}</p>

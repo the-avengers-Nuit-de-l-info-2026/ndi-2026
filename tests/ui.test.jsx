@@ -251,6 +251,45 @@ describe('Espace : bouton focalisé ou raccourci de pause', () => {
   })
 })
 
+describe('annonces pour les lecteurs d’écran', () => {
+  const live = (c) => [...c.querySelectorAll('[aria-live="polite"]')]
+
+  it('sous-titres : zone vivante présente avant le premier texte, même sous-titres masqués', async () => {
+    useGame.getState().patch({ subtitle: null })
+    const { container } = render(<Hud.Subtitles />)
+    const [region] = live(container)
+    expect(region.textContent).toBe('')
+    await act(async () => useGame.getState().patch({ subtitle: { text: 'Bonjour. Suivez-moi.', p: 0.9 } }))
+    expect(live(container)[0]).toBe(region)
+    expect(region.textContent).toBe('Suivez-moi.')
+    expect(container.querySelector('.subtitle').getAttribute('aria-live')).toBeNull() // pas de double annonce
+    await act(async () => useSettings.getState().setSetting('subtitles', false))
+    expect(container.querySelector('.subtitle')).toBeNull()
+    expect(region.textContent).toBe('Suivez-moi.')
+    useSettings.getState().setSetting('subtitles', true)
+  })
+
+  it('monde d’une salle : chaque temps est annoncé dans la même zone, et la pastille active porte aria-current', async () => {
+    const room = ROOMS[4]
+    const steps = tourOf(room).steps
+    useGame.getState().patch({ portal: 4, subtitle: null, tour: { k: -1, n: steps.length, beat: 0, phase: 'walk', year: 2006 } })
+    const { container } = render(<WorldHud />)
+    const regions = live(container)
+    expect(regions.every((r) => r.textContent === '')).toBe(true)
+    for (const beat of [0, 1, 2]) {
+      await act(async () => useGame.getState().patch({ tour: { k: 1, n: steps.length, beat, phase: 'talk', year: steps[1].y } }))
+      expect(live(container)).toEqual(regions) // les zones ne sont pas remontées
+      const said = regions.map((r) => r.textContent).join(' ')
+      expect(said).toContain(`${steps[1].beats[beat].label} : ${steps[1].beats[beat].text}`)
+      if (beat === 0) expect(said).toContain(`Étape 2 sur ${steps.length}`)
+      if (beat === 2) expect(said).toContain(steps[1].stat[0])
+      const current = container.querySelectorAll('.doc__beats [aria-current="step"]')
+      expect(current).toHaveLength(1)
+      expect(current[0].textContent).toContain(steps[1].beats[beat].label)
+    }
+  })
+})
+
 describe('HUD des mondes', () => {
   it.each([0, 1, 2, 3])('étape en cours, temps %i', async (beat) => {
     const room = ROOMS[4]

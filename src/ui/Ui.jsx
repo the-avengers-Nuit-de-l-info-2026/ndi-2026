@@ -80,6 +80,18 @@ export function RoundButton({ icon, label, onClick, active, className = '', ...r
   )
 }
 
+/**
+ * Zone vivante permanente, lue par les lecteurs d'écran seulement : elle est dans la page avant son texte, sinon le
+ * premier message n'est pas annoncé. Changer `text` l'annonce (poliment, sans couper la lecture en cours).
+ */
+export function LiveRegion({ text = '' }) {
+  return (
+    <p className="sr-only" aria-live="polite" aria-atomic="true">
+      {text}
+    </p>
+  )
+}
+
 export function Btn({ children, onClick, variant = 'ghost', ...rest }) {
   return (
     <button

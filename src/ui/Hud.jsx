@@ -4,7 +4,7 @@ import { useGame, useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
 import { GUIDE_NAME, duration, narration } from '../data/script'
 import { closeRoom, enterPortal, openDetective, openRoom, pause, talkToGuide } from '../world/actions'
-import { Icon, RoundButton } from './Ui'
+import { Icon, LiveRegion, RoundButton } from './Ui'
 import { Immersion } from './Immersion'
 import { useDialog } from './a11y'
 
@@ -15,29 +15,43 @@ function sentences(text) {
   return text.match(/[^.!?]+[.!?]*\s*/g)?.map((s) => s.trim()) ?? [text]
 }
 
-export function Subtitles() {
+/**
+ * Sous-titres du guide, phrase par phrase. La phrase en cours est aussi annoncée par une zone vivante toujours présente
+ * (`live`), indépendante de l'affichage (`visual` et le réglage des sous-titres).
+ */
+export function Subtitles({ visual = true, live = true }) {
   const sub = useGame((s) => s.subtitle)
   const enabled = useSettings((s) => s.subtitles)
   const size = useSettings((s) => s.subtitleSize)
   const text = sub?.text
   const parts = useMemo(() => (text ? sentences(text) : []), [text])
-  if (!sub || !enabled) return null
+  const said = sub ? parts[sentenceAt(parts, sub.p)] : ''
+  return (
+    <>
+      <LiveRegion text={live ? said : ''} />
+      {sub && enabled && visual && (
+        <p className={`subtitle subtitle--${size}`}>
+          <span className="subtitle__who">{GUIDE_NAME}</span>
+          {said}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Indice de la phrase atteinte quand une proportion `p` du texte a été dite. */
+function sentenceAt(parts, p) {
   const total = parts.reduce((n, s) => n + s.length, 0)
   let acc = 0
   let idx = parts.length - 1
   for (let i = 0; i < parts.length; i++) {
     acc += parts[i].length / total
-    if (sub.p <= acc) {
+    if (p <= acc) {
       idx = i
       break
     }
   }
-  return (
-    <p className={`subtitle subtitle--${size}`} aria-live="polite">
-      <span className="subtitle__who">{GUIDE_NAME}</span>
-      {parts[idx]}
-    </p>
-  )
+  return idx
 }
 
 export function Hud() {
