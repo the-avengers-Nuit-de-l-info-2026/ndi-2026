@@ -25,8 +25,10 @@ export function openRoom(i) {
   const g = useGame.getState()
   if (g.screen !== 'playing' || g.reading !== null) return
   audio.init()
+  audio.stopVoice() // la fiche cache les sous-titres du hall : le guide se tait plutôt que de parler sans eux
   audio.open()
   releaseLock()
+  g.patch({ subtitle: null })
   g.openReading(i)
 }
 
@@ -67,6 +69,18 @@ export function startGame() {
   countVisit()
 }
 
+/** Ouvre la version texte. Depuis la pause, la visite reste en place pour y revenir telle quelle. */
+export function openText() {
+  const g = useGame.getState()
+  g.patch({ screen: 'text', textBack: g.screen === 'paused' ? 'paused' : 'title' })
+}
+
+/** Quitte la version texte vers l'écran d'où on l'a ouverte. */
+export function closeText() {
+  const g = useGame.getState()
+  g.patch({ screen: g.textBack, textBack: 'title' })
+}
+
 export function quitToTitle() {
   audio.stopVoice()
   releaseLock()
@@ -78,6 +92,12 @@ export function quitToTitle() {
 }
 
 export const roomTitle = (i) => ROOMS[i]?.title ?? ''
+
+/** Parler au guide sans clavier (bouton du HUD) : même effet que la touche E à côté de lui. */
+export function talkToGuide() {
+  audio.init()
+  world.talkGuide = true
+}
 
 /* ---------- Interrogatoire « Humain ou IA ? » (inspectrice Kessler) ---------- */
 

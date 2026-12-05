@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { audio } from '../audio'
-import { useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
 import { PHOTOS } from '../data/photos'
 import { ERA_LABEL, PRESENT, Y0, Y1, eraOf, eventsOf, initials } from '../data/timeline'
 import { world } from '../world/state'
-import { Icon, RoundButton } from './Ui'
+import { Icon, LiveRegion, RoundButton } from './Ui'
+import { ownsSpace, useDialog, useReducedMotion } from './a11y'
 
 const STEP_MS = 7000
 const pct = (y) => ((y - Y0) / (Y1 - Y0)) * 100
@@ -20,9 +20,10 @@ function playLabel(playing, atEnd) {
 export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, hasNext }) {
   const room = ROOMS[index]
   const events = useMemo(() => eventsOf(room.id), [room.id])
-  const reduced = useSettings((s) => s.reducedMotion)
+  const reduced = useReducedMotion() // réglage ou préférence du système : pas de lecture automatique
   const [ev, setEv] = useState(0)
   const [playing, setPlaying] = useState(!reduced)
+  const dialog = useDialog()
   const [tick, setTick] = useState(0) // relance l'animation de la barre de progression
   // nouvelle salle → on repart de 2006, sans démonter le composant (le bouton « Salle suivante » garde le focus)
   const [shownIndex, setShownIndex] = useState(index)
@@ -82,7 +83,7 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
 
   // gestionnaire clavier toujours à jour, mais abonné une seule fois (et non à chaque rendu)
   const onKey = useEffectEvent((e) => {
-    if (e.code === 'Space') {
+    if (e.code === 'Space' && !ownsSpace(e.target)) {
       e.preventDefault()
       toggle()
     }
@@ -97,7 +98,7 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
   }, [])
 
   return (
-    <div className={`imm imm--${era}`} style={{ '--accent': room.accent }} role="dialog" aria-modal="true" aria-label={`Voyage dans le temps : ${room.title}`}>
+    <div className={`imm imm--${era}`} style={{ '--accent': room.accent }} role="dialog" aria-modal="true" aria-label={`Voyage dans le temps : ${room.title}`} ref={dialog}>
       <header className="imm__top">
         <div className="imm__title">
           <small>
@@ -117,7 +118,8 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
         {cur.y}
       </div>
 
-      <section className="imm__card" key={ev} aria-live="polite">
+      <LiveRegion text={`${cur.y} : ${cur.t}. ${cur.d}`} />
+      <section className="imm__card" key={ev}>
         <span className={`imm__era imm__era--${era}`}>{ERA_LABEL[era]}</span>
         <h3>{cur.t}</h3>
         <p>{cur.d}</p>

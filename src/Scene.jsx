@@ -10,6 +10,7 @@ import {
 import * as THREE from 'three'
 import { ROOMS } from './data/rooms'
 import { useGame, useSettings } from './store'
+import { useReducedMotion } from './ui/a11y'
 import Player from './world/Player'
 import Guide from './world/Guide'
 import Inspector from './world/Inspector'
@@ -18,7 +19,7 @@ import { Gate } from './world/Gate'
 import { RoomDecor } from './world/Decor'
 import { canvasTexture, sandstoneTexture } from './world/procedural'
 import { ArchFrame, Atrium, GlbColumn, Pavilion } from './world/Models'
-import { DETECTIVE_POS, HALL_CENTER_Z, HALL_LEN, HALL_W, N, ROOM_LEN, WALL_H, exhibitPos, TITLE_SHIFT, world } from './world/state'
+import { DETECTIVE_POS, HALL_CENTER_Z, HALL_LEN, HALL_W, N, ROOM_LEN, WALL_H, exhibitPos, TITLE_SHIFT, world, steadyClock } from './world/state'
 
 // Les mondes (objets, décors, récit) forment un paquet à part : le musée s'affiche vite,
 // et ce paquet se charge en arrière-plan pendant la visite.
@@ -377,9 +378,20 @@ function HotspotProjector() {
 const DPR = { low: 1, medium: [1, 1.25], high: [1, 1.75] }
 const SPARKLES = { low: 30, medium: 80, high: 140 }
 
+/** Horloge sans retour à 0 quand la version texte suspend puis reprend le rendu. Passe avant les autres useFrame. */
+function SteadyClock() {
+  const last = useRef(0)
+  useFrame(({ clock }) => {
+    last.current = steadyClock(clock, last.current)
+  }, -1000)
+  return null
+}
+
 export default function Scene() {
   const quality = useSettings((s) => s.quality)
   const portal = useGame((s) => s.portal)
+  const asText = useGame((s) => s.screen === 'text')
+  const reduce = useReducedMotion()
   // Précharge les mondes quand le navigateur est libre, pour qu'un portail s'ouvre sans attente.
   useEffect(() => {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 2500))
@@ -389,6 +401,7 @@ export default function Scene() {
   const sparkles = SPARKLES[quality] ?? SPARKLES.high
   return (
     <Canvas
+      frameloop={asText ? 'never' : 'always'} // version texte par-dessus la visite : aucune image à dessiner
       dpr={dpr}
       camera={{ fov: 70, near: 0.1, far: 200, position: [-0.2, 1.55, 7.2 + TITLE_SHIFT] }}
       gl={{ antialias: quality !== 'low', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
@@ -396,6 +409,7 @@ export default function Scene() {
         if (import.meta.env.DEV) window.__three = s // débogage uniquement
       }}
     >
+      <SteadyClock />
       <color attach="background" args={['#0a0608']} />
       <fogExp2 attach="fog" args={['#0a0608', 0.028]} />
       <Lights />
@@ -419,7 +433,7 @@ export default function Scene() {
           scale={[HALL_W * 2, 7, HALL_LEN]}
           position={[0, 3.5, HALL_CENTER_Z]}
           size={2.2}
-          speed={0.25}
+          speed={reduce ? 0 : 0.25} // animations réduites : les poussières restent immobiles
           opacity={0.5}
           color="#ffe2b0"
         />

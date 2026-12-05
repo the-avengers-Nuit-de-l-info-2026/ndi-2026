@@ -68,7 +68,7 @@ Steps of a room are sorted by year. A step looks like this:
 ## 4. Check where the content shows up
 
 - The world tour (`src/data/tour.js` builds the narration from the step).
-- The accessible text version (`TextMuseum` in `src/App.jsx`) lists every step automatically.
+- The accessible text version (`src/ui/TextMuseum.jsx`) lists every step automatically.
 - Dev shortcut to see the step: `/?world=<room id>&step=<index>&beat=0` with `npm run dev:web`.
 
 ## 5. Tests and definition of done

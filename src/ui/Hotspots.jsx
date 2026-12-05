@@ -5,9 +5,11 @@ import { openDetective, openRoom } from '../world/actions'
 import { DETECTIVE_ROOM, world } from '../world/state'
 import { Icon } from './Ui'
 
+/** Montre ou cache un marqueur ; caché, il sort aussi de l'ordre de tabulation et des lecteurs d'écran (inert). */
 const place = (el, h, show) => {
   el.style.opacity = show ? '1' : '0'
   el.style.pointerEvents = show ? 'auto' : 'none'
+  if (el.hasAttribute('inert') === show) el.toggleAttribute('inert', !show) // écrit seulement quand l'état change
   if (h) el.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -50%)`
 }
 

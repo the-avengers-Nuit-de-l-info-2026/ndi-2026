@@ -97,7 +97,7 @@ Any `BLOCKER` or `MAJOR` → `CHANGES REQUESTED`. Only `MINOR` / `NIT` → `PASS
 - Anything the guide says goes through the subtitle system (`subtitle` in `useGame`). An `audio.speak(...)` with no
   matching subtitle is voice-only content: `BLOCKER`.
 - The `subtitles` and `subtitleSize` settings are honoured. New content also exists in the text version
-  (`TextMuseum` in `src/App.jsx`).
+  (`src/ui/TextMuseum.jsx`).
 
 **Motion**
 

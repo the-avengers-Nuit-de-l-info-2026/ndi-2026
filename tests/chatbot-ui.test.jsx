@@ -17,6 +17,7 @@ vi.mock('../src/services/backend', () => ({
   countVisit: vi.fn(),
 }))
 vi.mock('../src/Scene.jsx', () => ({ default: () => <div data-testid="scene" /> }))
+vi.mock('../src/webgl', () => ({ hasWebGL: () => true })) // jsdom n'a pas de WebGL : on teste le musée 3D
 
 const { default: App } = await import('../src/App')
 const { default: Hotspots } = await import('../src/ui/Hotspots')

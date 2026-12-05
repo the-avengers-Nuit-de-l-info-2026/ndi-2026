@@ -69,6 +69,29 @@ export const gateFront = (i) => ({ x: -sideOf(i) * 3.85, z: roomZ(i) + 1.95 })
 /** Où se matérialise le personnage historique (entre la maquette et l'axe de la galerie). */
 export const holoOffset = (i) => ({ x: -sideOf(i) * 1.55, z: 1.1 })
 
+/** Touches pour tourner le regard sans souris : aucune n'est déjà prise (ZQSD, flèches, Maj, E, P, M, C, I, Espace, Échap). */
+export const LOOK_KEYS = { left: 'KeyJ', right: 'KeyL', up: 'PageUp', down: 'PageDown' }
+const LOOK_SPEED = 1.9 // radians par seconde, à sensibilité 1
+const PITCH_MAX = 1.2 // même butée que la souris
+
+/** Garde l'horloge R3F croissante : suspendre puis reprendre le rendu (`frameloop`) la remet à 0, ce qui
+ * fausserait les minuteries des scènes (`clock.elapsedTime - s.lastCall`…). Renvoie la nouvelle valeur. */
+export function steadyClock(clock, last) {
+  if (clock.elapsedTime < last) clock.elapsedTime += last
+  return clock.elapsedTime
+}
+
+/** Tourne le regard au clavier : modifie `player` sur place, sans allocation (appelé à chaque image). Vrai s'il a bougé. */
+export function stepLook(player, keys, dt, sensitivity = 1) {
+  const turn = (keys[LOOK_KEYS.left] ? 1 : 0) - (keys[LOOK_KEYS.right] ? 1 : 0)
+  const tilt = (keys[LOOK_KEYS.up] ? 1 : 0) - (keys[LOOK_KEYS.down] ? 1 : 0)
+  if (!turn && !tilt) return false
+  const k = LOOK_SPEED * sensitivity * dt
+  player.yaw += turn * k
+  player.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, player.pitch + tilt * k * 0.6))
+  return true
+}
+
 // État mutable lu à chaque image (jamais dans React : pas de rendu inutile).
 export const world = {
   player: { x: START_POS.x, z: START_POS.z, yaw: 0, pitch: 0, speed: 0 },

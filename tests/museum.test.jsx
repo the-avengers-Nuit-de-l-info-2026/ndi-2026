@@ -246,6 +246,32 @@ describe('joueur', () => {
   })
 })
 
+describe('regard au clavier dans le musée', () => {
+  it('J et Page ↓ tournent le regard en visite ; panneau ouvert, ils lui reviennent', async () => {
+    const r = await ReactThreeTestRenderer.create(<Player />)
+    key('keydown', 'KeyJ')
+    await run(r, 5, 0.05)
+    key('keyup', 'KeyJ')
+    expect(world.player.yaw).toBeGreaterThan(0)
+    const down = new KeyboardEvent('keydown', { code: 'PageDown', cancelable: true })
+    window.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(true) // pas de défilement de page en visite
+    key('keyup', 'PageDown')
+
+    useGame.getState().patch({ overlay: 'detective' }) // panneau ouvert sans pause : défense en profondeur
+    const yaw = world.player.yaw
+    key('keydown', 'KeyJ')
+    await run(r, 5, 0.05)
+    key('keyup', 'KeyJ')
+    expect(world.player.yaw).toBe(yaw)
+    const scroll = new KeyboardEvent('keydown', { code: 'PageDown', cancelable: true })
+    window.dispatchEvent(scroll)
+    expect(scroll.defaultPrevented).toBe(false) // Page ↓ fait défiler le fil de l'interrogatoire
+    key('keyup', 'PageDown')
+    await r.unmount()
+  })
+})
+
 describe('guide', () => {
   it('écran titre : reste à sa place', async () => {
     useGame.getState().patch({ screen: 'title' })

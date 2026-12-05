@@ -3,6 +3,7 @@ import {
   ATRIUM,
   BOUNDS,
   HALL_W,
+  LOOK_KEYS,
   N,
   PEDESTALS,
   ROOM_LEN,
@@ -15,6 +16,8 @@ import {
   readingView,
   roomZ,
   sideOf,
+  stepLook,
+  steadyClock,
   world,
 } from '../src/world/state'
 import { atBeat, band, clamp, easeInOut, easeOut, lerp, pulse, qualityScale, rng, roundRect, smooth, wrapText } from '../src/world/props/common'
@@ -150,5 +153,50 @@ describe('outils d’animation', () => {
     expect(calls[0][0]).toBe('beginPath')
     expect(calls.at(-1)[0]).toBe('closePath')
     expect(calls.filter((c) => c[0] === 'arcTo')).toHaveLength(4)
+  })
+})
+
+describe('regard au clavier (stepLook)', () => {
+  const at = () => ({ yaw: 0, pitch: 0 })
+
+  it('J tourne à gauche, L à droite, comme la souris ; rien sans touche', () => {
+    const p = at()
+    expect(stepLook(p, {}, 0.016)).toBe(false)
+    expect(p).toEqual({ yaw: 0, pitch: 0 })
+    expect(stepLook(p, { KeyJ: true }, 0.1)).toBe(true)
+    expect(p.yaw).toBeCloseTo(0.19)
+    stepLook(p, { KeyL: true }, 0.1)
+    expect(p.yaw).toBeCloseTo(0)
+    stepLook(p, { KeyJ: true, KeyL: true }, 0.1) // les deux s'annulent
+    expect(p.yaw).toBeCloseTo(0)
+  })
+
+  it('Page ↑ / Page ↓ inclinent le regard, dans la même butée que la souris, à la sensibilité réglée', () => {
+    const p = at()
+    stepLook(p, { PageUp: true }, 0.1, 2)
+    expect(p.pitch).toBeCloseTo(0.228)
+    for (let i = 0; i < 100; i++) stepLook(p, { PageUp: true }, 0.05)
+    expect(p.pitch).toBe(1.2)
+    for (let i = 0; i < 200; i++) stepLook(p, { PageDown: true }, 0.05)
+    expect(p.pitch).toBe(-1.2)
+    expect(p.yaw).toBe(0)
+  })
+
+  it('aucune touche du regard n’entre en collision avec une touche existante', () => {
+    const taken = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyP', 'KeyM', 'KeyC', 'KeyI', 'Space', 'Escape']
+    const look = Object.values(LOOK_KEYS)
+    expect(new Set(look).size).toBe(look.length)
+    expect(look.filter((k) => taken.includes(k))).toEqual([])
+  })
+})
+
+describe('horloge de la scène (steadyClock)', () => {
+  it('reprend où elle en était quand le rendu repart de 0, et ne touche à rien sinon', () => {
+    const clock = { elapsedTime: 0.016 } // première image après la version texte : R3F a remis l'horloge à 0
+    expect(steadyClock(clock, 300)).toBeCloseTo(300.016)
+    expect(clock.elapsedTime).toBeCloseTo(300.016)
+    clock.elapsedTime = 300.032
+    expect(steadyClock(clock, 300.016)).toBe(300.032)
+    expect(steadyClock({ elapsedTime: 0 }, 0)).toBe(0)
   })
 })

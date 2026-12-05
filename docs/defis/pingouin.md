@@ -19,7 +19,7 @@
 
 ### Concept : « Pingu et les souvenirs gelés »
 
-Le musée a déjà une page faite de HTML pur : la **version texte accessible** (`TextMuseum` dans `src/App.jsx`),
+Le musée a déjà une page faite de HTML pur : la **version texte accessible** (`src/ui/TextMuseum.jsx`),
 avec ses titres, ses paragraphes et ses listes chronologiques. Le mini-jeu en fait son terrain.
 
 Pingu a glissé hors de la salle II, « L'Océan Vivant », et tombe dans la version texte du musée. Les souvenirs
