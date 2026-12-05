@@ -680,7 +680,7 @@ function differentiate(R, kd, i, df, born, t) {
   }
 }
 
-function Cells({ clock, accent }) {
+export function Cells({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildCells(accent))
   const ref = useRef(own)
@@ -996,7 +996,7 @@ function buildDna(accent) {
   }
 }
 
-function Dna({ clock, accent }) {
+export function Dna({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildDna(accent))
   const ref = useRef(own)
@@ -1632,7 +1632,7 @@ function buildVial(o, accent) {
   return out
 }
 
-function Vial({ o, clock, accent }) {
+export function Vial({ o, clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildVial(o, accent))
   const ref = useRef(own)
@@ -2224,7 +2224,7 @@ function growMinis(minis, b2) {
   }
 }
 
-function Protein({ clock, accent }) {
+export function Protein({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildProtein(accent))
   const ref = useRef(own)
@@ -2685,7 +2685,7 @@ function buildSpine(accent) {
   return { own: K.own, root, fig, body, legs, arms, curve, beltTex, brainMat, cordMat, injury, injRing, implantGlow, relay, relayGlow, dotMat, pulseA, pulseB, cordPulse, M, A0, A1, AC, B0, B1, BC, headImpl, pad, cordUp, injP }
 }
 
-function Spine({ clock, accent }) {
+export function Spine({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildSpine(accent))
   const ref = useRef(own)
@@ -3133,7 +3133,7 @@ function buildScanner(accent) {
   return { own: K.own, root, dev, board, scanLine, scanGlow, cart, winMat, drop, click, ups, devTop, up, dockLed, rest: new THREE.Vector3(0.2, 0.079, 0.06) }
 }
 
-function Scanner({ clock, accent }) {
+export function Scanner({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildScanner(accent))
   const ref = useRef(own)
@@ -3507,7 +3507,7 @@ function placeVial(v, x, f, dwell, span) {
   return atCap ? 'cap' : ''
 }
 
-function Bioreactor({ clock, accent }) {
+export function Bioreactor({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildBioreactor(accent))
   const ref = useRef(own)
@@ -3935,7 +3935,7 @@ function drawLinks(R, ord, wave) {
   R.links.instanceColor.needsUpdate = true
 }
 
-function Brain({ o, clock, accent }) {
+export function Brain({ o, clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildBrain(o, accent))
   const ref = useRef(own)
@@ -4573,7 +4573,7 @@ function buildProsthetic(accent) {
   return { own: K.own, root, board, walker, body, arms, legs, bigU, flash, beltTex }
 }
 
-function Prosthetic({ clock, accent }) {
+export function Prosthetic({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildProsthetic(accent))
   const ref = useRef(own)
@@ -5353,7 +5353,7 @@ function pulseNerves(R, st, t, k, F) {
   }
 }
 
-function Hand({ clock, accent }) {
+export function Hand({ clock, accent }) {
   const story = useStory()
   const own = useOwned(() => buildHand(accent))
   const ref = useRef(own)
@@ -5460,16 +5460,3 @@ function Hand({ clock, accent }) {
 }
 
 /* ================================================================== registre */
-
-export const BIO = {
-  cells: Cells,
-  dna: Dna,
-  vial: Vial,
-  protein: Protein,
-  spine: Spine,
-  scanner: Scanner,
-  bioreactor: Bioreactor,
-  brain: Brain,
-  prosthetic: Prosthetic,
-  hand: Hand,
-}
