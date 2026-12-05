@@ -76,7 +76,7 @@ describe('menus', () => {
   it('menu pause', async () => {
     useGame.getState().setScreen('paused')
     const { container } = render(<Menus.PauseMenu />)
-    expect(screen.getAllByRole('button')).toHaveLength(7)
+    expect(screen.getAllByRole('button')).toHaveLength(8) // dont « Version texte accessible »
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reprendre' })))
     expect(useGame.getState().screen).toBe('playing')
     await clickAll(container) // le dernier bouton, « Quitter vers le menu », ramène au titre

@@ -100,6 +100,7 @@ export function TitleMenu() {
 
 export function PauseMenu() {
   const setOverlay = useGame((s) => s.setOverlay)
+  const setScreen = useGame((s) => s.setScreen)
   const dialog = useDialog()
   return (
     <div className="pause" role="dialog" aria-modal="true" aria-label="Menu pause" ref={dialog}>
@@ -113,6 +114,7 @@ export function PauseMenu() {
           <Btn onClick={openDetective}>Humain ou IA ?</Btn>
           <Btn onClick={() => setOverlay('customize')}>Personnaliser</Btn>
           <Btn onClick={() => setOverlay('settings')}>Paramètres</Btn>
+          <Btn onClick={() => setScreen('text')}>Version texte accessible</Btn>
           <Btn onClick={quitToTitle}>Quitter vers le menu</Btn>
         </div>
       </div>

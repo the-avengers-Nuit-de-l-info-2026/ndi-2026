@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { REDUCED_MOTION_QUERY, systemReducedMotion, useSettings } from '../store'
+import { ROOMS } from '../data/rooms'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -107,4 +108,29 @@ export function arrowIndex(key, index, count) {
   if (key === 'Home') return 0
   if (key === 'End') return count - 1
   return -1
+}
+
+export const SITE_TITLE = 'Musée de l’Avenir · 2046'
+const PANEL_TITLE = {
+  settings: 'Paramètres',
+  customize: 'Personnaliser',
+  collection: 'Collection',
+  credits: 'Crédits',
+  wishes: 'Vœux pour 2046',
+  detective: 'Humain ou IA ?',
+}
+
+/** Titre de l'onglet pour l'écran en cours : un lecteur d'écran l'annonce, l'historique le garde. */
+export function pageTitle({ screen, overlay, reading, portal }) {
+  const where = PANEL_TITLE[overlay] ?? screenTitle(screen, reading, portal)
+  return where ? `${where} · ${SITE_TITLE}` : SITE_TITLE
+}
+
+function screenTitle(screen, reading, portal) {
+  if (screen === 'text') return 'Version texte'
+  if (screen === 'paused') return 'Pause'
+  if (screen !== 'playing') return ''
+  if (reading !== null && ROOMS[reading]) return ROOMS[reading].title
+  if (portal !== null && ROOMS[portal]) return `Monde : ${ROOMS[portal].title}`
+  return 'Visite du musée'
 }

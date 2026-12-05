@@ -257,6 +257,48 @@ describe('version texte : portraits et personnages imaginaires', () => {
   })
 })
 
+describe('repères de page', () => {
+  it('titre de l’onglet par écran et par panneau', async () => {
+    render(<App />)
+    expect(document.title).toBe('Musée de l’Avenir · 2046')
+    await act(async () => useGame.getState().patch({ overlay: 'settings' }))
+    expect(document.title).toBe('Paramètres · Musée de l’Avenir · 2046')
+    await act(async () => useGame.getState().patch({ overlay: null, screen: 'playing' }))
+    expect(document.title).toBe('Visite du musée · Musée de l’Avenir · 2046')
+    await act(async () => useGame.getState().patch({ reading: 2 }))
+    expect(document.title).toBe(`${ROOMS[2].title} · Musée de l’Avenir · 2046`)
+    await act(async () => useGame.getState().patch({ reading: null, portal: 3, tour: null }))
+    expect(document.title).toBe(`Monde : ${ROOMS[3].title} · Musée de l’Avenir · 2046`)
+    await act(async () => useGame.getState().patch({ portal: null, screen: 'paused' }))
+    expect(document.title).toBe('Pause · Musée de l’Avenir · 2046')
+    await act(async () => useGame.getState().patch({ screen: 'text' }))
+    expect(document.title).toBe('Version texte · Musée de l’Avenir · 2046')
+  })
+
+  it('un repère main, et la scène 3D masquée aux lecteurs d’écran', () => {
+    render(<App />)
+    expect(screen.getByRole('main', { name: 'Musée de l’Avenir' })).toBeTruthy()
+    expect(document.querySelector('.stage').getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('la version texte depuis le menu pause, et par l’adresse ?text', async () => {
+    useGame.getState().patch({ screen: 'paused' })
+    const first = render(<App />)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Version texte accessible' })))
+    expect(useGame.getState().screen).toBe('text')
+    first.unmount()
+    useGame.getState().patch({ screen: 'title' })
+    history.replaceState(null, '', '/?text')
+    try {
+      await act(async () => render(<App />))
+      expect(useGame.getState().screen).toBe('text')
+      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(ROOMS.length)
+    } finally {
+      history.replaceState(null, '', '/')
+    }
+  })
+})
+
 describe('3D indisponible : la version texte prend le relais', () => {
   it('sans WebGL : version texte, message, pas de retour vers la 3D', () => {
     fake3d.webgl = false

@@ -6,7 +6,7 @@ import { Hud, Reading } from './ui/Hud'
 import { GateFx, WorldHud } from './ui/WorldHud'
 import Hotspots from './ui/Hotspots'
 import TextMuseum from './ui/TextMuseum'
-import { useMotionFlag } from './ui/a11y'
+import { pageTitle, useMotionFlag } from './ui/a11y'
 import { CaseNote, DetectiveSheet } from './ui/Detective'
 import {
   CollectionSheet,
@@ -65,10 +65,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [overlay, screen, setOverlay])
 
-  // Lien direct vers le chatbot : https://…/?detective
+  // Liens directs : https://…/?detective (le chatbot), https://…/?text (la version texte)
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has('detective')) useGame.getState().patch({ overlay: 'detective' })
+    const q = new URLSearchParams(window.location.search)
+    if (q.has('text')) useGame.getState().patch({ screen: 'text' })
+    if (q.has('detective')) useGame.getState().patch({ overlay: 'detective' })
   }, [])
+
+  // titre de l'onglet par écran
+  useEffect(() => {
+    document.title = pageTitle({ screen: broken ? 'text' : screen, overlay, reading, portal })
+  }, [screen, overlay, reading, portal, broken])
 
   const detective = (
     <>
@@ -95,9 +102,10 @@ export default function App() {
   const close = () => setOverlay(null)
 
   return (
-    <div className="app">
+    <main className="app" aria-label="Musée de l’Avenir">
       <div className="app__base" inert={modal || undefined}>
-        <div className="stage" inert={frozen || undefined}>
+        {/* la scène 3D n'a rien à lire : les lecteurs d'écran passent par les boutons et la version texte */}
+        <div className="stage" inert={frozen || undefined} aria-hidden="true">
           <SceneBoundary onError={() => setBroken('crash')}>
             <Suspense fallback={<div className="loading">Ouverture des portes…</div>}>
               <Scene />
@@ -125,6 +133,6 @@ export default function App() {
       {overlay === 'credits' && <CreditsSheet onClose={close} />}
       {overlay === 'wishes' && <WishesSheet onClose={close} />}
       {detective}
-    </div>
+    </main>
   )
 }
