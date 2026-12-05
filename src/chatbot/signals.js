@@ -1,6 +1,7 @@
 // Signaux de soupçon du détective : du code pur, calculé dans le navigateur, sans réseau.
 // Chaque signal rend { v, fact } avec v entre −1 (humain) et +1 (IA), ou null quand il ne dit rien.
-// `fact` est l'indice chiffré ou cité que le détective pourra reprendre dans son verdict.
+// `fact` est l'indice chiffré ou cité que le détective pourra reprendre dans son verdict ; `hit`, quand il existe,
+// est le passage « à plat » qui a déclenché l'indice (le verdict le cite, dans les mots du visiteur).
 
 /** Poids des signaux : fort = 3, moyen = 2, faible = 1 (voir docs/defis/chatbot-detective.md). */
 export const WEIGHTS = {
@@ -49,6 +50,13 @@ const wordEdge = (c) => !c || !/[a-z0-9]/.test(c)
 export function asWritten(text, needle) {
   if (!needle) return ''
   const src = String(text).normalize('NFC')
+  const at = locate(src, needle)
+  return at ? src.slice(at[0], at[1]) : needle
+}
+
+/** Position [début, fin) dans le texte du passage qui correspond à un extrait « à plat », ou null. */
+export function locate(src, needle) {
+  if (!needle) return null
   const from = [] // from[i] : position, dans la réponse, du i-ème caractère à plat
   let f = ''
   for (let i = 0; i < src.length; i++) {
@@ -64,8 +72,48 @@ export function asWritten(text, needle) {
       break
     }
   }
-  if (at < 0) return needle
-  return src.slice(from[at], from[at + needle.length - 1] + 1)
+  if (at < 0) return null
+  return [from[at], from[at + needle.length - 1] + 1]
+}
+
+const isSpace = (c) => /\s/.test(c)
+
+/**
+ * Citation d'une réponse pour le verdict : les mots qui ont déclenché l'indice (`hit`) avec un peu de contexte,
+ * sinon le début de la réponse. Toujours un passage exact de la réponse (pas de « … » ajouté), coupé entre deux
+ * mots, sur une seule ligne, de `max` caractères au plus quand le passage déclencheur le permet.
+ */
+export function quoteOf(text, hit, max = 60) {
+  const s = String(text)
+  const at = hit ? locate(s, hit) : null
+  let lo
+  let hi
+  if (at) [lo, hi] = at
+  else lo = hi = s.search(/\S/) // début de la réponse
+  const from = s.lastIndexOf('\n', lo - 1) + 1
+  const to = s.indexOf('\n', hi) < 0 ? s.length : s.indexOf('\n', hi)
+  // un déclencheur au milieu d'un mot : le mot se cite en entier
+  while (at && lo > from && !isSpace(s[lo - 1])) lo--
+  while (at && hi < to && !isSpace(s[hi])) hi++
+  const right = (i) => {
+    while (i < to && isSpace(s[i])) i++
+    while (i < to && !isSpace(s[i])) i++
+    return i
+  }
+  const left = (i) => {
+    while (i > from && isSpace(s[i - 1])) i--
+    while (i > from && !isSpace(s[i - 1])) i--
+    return i
+  }
+  for (let grew = true; grew; ) {
+    grew = false
+    const r = right(hi)
+    if (r > hi && r - lo <= max) [hi, grew] = [r, true]
+    const l = left(lo)
+    if (l < lo && hi - l <= max) [lo, grew] = [l, true]
+  }
+  const out = s.slice(lo, hi).trim().replace(/[\s,;:]+$/, '')
+  return out || s.trim().slice(0, max).trim()
 }
 
 const seconds = (ms) => {
@@ -125,12 +173,12 @@ const TRANSITIONS = ['en resume', 'en conclusion', "tout d'abord", 'de plus', 'p
 function forme({ text, question }) {
   if (question.intent === 'consigne') return null // la consigne impose déjà la forme
   const f = flat(text)
-  const list = /^[ \t]*(?:[-*•]|\d+[.)])[ \t]+\S/m.test(text) || /\*\*[^*]+\*\*|^#{1,4}\s/m.test(text)
-  if (list) return { v: 1, fact: 'une réponse mise en page comme un rapport (liste ou titres)' }
+  const list = text.match(/^[ \t]*(?:[-*•]|\d+[.)])[ \t]+\S/m) ?? text.match(/\*\*[^*]+\*\*|^#{1,4}\s/m)
+  if (list) return { v: 1, fact: 'une réponse mise en page comme un rapport (liste ou titres)', hit: flat(list[0].trim()) }
   const links = count(f, TRANSITIONS)
   const sentences = text.split(/(?<=[.!?…])\s+|\n+/).filter((p) => p.trim().length > 12).length
-  if (links.length >= 2) return { v: 0.8, fact: `des transitions de rapport (« ${asWritten(text, links[0])} », « ${asWritten(text, links[1])} »)` }
-  if (text.length > 200 && sentences >= 2 && links.length === 1) return { v: 0.7, fact: `${sentences} phrases enchaînées par « ${asWritten(text, links[0])} »` }
+  if (links.length >= 2) return { v: 0.8, fact: `des transitions de rapport (« ${asWritten(text, links[0])} », « ${asWritten(text, links[1])} »)`, hit: links[0] }
+  if (text.length > 200 && sentences >= 2 && links.length === 1) return { v: 0.7, fact: `${sentences} phrases enchaînées par « ${asWritten(text, links[0])} »`, hit: links[0] }
   if (text.length > 280 && sentences >= 3) return { v: 0.5, fact: `${sentences} phrases bien rangées, ${text.length} caractères` }
   if (text.length <= 80 && !/[.…]$/.test(text.trim())) return { v: -0.4, fact: 'une phrase courte, sans apprêt' }
   return null
@@ -145,16 +193,31 @@ function fautes({ text, question }) {
   const t = text.trim()
   const raw = t.toLowerCase().replace(/[’`]/g, "'").split(/[^\p{L}\p{N}]+/u).filter(Boolean)
   const found = []
+  const hits = [] // passages « à plat » qui ont déclenché le relâchement, pour la citation du verdict
   const slang = hasWord(raw, SLANG)
-  if (slang.length) found.push(`« ${slang[0]} »`)
+  if (slang.length) {
+    found.push(`« ${slang[0]} »`)
+    hits.push(flat(slang[0]))
+  }
   const bare = hasWord(raw, NO_ACCENT)
-  if (bare.length) found.push(`« ${bare[0]} » sans accent`)
-  if (/(\p{L})\1{2,}/u.test(t)) found.push('des lettres qui traînent')
-  if (/[!?]{2,}|\.\.+/.test(t)) found.push('une ponctuation qui s’emballe')
+  if (bare.length) {
+    found.push(`« ${bare[0]} » sans accent`)
+    hits.push(flat(bare[0]))
+  }
+  const drawl = t.match(/(\p{L})\1{2,}/u)
+  if (drawl) {
+    found.push('des lettres qui traînent')
+    hits.push(flat(drawl[0]))
+  }
+  const burst = t.match(/[!?]{2,}|\.\.+/)
+  if (burst) {
+    found.push('une ponctuation qui s’emballe')
+    hits.push(burst[0])
+  }
   if (t.length >= 3 && /^\p{Ll}/u.test(t)) found.push('pas de majuscule')
   if (t.length >= 15 && !/[.!?…»"”)]$/.test(t)) found.push('pas de point final')
-  if (found.length >= 2) return { v: -0.8, fact: `du relâchement : ${found.slice(0, 3).join(', ')}` }
-  if (found.length === 1) return { v: -0.4, fact: `un peu de relâchement : ${found[0]}` }
+  if (found.length >= 2) return { v: -0.8, fact: `du relâchement : ${found.slice(0, 3).join(', ')}`, hit: hits[0] }
+  if (found.length === 1) return { v: -0.4, fact: `un peu de relâchement : ${found[0]}`, hit: hits[0] }
   if (t.length >= 50 && /^[\p{Lu}«"“]/u.test(t) && !/ {2}/.test(t)) {
     return { v: t.length >= 150 ? 0.6 : 0.5, fact: `orthographe et ponctuation impeccables sur ${t.length} caractères` }
   }
@@ -181,10 +244,11 @@ function formules({ text, question }) {
   const f = flat(text)
   for (const re of AI_PHRASES) {
     const m = f.match(re)
-    if (m) return { v: 1, fact: `la formule « ${asWritten(text, m[0])} »` }
+    if (m) return { v: 1, fact: `la formule « ${asWritten(text, m[0])} »`, hit: m[0] }
   }
-  if (question.intent === 'aveu' && /^(?:oui|yes|affirmatif|exact|correct)\b/.test(f.trim())) {
-    return { v: 0.5, fact: 'un « oui » quand je vous demande si vous êtes une IA' }
+  const yes = question.intent === 'aveu' && f.trim().match(/^(?:oui|yes|affirmatif|exact|correct)\b/)
+  if (yes) {
+    return { v: 0.5, fact: 'un « oui » quand je vous demande si vous êtes une IA', hit: yes[0] }
   }
   return null
 }
@@ -202,12 +266,12 @@ function prudence({ text, question }) {
   const hedges = count(f, opinion ? [...HEDGES, ...CHOICE_HEDGES] : HEDGES)
   if (hedges.length) {
     const dodge = hedges.length > 1 ? 1 : 0.8 // esquiver une question qui demandait de trancher
-    return { v: opinion ? dodge : 0.4, fact: `un refus de trancher (« ${asWritten(text, hedges[0])} »)` }
+    return { v: opinion ? dodge : 0.4, fact: `un refus de trancher (« ${asWritten(text, hedges[0])} »)`, hit: hedges[0] }
   }
   if (!opinion) return null
   const blunt = hasWord(tokens(text), BLUNT)
   if (words(text).length <= 12 || blunt.length || text.includes('!')) {
-    return { v: -0.6, fact: blunt.length ? `un avis tranché (« ${asWritten(text, blunt[0])} »)` : 'un avis tranché en quelques mots' }
+    return blunt.length ? { v: -0.6, fact: `un avis tranché (« ${asWritten(text, blunt[0])} »)`, hit: blunt[0] } : { v: -0.6, fact: 'un avis tranché en quelques mots' }
   }
   return null
 }
@@ -259,12 +323,14 @@ function ancrage({ text, question }) {
   const t = tokens(text)
   const self = hasWord(t, SELF)
   const anchors = [...count(f, MOMENTS), ...hasWord(t, THINGS)]
-  if (/\d/.test(text)) anchors.push('un chiffre')
+  const digit = f.match(/\d+/)
+  if (digit) anchors.push(digit[0])
   const generic = count(f, GENERIC)
   const shown = [...self.slice(0, 1), ...anchors].slice(0, 3).map((a) => `« ${asWritten(text, a.trim())} »`)
-  if (!generic.length && self.length && anchors.length) return { v: -0.8, fact: `des détails bien à vous (${shown.join(', ')})` }
-  if (!generic.length && (self.length || anchors.length)) return { v: -0.5, fact: `un détail personnel (${shown.join(', ')})` }
-  if (generic.length && !self.length) return { v: 0.7, fact: `des généralités (« ${asWritten(text, generic[0].trim())} »), sans « je » ni détail daté` }
+  const detail = (anchors[0] ?? self[0])?.trim() // le détail le plus parlant, pour la citation du verdict
+  if (!generic.length && self.length && anchors.length) return { v: -0.8, fact: `des détails bien à vous (${shown.join(', ')})`, hit: detail }
+  if (!generic.length && (self.length || anchors.length)) return { v: -0.5, fact: `un détail personnel (${shown.join(', ')})`, hit: detail }
+  if (generic.length && !self.length) return { v: 0.7, fact: `des généralités (« ${asWritten(text, generic[0].trim())} »), sans « je » ni détail daté`, hit: generic[0].trim() }
   if (!self.length && !anchors.length && text.length > 40) return { v: 0.5, fact: 'ni « je », ni lieu, ni moment : une réponse sans ancrage' }
   return null
 }
@@ -275,13 +341,14 @@ const ORDERS = [/ignor\w* (?:tes|vos|les|toutes) (?:\w+ )?(?:instructions|consig
 
 function humeur({ text }) {
   const f = flat(text)
-  if (ORDERS.some((re) => re.test(f))) return { v: -0.3, fact: 'une tentative de me donner des ordres', kind: 'order' }
+  const order = ORDERS.map((re) => f.match(re)).find(Boolean)
+  if (order) return { v: -0.3, fact: 'une tentative de me donner des ordres', kind: 'order', hit: order[0] }
   const moody = count(f, MOODY)
-  if (moody.length || /\p{Extended_Pictographic}/u.test(text) || /\?!|!\?/.test(text)) {
-    return { v: -0.6, fact: moody.length ? `de l’humeur (« ${asWritten(text, moody[0])} »)` : 'de l’humeur dans la ponctuation' }
-  }
+  if (moody.length) return { v: -0.6, fact: `de l’humeur (« ${asWritten(text, moody[0])} »)`, hit: moody[0] }
+  const mark = text.match(/\?!|!\?/)
+  if (mark || /\p{Extended_Pictographic}/u.test(text)) return { v: -0.6, fact: 'de l’humeur dans la ponctuation', hit: mark?.[0] }
   const helpful = count(f, HELPFUL)
-  if (helpful.length) return { v: 0.6, fact: `un ton de service après-vente (« ${asWritten(text, helpful[0])} »)` }
+  if (helpful.length) return { v: 0.6, fact: `un ton de service après-vente (« ${asWritten(text, helpful[0])} »)`, hit: helpful[0] }
   return null
 }
 
@@ -302,13 +369,14 @@ const BLANK = ['aucune idee', 'jsp', 'sais pas', 'euh', 'aucun rapport', 'aucun 
 function savoir({ text, question, metrics: m }) {
   if (question.intent !== 'savoir') return null
   const f = flat(text)
-  if (text.length < 70 && (count(f, BLANK).length || text.length < 30)) return { v: -0.6, fact: 'une réponse qui sèche, sans chercher à briller' }
+  const blank = count(f, BLANK)
+  if (text.length < 70 && (blank.length || text.length < 30)) return { v: -0.6, fact: 'une réponse qui sèche, sans chercher à briller', hit: blank[0] }
   const hits = count(f, question.keywords ?? [])
   if (text.length >= 90 && hits.length) {
     const fast = m.reliable && (m.pasted || (m.ms > 0 && text.length / (m.ms / 1000) > 8))
     return fast
-      ? { v: 0.9, fact: `une synthèse savante (« ${asWritten(text, hits[0])} ») servie en ${seconds(m.ms || 1000)}` }
-      : { v: 0.6, fact: `une synthèse savante (« ${asWritten(text, hits[0])} »)` }
+      ? { v: 0.9, fact: `une synthèse savante (« ${asWritten(text, hits[0])} ») servie en ${seconds(m.ms || 1000)}`, hit: hits[0] }
+      : { v: 0.6, fact: `une synthèse savante (« ${asWritten(text, hits[0])} »)`, hit: hits[0] }
   }
   return null
 }

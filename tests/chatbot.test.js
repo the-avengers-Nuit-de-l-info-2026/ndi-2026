@@ -4,7 +4,7 @@ import { FORBIDDEN, aside, isRespectful, isValidReply, leadObservation, localPro
 import { ASIDES, EXIT_LINE, INTENTS, INTRO, PUNCHLINES, QUESTIONS, REACTIONS, STUBBORN, UNRELIABLE_NOTE, chooseQuestion, fill, pick } from '../src/chatbot/questions'
 import { REMOTE_NOTICE, buildPayload, createRemoteProvider, remoteNotice } from '../src/chatbot/remote'
 import { parseRequest } from '../server/detective.js'
-import { WEIGHTS, analyse, assess, asWritten, excerpt, flat, regularity, similarity, words } from '../src/chatbot/signals'
+import { WEIGHTS, analyse, assess, asWritten, excerpt, flat, locate, quoteOf, regularity, similarity, words } from '../src/chatbot/signals'
 
 /* ---------- Outils ---------- */
 
@@ -125,6 +125,28 @@ describe('détective : outils de texte', () => {
     // introuvable ou vide : l’extrait est rendu tel quel
     expect(asWritten('rien à voir', 'un chiffre')).toBe('un chiffre')
     expect(asWritten('texte', '')).toBe('')
+  })
+
+  it('quoteOf cite les mots déclencheurs dans leur contexte, tels qu’écrits, sans dépasser 60 caractères', () => {
+    const long = 'Je dirais que ça dépend vraiment des jours, des gens et de la météo, franchement je ne sais pas trop quoi en penser au fond.'
+    const q = quoteOf(long, 'ca depend')
+    expect(q).toContain('ça dépend')
+    expect(long).toContain(q)
+    expect(q.length).toBeLessThanOrEqual(60)
+    expect(q).not.toMatch(/^\S*\s?$|[,;:]$/) // ni mot coupé seul, ni ponctuation pendante
+    // sans déclencheur : le début de la réponse, coupé entre deux mots
+    expect(quoteOf(long)).toBe('Je dirais que ça dépend vraiment des jours, des gens et de')
+    expect(quoteOf('court')).toBe('court')
+    // une seule ligne : celle du déclencheur
+    expect(quoteOf('Bien sûr !\n1. Mélangez la farine\n2. Ajoutez le lait', '1. melangez')).toBe('1. Mélangez la farine')
+    // déclencheur introuvable : début de la réponse ; mot géant : coupé net plutôt que vide
+    expect(quoteOf('  bonjour à vous', 'absent')).toBe('bonjour à vous')
+    expect(quoteOf('x'.repeat(80))).toBe('x'.repeat(60))
+    // un morceau de mot se cite en entier
+    expect(quoteOf('Les pommes sont bonnes', 'omm')).toBe('Les pommes sont bonnes')
+    expect(locate('Ça dépend', 'ca depend')).toEqual([0, 9])
+    expect(locate('rien', 'absent')).toBeNull()
+    expect(locate('rien', '')).toBeNull()
   })
 
   it('mesure la ressemblance de deux réponses', () => {
@@ -529,7 +551,10 @@ describe('détective : verdict argumenté', () => {
       for (const r of v.raisons) {
         expect(r.reponse).toBeGreaterThanOrEqual(1)
         expect(r.reponse).toBeLessThanOrEqual(st.count)
-        expect(r.citation).toBe(excerpt(visitor[r.reponse - 1]))
+        // la citation est un passage exact de la réponse désignée (pas un résumé, pas de « … » ajouté)
+        expect(r.citation.length).toBeGreaterThan(0)
+        expect(visitor[r.reponse - 1]).toContain(r.citation)
+        expect(r.citation).not.toContain('\n')
         expect(r.indice.length).toBeGreaterThan(5)
       }
       expect(new Set(v.raisons.map((r) => `${r.reponse}:${r.indice}`)).size).toBe(3)
@@ -574,6 +599,31 @@ describe('détective : verdict argumenté', () => {
     expect(unsure.raisons[0].indice).toBe('Texte collé (penche machine)')
     expect(unsure.raisons.some((r) => r.indice.endsWith('(penche humain)'))).toBe(true)
     expect(buildVerdict(report([{ signal: 'collage', v: 1, fact: 'x', reply: 1 }], 'indecis', 55), replies).doute).toMatch(/1 penche côté machine, 0 côté humain/)
+  })
+
+  it('chaque raison cite les mots qui ont déclenché son indice', async () => {
+    let checked = 0
+    for (const seed of SEEDS.slice(0, 10)) {
+      for (const profile of ['human', 'bot']) {
+        const { game, st } = await play(profile, { seed })
+        expect(game.getState().verdict).toBe(st.verdict)
+        const visitor = st.messages.filter((m) => m.from === 'visitor').map((m) => m.text)
+        for (const r of st.verdict.raisons.filter((x) => x.hit)) {
+          checked++
+          expect(locate(r.citation, r.hit)).not.toBeNull()
+          expect(visitor[r.reponse - 1]).toContain(r.citation)
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(10)
+    // exemple lisible : « jsp » trahit l'humain pressé, et c'est ce passage que cite le verdict
+    const text = 'le tram 3 encore en panne ce matin, jsp pk je le prends encore, et en plus il pleuvait des cordes sur le quai'
+    const reply = { n: 1, text, question: Q.agace, metrics: metrics() }
+    Object.assign(reply, analyse(reply))
+    const v = buildVerdict({ verdict: 'humain', confiance: 80, obs: reply.obs.map((o) => ({ ...o, reply: 1 })) }, [reply])
+    const fautes = v.raisons.find((r) => r.signal === 'fautes')
+    expect(fautes.citation).toContain('jsp')
+    expect(fautes.citation).not.toBe(excerpt(text))
   })
 
   it('les raisons varient les signaux puis les réponses avant de se répéter', () => {

@@ -3,7 +3,7 @@
 
 import { EXIT_LINE, INTENTS, INTRO, STUBBORN, UNRELIABLE_NOTE, VERDICT_LABELS, chooseQuestion, pick } from './questions'
 import { aside, isValidReply, leadObservation, localProvider, safeProvider } from './provider'
-import { WEIGHTS, analyse, assess, excerpt } from './signals'
+import { WEIGHTS, analyse, assess, quoteOf } from './signals'
 
 export const MIN_REPLIES = 5
 export const MAX_REPLIES = 8
@@ -44,16 +44,18 @@ function spread(obs, max) {
  */
 export function buildVerdict(report, replies) {
   const { verdict, confiance } = report
-  const quote = (n) => excerpt(replies[n - 1].text)
+  // citation : les mots de la réponse qui ont déclenché l'indice, sinon son début (toujours un passage exact)
+  const quote = (n, hit) => quoteOf(replies[n - 1].text, hit)
   const side = verdict === 'ia' ? 1 : -1
   const leans = (o) => (o.v > 0 ? 'machine' : 'humain')
   const undecided = verdict === 'indecis'
 
   const reason = (o) => ({
     reponse: o.reply,
-    citation: quote(o.reply),
+    citation: quote(o.reply, o.hit),
     indice: undecided ? `${cap(o.fact)} (penche ${leans(o)})` : cap(o.fact),
     signal: o.signal,
+    hit: o.hit, // mots déclencheurs « à plat », que la citation contient
   })
   const pool = undecided ? report.obs : report.obs.filter((o) => o.v * side > 0)
   const raisons = spread(pool, 3).map(reason)
@@ -73,7 +75,7 @@ export function buildVerdict(report, replies) {
     doute = `Mes indices se contredisent : ${ai} penche${ai > 1 ? 'nt' : ''} côté machine, ${human} côté humain. Je préfère l’avouer que trancher au hasard.`
   } else if (against.length) {
     const o = against[0]
-    doute = `Je peux me tromper, il me reste ${left} % de doute. Votre réponse ${o.reply} (« ${quote(o.reply)} ») plaide pour l’autre camp : ${o.fact}.`
+    doute = `Je peux me tromper, il me reste ${left} % de doute. Votre réponse ${o.reply} (« ${quote(o.reply, o.hit)} ») plaide pour l’autre camp : ${o.fact}.`
   } else {
     doute = `Je peux me tromper, il me reste ${left} % de doute. Je n’ai trouvé aucun indice contraire, et c’est ce qui me gêne : une enquête sans fausse note, ça n’existe pas.`
   }
