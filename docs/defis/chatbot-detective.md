@@ -478,7 +478,7 @@ Pour les régénérer après un changement voulu : `TRANSCRIPTS=write npx vitest
 - [ ] Lien direct vers le chatbot sur le site en ligne : `/?detective` (absent du déploiement du 4 décembre) · à fournir par l’équipe : redéployer, puis vérifier le lien
 - [x] Trois transcriptions complètes : un humain, une IA (avec le verdict), une sortie en cours de route (voir « Transcriptions »)
 - [ ] Capture du bouton Quitter et de la ligne de sortie · à fournir par l’équipe (sur le site en ligne, ordinateur et téléphone)
-- [x] Tests du détective (5/12) : `npx vitest run tests/chatbot.test.js tests/chatbot-ui.test.jsx tests/chatbot-transcripts.test.js tests/detective-server.test.js` → 4 fichiers, 188 tests réussis ; `npm run coverage` : 636 tests, 94,5 % des lignes
+- [x] Tests du détective (5/12) : `npx vitest run tests/chatbot.test.js tests/chatbot-ui.test.jsx tests/chatbot-transcripts.test.js tests/detective-server.test.js` → 4 fichiers, 188 tests réussis ; `npm run coverage` : 644 tests, 94,5 % des lignes
 - [x] Respect et clé : l’inspectrice se moque des réponses, jamais de la personne ; chaque réplique, même écrite par un modèle, passe par la liste de mots interdits (`src/chatbot/provider.js`, tests « détective : jamais la personne »). La clé du modèle reste dans `.env`, lue par `server/` seul : aucune clé ni aucun appel direct à un fournisseur sous `src/`.
 - [ ] Comptes rendus des essais humain et IA (verdict, confiance, raisons citées) · à fournir par l’équipe
 - [ ] Transcription d’une partie avec un vrai modèle (fournisseur, modèle, délai mesuré) · à fournir par l’équipe (épopée E4 : fournisseur et clé)

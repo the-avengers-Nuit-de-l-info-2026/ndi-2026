@@ -12,7 +12,7 @@ amélioration continue. Classement : https://haingue.github.io/nuitdelinfo2026/
 - [ ] **Fichier d'appel officiel Toyota** présent : 3 lignes, **identique au modèle, jamais modifié**, avec notre empreinte d'inscription
 - [ ] Secret **`SONAR_TOKEN`** (jeton de l'équipe) enregistré dans le dépôt (non vérifiable depuis le code)
 - [x] **Au moins 20 commits** pendant la nuit (176 commits sur `main` : 170 le 4 décembre, 5 le 5 décembre, heure de Paris ; horaires officiels de la nuit à confirmer)
-- [x] **Tests** : 636 tests Vitest, 27 fichiers
+- [x] **Tests** : 644 tests Vitest, 28 fichiers
 - [x] **Rapport de couverture LCOV** : `coverage/lcov.info` (94,5 % des lignes, 85,3 % des branches) ; artefact `coverage` publié par la CI
 
 ## Critères du jury
@@ -20,7 +20,7 @@ amélioration continue. Classement : https://haingue.github.io/nuitdelinfo2026/
 | Critère | Ce qui compte | Où nous en sommes |
 | --- | --- | --- |
 | Statut du Quality Gate | vert sur `main` | **vert** sur `main` (`fa084a9`, « Quality Gate passed ») ; fiabilité A (0 bug, après [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24)), maintenabilité A, sécurité C (1 vulnérabilité : `ci.yml`, corrigée par [#22](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/22), en attente de fusion humaine). Analyse automatique de SonarCloud, pas encore le scan Toyota |
-| Tests | présents et qui passent | 636 tests verts, 27 fichiers (5/12) |
+| Tests | présents et qui passent | 644 tests verts, 28 fichiers (5/12) |
 | Couverture | rapport LCOV lu par Sonar | rapport produit en CI, mais **non lu par SonarCloud** : aucune mesure de couverture sur le projet (5/12) |
 | Régularité des commits | des commits répartis sur toute la nuit, pas un gros paquet à la fin | voir « Discipline de commit » |
 | Trajectoire Kaizen | les indicateurs s'améliorent au fil des scans | voir le journal Kaizen |
@@ -44,7 +44,7 @@ amélioration continue. Classement : https://haingue.github.io/nuitdelinfo2026/
 | `.github/workflows/ci.yml` | Garde-fous de l'équipe, sur chaque PR et sur `main` |
 | `.github/workflows/call-tps-challenge.yml` | Fichier d'appel Toyota. **Absent.** Nom repris du commentaire de `ci.yml`, à confirmer avec le modèle officiel |
 | `vite.config.js` | Configuration Vitest : couverture V8, rapports `text-summary` et `lcov`, périmètre analysé |
-| `tests/` | Les 27 fichiers de tests |
+| `tests/` | Les 28 fichiers de tests |
 | `package.json` | Scripts `lint`, `test`, `coverage`, `build` ; `overrides` de sécurité |
 | `sonar-project.properties` | **Absent.** À créer seulement si le workflow Toyota le demande (voir plus bas) |
 

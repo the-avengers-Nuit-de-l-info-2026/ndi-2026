@@ -183,7 +183,7 @@ flowchart LR
   MERGE --> CI2["ci.yml sur main"]
   MERGE -. "à brancher" .-> TPS["call-tps-challenge.yml<br/>scan officiel Toyota → SonarCloud"]
   TPS -. "Quality Gate" .-> PROT["Protection de main"]
-  MERGE --> DEP["Déploiement manuel<br/>npm run build + firebase deploy"]
+  CI2 -- vert --> DEP["Job deploy<br/>npm run build + firebase deploy"]
   DEP --> HOST["Firebase Hosting + règles Firestore"]
 ```
 
@@ -193,14 +193,14 @@ flowchart LR
 | Scan officiel Toyota (SonarCloud) | `.github/workflows/call-tps-challenge.yml` | **absent** : à coller tel quel par l'équipe, voir [defis/tps-toyota.md](defis/tps-toyota.md) |
 | Analyse SonarCloud des PR | réglage SonarCloud (pas de fichier dans le dépôt) | en place : check « SonarCloud Code Analysis » vert sur `main` (`fa084a9`), sans la couverture |
 | Protection de `main` | réglage GitHub | **absente** au 5 décembre 2026 (API GitHub : « Branch not protected ») |
-| Déploiement | `firebase.json`, `.firebaserc` | manuel, depuis un poste qui a la clé web dans `.env` |
+| Déploiement | job `deploy` de `ci.yml`, `firebase.json`, `.firebaserc` | automatique après chaque merge sur `main` (secrets `VITE_FIREBASE_API_KEY` et `FIREBASE_SERVICE_ACCOUNT`) ; manuel possible depuis un poste qui a la clé web dans `.env` |
 
 Le déploiement publie `dist/` et les règles Firestore. `firebase.json` renvoie toutes les routes vers
 `index.html`, met `/assets/**` en cache un an (noms hachés) et les modèles et images (GLB, JPEG, PNG) en cache une heure.
 
 ## 6. Tests
 
-Vitest avec jsdom, 27 fichiers dans `tests/` (636 tests). Deux aides rendent la 3D testable sans navigateur :
+Vitest avec jsdom, 28 fichiers dans `tests/` (644 tests). Deux aides rendent la 3D testable sans navigateur :
 `tests/setup.js` (faux canvas 2D pour les textures générées) et `tests/drei-mock.js` (faux `useGLTF` et
 `useTexture`). La couverture inclut `src/`, `server/`, les outils `blender/*.mjs`, le banc de mesure de
 `docs/greenskill/` et le scanner GreenSkill (`vite.config.js`).

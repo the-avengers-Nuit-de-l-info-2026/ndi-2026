@@ -5,7 +5,7 @@ les priorités de la nuit dans [../ROADMAP.md](../ROADMAP.md).
 
 | Défi | Partenaire | Fiche | Statut au 5 décembre 2026 |
 | --- | --- | --- | --- |
-| Développez façon TPS | Toyota (TMMF) | [tps-toyota.md](tps-toyota.md) | 🟠 Partiel : CI, tests (636) et couverture (94,5 % des lignes) en place ; SonarCloud analyse chaque PR, Quality Gate vert sur `main` (fiabilité corrigée par [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24)) ; fichier d’appel, couverture lue par Sonar et protection de `main` manquants |
+| Développez façon TPS | Toyota (TMMF) | [tps-toyota.md](tps-toyota.md) | 🟠 Partiel : CI, tests (644) et couverture (94,5 % des lignes) en place ; SonarCloud analyse chaque PR, Quality Gate vert sur `main` (fiabilité corrigée par [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24)) ; fichier d’appel, couverture lue par Sonar et protection de `main` manquants |
 | GreenSkill | Salvia Développement | [greenskill.md](greenskill.md) | 🟢 Fait |
 | Des designs pro dans votre appli, sans designer | Brandak | [brandak.md](brandak.md) | 🔴 Bloqué (E5) : lien du pack attendu ; plan et brouillon de note prêts |
 | To IA or not to BE | Deliwrapp & Co | [chatbot-detective.md](chatbot-detective.md) | 🟠 Partiel : jouable hors ligne (moteur, dialogue, version texte, tests) ; verdict argumenté par des citations exactes ([#25](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/25)) ; modèle de langage branché en local (`/api/detective`, gratuit avec Ollama, Groq, Gemini ou OpenRouter, ou Claude), pas encore essayé avec un vrai modèle ; absent du site en ligne (à redéployer) ; essais réels manquants |
