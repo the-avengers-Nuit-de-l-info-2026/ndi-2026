@@ -225,6 +225,16 @@ describe('marqueurs d’œuvres', () => {
       expect(first.style.transform).toContain('translate(100px, 50px)')
       expect(third.style.opacity).toBe('1')
       expect(fourth.style.opacity).toBe('0')
+      // un repère caché n'est pas focalisable ; il le redevient quand il réapparaît
+      const shown = [...container.querySelectorAll('.hotspot')].filter((el) => !el.hasAttribute('inert'))
+      expect(shown).toEqual([first, container.querySelectorAll('.hotspot')[1], third])
+      expect(focusables(container)).toEqual(shown)
+      world.hotspots[3].visible = true
+      act(() => useGame.getState().patch({ nearRoom: 3 }))
+      act(() => vi.advanceTimersByTime(50))
+      expect(fourth.hasAttribute('inert')).toBe(false)
+      expect(first.hasAttribute('inert')).toBe(true)
+      useGame.getState().patch({ nearRoom: 1 })
       fireEvent.click(third)
       expect(useGame.getState().reading).toBe(2)
     } finally {
