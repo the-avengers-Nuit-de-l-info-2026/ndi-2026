@@ -53,16 +53,19 @@ export function weakClues(replies) {
   for (const r of replies) {
     const d = (r.text.length - avgLen) / avgLen
     const pct = Math.round(Math.abs(d) * 100)
-    const fact = pct ? `${r.text.length} caractères, ${pct} % de ${d > 0 ? 'plus' : 'moins'} que la moyenne de vos réponses` : `${r.text.length} caractères, pile la longueur moyenne de vos réponses`
+    const more = d > 0 ? 'plus' : 'moins'
+    const fact = pct ? `${r.text.length} caractères, ${pct} % de ${more} que la moyenne de vos réponses` : `${r.text.length} caractères, pile la longueur moyenne de vos réponses`
     clues.push({ reply: r.n, signal: 'longueur', lean: pct ? Math.sign(d) : 0, net: Math.abs(d), fact })
   }
   const timed = replies.filter((r) => r.metrics.reliable && r.metrics.ms > 0)
+  if (timed.length < 2) return clues.sort((a, b) => b.net - a.net)
   const cps = (r) => r.text.length / (r.metrics.ms / 1000)
-  const avgCps = timed.length >= 2 ? mean(timed.map(cps)) : 0
-  for (const r of avgCps ? timed : []) {
+  const avgCps = mean(timed.map(cps))
+  for (const r of timed) {
     const d = (cps(r) - avgCps) / avgCps
     const pct = Math.round(Math.abs(d) * 100)
-    if (pct) clues.push({ reply: r.n, signal: 'rythme', lean: Math.sign(d), net: Math.abs(d), fact: `${decimal(cps(r))} caractères par seconde, ${pct} % ${d > 0 ? 'plus vite' : 'moins vite'} que votre moyenne` })
+    const pace = d > 0 ? 'plus vite' : 'moins vite'
+    if (pct) clues.push({ reply: r.n, signal: 'rythme', lean: Math.sign(d), net: Math.abs(d), fact: `${decimal(cps(r))} caractères par seconde, ${pct} % ${pace} que votre moyenne` })
   }
   return clues.sort((a, b) => b.net - a.net)
 }
