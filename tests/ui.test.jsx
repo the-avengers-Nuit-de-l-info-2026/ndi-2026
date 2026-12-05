@@ -221,6 +221,36 @@ describe('HUD du musée', () => {
   })
 })
 
+describe('animations réduites', () => {
+  it('menu principal : l’intro GSAP est lancée normalement, et pas du tout en animations réduites', async () => {
+    const { default: gsap } = await import('gsap')
+    const context = vi.spyOn(gsap, 'context')
+    try {
+      const first = render(<Menus.TitleMenu />)
+      expect(context).toHaveBeenCalledTimes(1)
+      first.unmount()
+      context.mockClear()
+      useSettings.getState().setSetting('reducedMotion', true)
+      render(<Menus.TitleMenu />)
+      expect(context).not.toHaveBeenCalled()
+      expect(screen.getByText('Commencer la visite')).toBeTruthy()
+    } finally {
+      context.mockRestore()
+      useSettings.getState().setSetting('reducedMotion', false)
+    }
+  })
+
+  it('frise d’une salle : pas de lecture automatique quand le système demande moins d’animations', () => {
+    globalThis.__media['(prefers-reduced-motion: reduce)'] = true
+    try {
+      render(<Immersion index={1} hasPrev hasNext onClose={vi.fn()} onRead={vi.fn()} onPrev={vi.fn()} onNext={vi.fn()} />)
+      expect(screen.getByRole('button', { name: 'Lecture' })).toBeTruthy()
+    } finally {
+      globalThis.__media['(prefers-reduced-motion: reduce)'] = false
+    }
+  })
+})
+
 describe('Espace : bouton focalisé ou raccourci de pause', () => {
   it('monde d’une salle : Espace sur un bouton active le bouton, ailleurs il met le récit en pause', () => {
     useGame.getState().patch({ portal: 4, tourPaused: false, overlay: null, gateFx: null, tour: { k: 1, n: 3, beat: 0, phase: 'talk', year: 2016 } })

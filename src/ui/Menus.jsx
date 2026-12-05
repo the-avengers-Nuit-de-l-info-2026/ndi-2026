@@ -9,7 +9,7 @@ import { openDetective, quitToTitle, resume, startGame } from '../world/actions'
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
 import { tick } from './feedback'
 import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field } from './Ui'
-import { useDialog } from './a11y'
+import { useDialog, useReducedMotion } from './a11y'
 
 const fmt = (n) => n.toLocaleString('fr-FR')
 
@@ -38,6 +38,7 @@ export function TitleMenu() {
   const setScreen = useGame((s) => s.setScreen)
   const engine = useGame((s) => s.voiceEngine)
   const [visits, setVisits] = useState(null)
+  const reduce = useReducedMotion()
 
   useEffect(() => {
     let live = true
@@ -49,6 +50,7 @@ export function TitleMenu() {
   }, [])
 
   useEffect(() => {
+    if (reduce) return // animations réduites : le menu s'affiche tout de suite, sans intro
     // fromTo et non from : from() lit sa position d'arrivée dans le style calculé, qui peut être
     // en pleine transition CSS (boutons) quand l'effet est rejoué ; le menu restait alors décalé.
     // clearProps rend ensuite la main aux transitions de survol.
@@ -62,7 +64,7 @@ export function TitleMenu() {
         .fromTo('.title__menu > *', { opacity: 0, x: -24 }, { ...shown, stagger: 0.08, duration: 0.7 }, 1.2)
     }, root)
     return () => ctx.revert()
-  }, [])
+  }, [reduce])
 
   return (
     <div className="title" ref={root}>

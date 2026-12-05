@@ -1,12 +1,11 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { audio } from '../audio'
-import { useSettings } from '../store'
 import { ROOMS } from '../data/rooms'
 import { PHOTOS } from '../data/photos'
 import { ERA_LABEL, PRESENT, Y0, Y1, eraOf, eventsOf, initials } from '../data/timeline'
 import { world } from '../world/state'
 import { Icon, LiveRegion, RoundButton } from './Ui'
-import { ownsSpace, useDialog } from './a11y'
+import { ownsSpace, useDialog, useReducedMotion } from './a11y'
 
 const STEP_MS = 7000
 const pct = (y) => ((y - Y0) / (Y1 - Y0)) * 100
@@ -21,7 +20,7 @@ function playLabel(playing, atEnd) {
 export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, hasNext }) {
   const room = ROOMS[index]
   const events = useMemo(() => eventsOf(room.id), [room.id])
-  const reduced = useSettings((s) => s.reducedMotion)
+  const reduced = useReducedMotion() // réglage ou préférence du système : pas de lecture automatique
   const [ev, setEv] = useState(0)
   const [playing, setPlaying] = useState(!reduced)
   const dialog = useDialog()

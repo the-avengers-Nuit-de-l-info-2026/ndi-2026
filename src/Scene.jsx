@@ -10,6 +10,7 @@ import {
 import * as THREE from 'three'
 import { ROOMS } from './data/rooms'
 import { useGame, useSettings } from './store'
+import { useReducedMotion } from './ui/a11y'
 import Player from './world/Player'
 import Guide from './world/Guide'
 import Inspector from './world/Inspector'
@@ -380,6 +381,7 @@ const SPARKLES = { low: 30, medium: 80, high: 140 }
 export default function Scene() {
   const quality = useSettings((s) => s.quality)
   const portal = useGame((s) => s.portal)
+  const reduce = useReducedMotion()
   // Précharge les mondes quand le navigateur est libre, pour qu'un portail s'ouvre sans attente.
   useEffect(() => {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 2500))
@@ -419,7 +421,7 @@ export default function Scene() {
           scale={[HALL_W * 2, 7, HALL_LEN]}
           position={[0, 3.5, HALL_CENTER_Z]}
           size={2.2}
-          speed={0.25}
+          speed={reduce ? 0 : 0.25} // animations réduites : les poussières restent immobiles
           opacity={0.5}
           color="#ffe2b0"
         />

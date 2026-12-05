@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import Humanoid from './Humanoid'
 import { audio } from '../audio'
 import { useGame, useSettings } from '../store'
+import { useReducedMotion } from '../ui/a11y'
 import { ROOMS } from '../data/rooms'
 import { enterPortal, openDetective, openRoom, pause } from './actions'
 import {
@@ -56,6 +57,12 @@ export default function Player() {
   const lastRun = useRef(-1)
   const lastRoom = useRef(-2)
   const profile = useSettings((s) => s.profile)
+  // animations réduites (réglage ou système) : lu à chaque image, donc gardé dans une ref
+  const reduce = useReducedMotion()
+  const calm = useRef(reduce)
+  useEffect(() => {
+    calm.current = reduce
+  }, [reduce])
 
   /* ---------- Entrées : clavier, souris, tactile ---------- */
   useEffect(() => {
@@ -308,7 +315,7 @@ export default function Player() {
       }
 
       // --- pose de la caméra ---
-      const bob = s.headBob && !s.reducedMotion ? Math.sin(bobT.current) * 0.035 * Math.min(1, moving / WALK) : 0
+      const bob = s.headBob && !calm.current ? Math.sin(bobT.current) * 0.035 * Math.min(1, moving / WALK) : 0
       if (s.cameraMode === 'third') {
         const dist = 3.3
         const cz = Math.min(p.z + Math.cos(p.yaw) * dist * Math.cos(p.pitch * 0.5), ATRIUM.maxZ + 0.6)
