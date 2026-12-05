@@ -105,6 +105,7 @@ describe('application', () => {
     expect(document.querySelector('.app__base').hasAttribute('inert')).toBe(true)
     expect(document.querySelector('.textlayer .textmode')).toBeTruthy()
     expect(document.querySelector('.textlayer').hasAttribute('inert')).toBe(false)
+    expect(document.querySelectorAll('main')).toHaveLength(1) // pas de repère <main> imbriqué
     await act(async () => fireEvent.click(screen.getByText(/Retour au musée 3D/)))
     const g = useGame.getState()
     expect(g.screen).toBe('paused')

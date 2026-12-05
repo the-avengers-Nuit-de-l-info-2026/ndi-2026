@@ -131,7 +131,7 @@ export default function App() {
 
       {overVisit && (
         <div className="textlayer" inert={modal || undefined}>
-          <TextMuseum onBack={closeText} />
+          <TextMuseum onBack={closeText} landmark={false} />
         </div>
       )}
       {overlay === 'settings' && <SettingsSheet onClose={close} />}

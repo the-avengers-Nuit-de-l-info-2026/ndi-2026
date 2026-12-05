@@ -61,11 +61,13 @@ function Step({ st, id }) {
   )
 }
 
-/** Version texte complète du musée : toutes les salles, toutes les étapes, sans 3D. */
-export default function TextMuseum({ onBack, notice }) {
+/** Version texte complète du musée : toutes les salles, toutes les étapes, sans 3D.
+ * `landmark` : false quand elle s'affiche dans le <main> de la visite (pas de <main> imbriqué). */
+export default function TextMuseum({ onBack, notice, landmark = true }) {
+  const Root = landmark ? 'main' : 'div'
   const tours = useMemo(() => ROOMS.map((r) => tourOf(r).steps), [])
   return (
-    <main className="textmode">
+    <Root className="textmode">
       {notice && (
         <p className="textmode__notice" role="alert">
           {notice}
@@ -96,6 +98,6 @@ export default function TextMuseum({ onBack, notice }) {
           ))}
         </section>
       ))}
-    </main>
+    </Root>
   )
 }
