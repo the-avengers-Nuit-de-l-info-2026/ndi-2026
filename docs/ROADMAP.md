@@ -44,7 +44,7 @@ ils sont corrigés par E8.
 | # | Épopée | Branche | Statut | Tâches | Estimation |
 | --- | --- | --- | --- | --- | --- |
 | E0 | Cette feuille de route | `docs/executable-roadmap` | 🟢 GO reçu le 5 décembre | 1 | fait |
-| E1 | SonarQube Cloud : Fiabilité D → A, 7 tests sans assertion, avertissements du lint | `fix/sonar-reliability` | 🟢 prête | 13 | 4 h 55 |
+| E1 | SonarQube Cloud : Fiabilité D → A, 7 tests sans assertion, avertissements du lint | `fix/sonar-reliability` | ✅ fusionnée : [#24](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/24) | 13 | 4 h 55 |
 | E1b | SonarQube Cloud : Sécurité C → A (une ligne de `ci.yml`) | `ci/npm-ci-ignore-scripts` | 🟢 accord reçu le 5 décembre ; **fusion humaine** | 1 | 15 min |
 | E2 | Détective hors ligne : finition du verdict et transcriptions | `fix/chatbot-verdict-reasons` | 🟢 prête (le moteur est déjà sur `main`) | 6 | 2 h 05 |
 | E3 | Accessibilité de tout le musée | `feat/a11y-museum` | 🟢 prête | 16 (lot A) + 5 (lot B) | 6 h 30 + 1 h 45 |
