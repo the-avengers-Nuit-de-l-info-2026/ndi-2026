@@ -2543,7 +2543,7 @@ function buildMedecine(ctx) {
   hill(kit, 'struct', 80, zFar - 2, 70, 24, 26, '#2a2836', 5)
 }
 
-function MedecineEnv({ room, layout, quality }) {
+export function MedecineEnv({ room, layout, quality }) {
   const { plan, lib, set } = useWorld(layout, room, quality, medecineLib, buildMedecine)
   const m = lib.mats
   const entries = useMemo(
@@ -2983,7 +2983,7 @@ function buildForet(ctx) {
   ctx.anim.birds = { n: birds.length, geos: ctx.part((k) => birdGeo(k)), pose: birdPose(birds) }
 }
 
-function ForetEnv({ room, layout, quality }) {
+export function ForetEnv({ room, layout, quality }) {
   const { plan, lib, set } = useWorld(layout, room, quality, foretLib, buildForet)
   const m = lib.mats
   const entries = useMemo(
@@ -3804,7 +3804,7 @@ function buildMains(ctx) {
   hill(kit, 'struct', 80, zFar - 2, 70, 24, 26, '#2a2834', 7)
 }
 
-function MainsEnv({ room, layout, quality }) {
+export function MainsEnv({ room, layout, quality }) {
   const { plan, lib, set } = useWorld(layout, room, quality, mainsLib, buildMains)
   const m = lib.mats
   const entries = useMemo(
@@ -3878,5 +3878,3 @@ function MainsEnv({ room, layout, quality }) {
     </World>
   )
 }
-
-export const ENV_B = { medecine: MedecineEnv, foret: ForetEnv, mains: MainsEnv }

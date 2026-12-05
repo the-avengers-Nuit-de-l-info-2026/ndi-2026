@@ -1955,7 +1955,7 @@ function buildEcole(site, room) {
   }
 }
 
-function EcoleEnv({ room, layout, quality }) {
+export function EcoleEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildEcole, site, room)
   useNight(W.night)
@@ -2525,7 +2525,7 @@ function buildOcean(site, room) {
   }
 }
 
-function OceanEnv({ room, layout, quality }) {
+export function OceanEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildOcean, site, room)
   useNight(W.night)
@@ -3026,7 +3026,7 @@ function buildSoleil(site, room) {
   }
 }
 
-function SoleilEnv({ room, layout, quality }) {
+export function SoleilEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildSoleil, site, room)
   useNight(W.night)
@@ -3627,7 +3627,7 @@ function buildCiel(site, room) {
   }
 }
 
-function CielEnv({ room, layout, quality }) {
+export function CielEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildCiel, site, room)
   useNight(W.night)
@@ -4202,7 +4202,7 @@ function buildIa(site, room) {
   }
 }
 
-function IaEnv({ room, layout, quality }) {
+export function IaEnv({ room, layout, quality }) {
   const site = useSite(layout, quality)
   const W = useWorld(buildIa, site, room)
   useNight(W.night)
@@ -4222,5 +4222,3 @@ for (const [C, b] of [[EcoleEnv, buildEcole], [OceanEnv, buildOcean], [SoleilEnv
   C.build = b
   C.makeSite = makeSite
 }
-
-export const ENV_A = { ecole: EcoleEnv, ocean: OceanEnv, soleil: SoleilEnv, ciel: CielEnv, ia: IaEnv }
