@@ -52,7 +52,7 @@ ils sont corrigés par E8.
 | E5 | Intégration Brandak et note explicative | `style/brandak-integration` | 🔴 bloquée : lien du pack | 6 | 3 h |
 | E6 | Mini-jeu Pingu en HTML | `feat/pingu-game` | 🔴 bloquée : défi encore ouvert ? | 8 | 4 h |
 | E7 | Fichier d'appel TPS | `ci/tps-call-file` | 🔴 bloquée : inscription ; **fait à la main** | 0 pour Claude | 30 min humain |
-| E8 | Passe finale : `/defi-check`, preuves, README, journal Kaizen | `docs/final-proofs` | ⚪ en dernier | 7 | 1 h 35 |
+| E8 | Passe finale : `/defi-check`, preuves, README, journal Kaizen | `docs/final-proofs` | ✅ fusionnée : [#27](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/27) | 7 | 1 h 35 |
 
 ### Chemin critique
 
@@ -435,13 +435,13 @@ Ce que Claude peut faire **après** le premier scan lancé par le workflow, et s
 
 **Critères d'acceptation.**
 
-- [ ] `/defi-check` rendu pour les 5 fiches ; chaque ligne en échec est corrigée ou assignée à un humain nommé.
-- [ ] Chaque case de « Preuves à fournir » est cochée avec un lien, ou porte « à fournir par l'équipe ».
-- [ ] Aucun chiffre périmé : `grep -rnE "295 tests|93[.,]7 ?%" README.md CLAUDE.md docs/defis/README.md docs/SUJET.md`
+- [x] `/defi-check` rendu pour les 5 fiches ; chaque ligne en échec est corrigée ou assignée à un humain nommé.
+- [x] Chaque case de « Preuves à fournir » est cochée avec un lien, ou porte « à fournir par l'équipe ».
+- [x] Aucun chiffre périmé : `grep -rnE "295 tests|93[.,]7 ?%" README.md CLAUDE.md docs/defis/README.md docs/SUJET.md`
   ne rend rien, ni la liste « Exigences » de `docs/defis/tps-toyota.md` (le journal Kaizen et cette feuille de
   route gardent leurs chiffres d'époque).
-- [ ] Le journal Kaizen a une ligne par épopée fusionnée cette nuit.
-- [ ] Lint, couverture et build verts ; la PR ne touche que de la documentation.
+- [x] Le journal Kaizen a une ligne par épopée fusionnée cette nuit (E1, E2, E3, E8 ; E0, la feuille de route elle-même, ne change aucun indicateur mesuré).
+- [x] Lint, couverture et build verts ; la PR ne touche que de la documentation.
 
 **Risque.** Écrire une preuve qui n'existe pas : une case n'est cochée que si le lien s'ouvre.
 **Dépendances.** E1, E2 et E3 fusionnées. **Estimation : 1 h 35.**
