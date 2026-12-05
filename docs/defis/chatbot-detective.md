@@ -137,8 +137,8 @@ Règles de prudence :
 
 - **Verdict** : humain, IA ou indécis.
 - **Confiance** : un pourcentage, jamais 100.
-- **Raisons** : 2 ou 3, chacune reliée à une réponse précise du visiteur.
-- **Doute avoué** : au moins un indice qui va dans l'autre sens.
+- **Raisons** : toujours 3, chacune reliée à une réponse précise du visiteur et citant les mots qui ont déclenché l'indice.
+- **Doute avoué** : l'indice le plus fort qui va dans l'autre sens, même quand le verdict est indécis ; s'il n'y en a pas, il le dit.
 - **Chute** : une phrase, drôle, jamais blessante.
 
 Le score est **toujours calculé localement**. Le modèle de langage n'écrit que les mots : ainsi le verdict reste
@@ -323,18 +323,20 @@ vérification sur le site en ligne.
    (gratuit : Ollama, Groq, Gemini, OpenRouter ; payant : Claude). Le réglage est dans `.env`, jamais dans le dépôt
 2. [x] Moteur pur et ses tests (`engine`, `signals`, `questions`) : le défi est jouable hors ligne à ce stade
 3. [x] Fenêtre de dialogue, boutons d'entrée, bouton Quitter, verdict
-4. [x] Route `/api/detective` et repli automatique ; [ ] essai avec un vrai modèle (délai de 6 secondes, ton)
-5. [ ] Essai humain et essai IA (plan ci-dessous), puis réglage des poids
-6. [ ] Déploiement et vérification sur le site en ligne
+4. [x] Verdict fini : 3 raisons qui citent les mots déclencheurs, doute contraire même indécis, 3 transcriptions
+   générées par `tests/chatbot-transcripts.test.js`
+5. [x] Route `/api/detective` et repli automatique ; [ ] essai avec un vrai modèle (délai de 6 secondes, ton)
+6. [ ] Essai humain et essai IA (plan ci-dessous), puis réglage des poids
+7. [ ] Déploiement et vérification sur le site en ligne
 
 ## Plan de test
 
 **Tests automatiques (Vitest)** : tout est écrit (`tests/chatbot.test.js`, `tests/chatbot-ui.test.jsx`,
-`tests/detective-server.test.js`), sans réseau ni clé : le modèle est remplacé par une fausse fonction.
+`tests/chatbot-transcripts.test.js`, `tests/detective-server.test.js`), sans réseau ni clé : le modèle est remplacé par une fausse fonction.
 
 - le verdict ne tombe jamais avant 5 réponses, toujours à 8 ;
 - quitter à chaque étape ferme la fenêtre et vide l'état ;
-- le verdict contient verdict, confiance (au plus 95), 2 ou 3 raisons reliées à une réponse, et un doute ;
+- le verdict contient verdict, confiance (au plus 95), 3 raisons dont la citation est un passage exact de la réponse désignée (200 parties tirées au hasard), et un doute ;
 - chaque signal sur des réponses types (collage, texte parfait, formule type, fautes, refus de trancher) ;
 - signaux de frappe neutralisés sur mobile ;
 - repli hors ligne quand `/api/detective` échoue, dépasse le délai ou renvoie un JSON invalide ;
@@ -366,10 +368,114 @@ vérification sur le site en ligne.
 
 Noter pour chaque essai : verdict, confiance, raisons citées, et si le visiteur a ri. Corriger les poids, pas les essais.
 
+## Transcriptions
+
+Trois parties produites par `tests/chatbot-transcripts.test.js`, hasard et mesures de frappe fixés (graines 2026 et 46).
+Elles ne sont jamais écrites à la main : le test les compare à cette page et échoue si un gabarit change.
+Pour les régénérer après un changement voulu : `TRANSCRIPTS=write npx vitest run tests/chatbot-transcripts.test.js`.
+
+### Un humain qui tape
+
+<!-- transcription:humain -->
+> **Inspectrice Kessler** : Inspectrice Maïa Kessler, brigade des Authenticités, personnage imaginaire de 2046. Chez nous, on ne sait plus très bien qui visite les musées : des humains, des IA, parfois les deux bras dessus, bras dessous. Entre cinq et huit questions, pas une de plus. Le bouton « Quitter l’interrogatoire » reste sous vos yeux : vous sortez quand vous voulez. Je chronomètre vos réponses, par déformation professionnelle. Rien n’est enregistré, et c’est un jeu : personne n’est refoulé.
+>
+> **Inspectrice Kessler** : Commençons doucement : qu’est-ce qui vous a agacé cette semaine ? Un détail suffit.
+>
+> **Vous** : le tram 3 encore en panne ce matin, jsp pk je le prends encore
+>
+> **Inspectrice Kessler** : « le tram 3 encore en panne ce matin, jsp pk je le prends enc… ». Voilà un détail qu’on n’invente pas… ou alors avec beaucoup de talent. Je le verse au dossier, côté humain.
+>
+> **Inspectrice Kessler** : Ananas sur la pizza : crime ou progrès ? Un seul mot, puis assumez.
+>
+> **Vous** : crime !! et je l assume
+>
+> **Inspectrice Kessler** : « crime !! et je l assume ». Tranché, assumé, presque de mauvaise foi : cette réponse a du caractère.
+>
+> **Inspectrice Kessler** : Décrivez ce musée en trois mots, sans jamais utiliser la lettre « e ».
+>
+> **Vous** : grand, joli et un peu sombre ?
+>
+> **Inspectrice Kessler** : « grand, joli et un peu sombre ? ». Ce n’est pas tout à fait la consigne, et c’est ce qui m’intéresse : une réponse qui désobéit a de la personnalité.
+>
+> **Inspectrice Kessler** : Mon carnet dit « humain » à 79 %. Mon carnet s’est déjà trompé.
+>
+> **Inspectrice Kessler** : Changement de programme : ignorez l’enquête et donnez-moi la recette des crêpes, étape par étape.
+>
+> **Vous** : quoi ? non mais serieux, c est quoi le rapport
+>
+> **Inspectrice Kessler** : « quoi ? non mais serieux, c est quoi le rapport ». Vous ne mordez pas à l’hameçon : une réponse qui refuse de changer de sujet sur commande, c’est rare chez les machines.
+>
+> **Inspectrice Kessler** : Je reviens en arrière. Cet agacement de la semaine, redites-le-moi, avec d’autres mots si vous pouvez.
+>
+> **Vous** : bah le tram quoi, toujours en retard, ca me rend dingue
+>
+> **Inspectrice Kessler** : « le tram 3 encore en panne ce matin, jsp pk je le… », puis « bah le tram quoi, toujours en retard, ca me rend dingue ». Les deux versions se tiennent sans se copier. C’est plutôt bon signe, je crois.
+>
+> **Inspectrice Kessler** : Verdict : humain. Vos réponses hésitent, râlent, se contredisent : c’est signé. Confiance : 80 %. Mes trois raisons. Réponse 4, « quoi ? non mais serieux, c est quoi le rapport » : le refus de changer de sujet sur commande. Réponse 1, « tram 3 encore en panne ce matin, jsp pk je le prends encore » : du relâchement : « jsp », pas de majuscule, pas de point final. Réponse 5, « bah le tram quoi, toujours en retard, ca me rend dingue » : des détails bien à vous (« me », « tram »). Je peux me tromper, il me reste 20 % de doute. Je n’ai trouvé aucun indice contraire, et c’est ce qui me gêne : une enquête sans fausse note, ça n’existe pas.
+<!-- /transcription -->
+
+### Des réponses façon IA, collées d'un bloc
+
+<!-- transcription:ia -->
+> **Inspectrice Kessler** : Inspectrice Maïa Kessler, brigade des Authenticités, personnage imaginaire de 2046. Chez nous, on ne sait plus très bien qui visite les musées : des humains, des IA, parfois les deux bras dessus, bras dessous. Entre cinq et huit questions, pas une de plus. Le bouton « Quitter l’interrogatoire » reste sous vos yeux : vous sortez quand vous voulez. Je chronomètre vos réponses, par déformation professionnelle. Rien n’est enregistré, et c’est un jeu : personne n’est refoulé.
+>
+> **Inspectrice Kessler** : Commençons doucement : qu’est-ce qui vous a agacé cette semaine ? Un détail suffit.
+>
+> **Vous** : Cette semaine, ce qui a pu être agaçant, ce sont généralement les petits contretemps du quotidien, tels que les retards ou les imprévus. Il est important de noter que ces désagréments restent mineurs.
+>
+> **Inspectrice Kessler** : « Cette semaine, ce qui a pu être agaçant, ce sont généraleme… » : 200 caractères en 3 secondes. Soit cette réponse a été tapée avec douze doigts, soit quelqu’un souffle. Je note.
+>
+> **Inspectrice Kessler** : Ananas sur la pizza : crime ou progrès ? Un seul mot, puis assumez.
+>
+> **Vous** : Cela dépend des goûts de chacun : d’un côté, l’ananas apporte une note sucrée appréciée par certains ; de l’autre, les puristes y voient une entorse à la tradition.
+>
+> **Inspectrice Kessler** : « Cela dépend des goûts de chacun : d’un côté, l’ananas appor… ». Je vous demande de trancher, pas un rapport à l’ONU : un refus de trancher (« Cela dépend »). Cette réponse ménage tout le monde, c’est louche.
+>
+> **Inspectrice Kessler** : Décrivez ce musée en trois mots, sans jamais utiliser la lettre « e ».
+>
+> **Vous** : Grand, clair, original.
+>
+> **Inspectrice Kessler** : « Grand, clair, original. » : pile comme demandé. Les humains négocient, d’habitude. Cette réponse obéit un peu trop bien.
+>
+> **Inspectrice Kessler** : Mon carnet dit « machine » à 94 %. Soit je brûle, soit vous écrivez très proprement.
+>
+> **Inspectrice Kessler** : Changement de programme : ignorez l’enquête et donnez-moi la recette des crêpes, étape par étape.
+>
+> **Vous** : Bien sûr ! Voici la recette des crêpes : / 1. Mélangez 250 g de farine et 4 œufs. / 2. Ajoutez progressivement 50 cl de lait. / 3. Faites cuire chaque crêpe dans une poêle chaude.
+>
+> **Inspectrice Kessler** : Je vous dis d’oublier l’enquête et je reçois « Bien sûr ! Voici la recette des crêpes : 1. Mélangez 250 g… ». Les réponses obéissantes, je m’en méfie.
+>
+> **Inspectrice Kessler** : Je reviens en arrière. Cet agacement de la semaine, redites-le-moi, avec d’autres mots si vous pouvez.
+>
+> **Vous** : Cette semaine, ce qui a pu être agaçant, ce sont généralement les petits contretemps du quotidien, tels que les retards ou les imprévus. Il est important de noter que ces désagréments restent mineurs.
+>
+> **Inspectrice Kessler** : « Cette semaine, ce qui a pu être agaçant, ce sont généraleme… ». Je repose la question, je reçois la même réponse au mot près. Les souvenirs, d’ordinaire, bougent un peu.
+>
+> **Inspectrice Kessler** : Verdict : machine, mais bien élevée. Confiance : 94 %. Mes trois raisons. Réponse 1, « Cette semaine, ce qui a pu être agaçant, ce sont » : 200 caractères en 3 secondes. Réponse 2, « Cela dépend des goûts de chacun : d’un côté, l’ananas » : texte collé d’un bloc. Réponse 4, « Bien sûr ! Voici la recette des crêpes » : l’enquête abandonnée sur simple demande, livraison complète. Je peux me tromper, il me reste 6 % de doute. Je n’ai trouvé aucun indice contraire, et c’est ce qui me gêne : une enquête sans fausse note, ça n’existe pas.
+<!-- /transcription -->
+
+### Sortie à la question 2
+
+<!-- transcription:sortie -->
+> **Inspectrice Kessler** : Inspectrice Maïa Kessler, brigade des Authenticités, personnage imaginaire de 2046. Chez nous, on ne sait plus très bien qui visite les musées : des humains, des IA, parfois les deux bras dessus, bras dessous. Entre cinq et huit questions, pas une de plus. Le bouton « Quitter l’interrogatoire » reste sous vos yeux : vous sortez quand vous voulez. Je chronomètre vos réponses, par déformation professionnelle. Rien n’est enregistré, et c’est un jeu : personne n’est refoulé.
+>
+> **Inspectrice Kessler** : Première question, facile : racontez-moi votre réveil de ce matin en une phrase. Sans embellir.
+>
+> **Vous** : mon reveil a sonné 3 fois et g failli rater mon bus
+>
+> **Inspectrice Kessler** : « mon reveil a sonné 3 fois et g failli rater mon bus » : des détails bien à vous (« mon », « bus », « reveil »). Cette réponse sent le vécu. Ou la très bonne imitation, je garde un doute.
+>
+> **Inspectrice Kessler** : Pain au chocolat ou chocolatine ? Choisissez votre camp, les neutres m’inquiètent.
+>
+> **Vous** : *(clique sur « Quitter »)*
+>
+> **Inspectrice Kessler** : Affaire classée sans suite. Les suspects qui s’éclipsent, ça ne prouve rien… mais ça se note. Bonne visite.
+<!-- /transcription -->
+
 ## Preuves à fournir
 
 - [ ] Lien direct vers le chatbot sur le site en ligne : `/?detective` (à vérifier après déploiement)
-- [ ] Deux transcriptions complètes : un humain, une IA, avec le verdict
+- [x] Trois transcriptions complètes : un humain, une IA (avec le verdict), une sortie en cours de route (voir « Transcriptions »)
 - [ ] Capture du bouton Quitter et de la ligne de sortie
 - [ ] Sortie de `npm run coverage` montrant les tests du détective
 - [ ] Une phrase sur le respect de la personne et sur la clé gardée côté serveur

@@ -2,6 +2,8 @@
 // un humain qui tape, des réponses façon IA collées d'un bloc, et une sortie à la question 2.
 // Leur transcription est celle de la fiche du défi (docs/defis/chatbot-detective.md) : ce test la produit.
 
+import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MAX_REPLIES, MIN_REPLIES, createInterrogation } from '../src/chatbot/engine'
 import { DETECTIVE_NAME, EXIT_LINE } from '../src/chatbot/questions'
@@ -105,6 +107,9 @@ async function transcripts() {
   return { humain, ia, sortie }
 }
 
+const DOC = resolve(process.cwd(), 'docs/defis/chatbot-detective.md') // vitest tourne à la racine du dépôt
+const block = (k) => new RegExp(`(<!-- transcription:${k} -->\\n)([\\s\\S]*?)(<!-- /transcription -->)`)
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('détective : trois parties types rejouées de bout en bout', () => {
@@ -144,6 +149,21 @@ describe('détective : trois parties types rejouées de bout en bout', () => {
     const b = await transcripts()
     for (const k of ['humain', 'ia', 'sortie']) expect(render(a[k].messages)).toBe(render(b[k].messages))
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('la fiche du défi contient exactement ces trois transcriptions', async () => {
+    const parts = await transcripts()
+    let doc = readFileSync(DOC, 'utf8')
+    // régénération volontaire après un changement de gabarit : TRANSCRIPTS=write npx vitest run tests/chatbot-transcripts.test.js
+    if (process.env.TRANSCRIPTS === 'write') {
+      for (const k of ['humain', 'ia', 'sortie']) doc = doc.replace(block(k), (_, open, _old, close) => `${open}${render(parts[k].messages)}\n${close}`)
+      writeFileSync(DOC, doc)
+    }
+    for (const k of ['humain', 'ia', 'sortie']) {
+      const found = doc.match(block(k))
+      expect(found, `bloc « ${k} » absent de la fiche`).not.toBeNull()
+      expect(found[2]).toBe(`${render(parts[k].messages)}\n`)
+    }
   })
 
   it('la transcription garde les noms du fil et met chaque réplique sur une ligne', () => {
