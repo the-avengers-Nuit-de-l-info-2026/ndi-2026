@@ -1,9 +1,5 @@
 import { audio } from '../audio'
-
-export const tick = () => {
-  audio.init()
-  audio.click()
-}
+import { tick } from './feedback'
 
 const ICONS = {
   stack: (

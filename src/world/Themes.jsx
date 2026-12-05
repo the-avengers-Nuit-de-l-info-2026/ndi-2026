@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { ROOM_LEN, holoOffset, sideOf, world } from './state'
+import { ROOM_LEN, holoOffset, world } from './state'
 
 // Une installation animée par salle, posée sur le piédestal (≈ 1,5 m de haut, centrée sur l'axe).
 // Toutes lisent `world.tl.t` (0 = 2006 → 1 = 2046) : le même objet évolue du passé au futur.
@@ -32,7 +32,7 @@ const std = (color, extra = {}) => ({ color, roughness: 0.5, metalness: 0.1, ...
 
 /* ------------------------------------------------------------------ 1. École */
 
-function Ecole({ index, accent, fixedT }) {
+export function Ecole({ index, accent, fixedT }) {
   const books = useRef([])
   const orbit = useRef([])
   const core = useRef()
@@ -86,7 +86,7 @@ function Ecole({ index, accent, fixedT }) {
 
 /* ------------------------------------------------------------------ 2. Océan */
 
-function Ocean({ index, accent, fixedT }) {
+export function Ocean({ index, accent, fixedT }) {
   const corals = useRef([])
   const fish = useRef([])
   const bubbles = useRef([])
@@ -158,7 +158,7 @@ function Ocean({ index, accent, fixedT }) {
 
 /* ------------------------------------------------------------------ 3. Soleil (tokamak) */
 
-function Soleil({ index, accent, fixedT }) {
+export function Soleil({ index, accent, fixedT }) {
   const root = useRef()
   const plasma = useRef()
   const beads = useRef([])
@@ -215,7 +215,7 @@ function Soleil({ index, accent, fixedT }) {
 
 /* ------------------------------------------------------------------ 4. Ciel (maglev + drones) */
 
-function Ciel({ index, accent, fixedT }) {
+export function Ciel({ index, accent, fixedT }) {
   const train = useRef([])
   const drones = useRef([])
   const curve = useMemo(() => {
@@ -299,7 +299,7 @@ function glyphTexture(ch, color) {
   return t
 }
 
-function Langues({ index, accent, fixedT }) {
+export function Langues({ index, accent, fixedT }) {
   const cards = useRef([])
   const globe = useRef()
   const textures = useMemo(() => GLYPHS.map((g) => glyphTexture(g, accent)), [accent])
@@ -334,7 +334,7 @@ function Langues({ index, accent, fixedT }) {
 
 /* ------------------------------------------------------------------ 6. Médecine (ADN) */
 
-function Medecine({ index, accent, fixedT }) {
+export function Medecine({ index, accent, fixedT }) {
   const rungs = useRef([])
   const beads = useRef([])
   const helix = useRef()
@@ -406,7 +406,7 @@ function Medecine({ index, accent, fixedT }) {
 
 /* ------------------------------------------------------------------ 7. Forêt verticale */
 
-function Foret({ index, accent, fixedT }) {
+export function Foret({ index, accent, fixedT }) {
   const plants = useRef([])
   const birds = useRef([])
   const FLOORS = 7
@@ -471,7 +471,7 @@ const FINGERS = [
   { x: 0.16, len: 0.23, base: 0.12 },
 ]
 
-function Mains({ index, accent, fixedT }) {
+export function Mains({ index, accent, fixedT }) {
   const hand = useRef()
   const fingers = useRef([])
   const thumb = useRef()
@@ -550,7 +550,7 @@ function Mains({ index, accent, fixedT }) {
 
 /* ------------------------------------------------------------------ 9. Étoiles (télescope + station) */
 
-function Etoiles({ index, accent, fixedT }) {
+export function Etoiles({ index, accent, fixedT }) {
   const segs = useRef([])
   const planet = useRef()
   const station = useRef()
@@ -628,7 +628,7 @@ function Etoiles({ index, accent, fixedT }) {
 
 /* ------------------------------------------------------------------ 10. Aube (coopération) */
 
-function Aube({ index, accent, fixedT }) {
+export function Aube({ index, accent, fixedT }) {
   const sun = useRef()
   const rays = useRef()
   const people = useRef([])
@@ -709,7 +709,7 @@ function Aube({ index, accent, fixedT }) {
 /* ------------------------------------------------------------------ Hologramme du personnage */
 
 /** Une silhouette lumineuse se matérialise à chaque personnage de la chronologie. */
-function PersonHolo({ index }) {
+export function PersonHolo({ index }) {
   const group = useRef()
   const body = useRef()
   const beam = useRef()
@@ -772,24 +772,6 @@ function PersonHolo({ index }) {
           <meshStandardMaterial color="#7ee0ff" emissive="#7ee0ff" {...mat} opacity={0.4} />
         </mesh>
       </group>
-    </group>
-  )
-}
-
-/* ------------------------------------------------------------------ Assemblage */
-
-export const THEMES = { ecole: Ecole, ocean: Ocean, soleil: Soleil, ciel: Ciel, ia: Langues, medecine: Medecine, foret: Foret, mains: Mains, etoiles: Etoiles, aube: Aube }
-
-export function ThemeStage({ room, index }) {
-  const Theme = THEMES[room.id]
-  return (
-    <group>
-      {Theme && (
-        <group position={[0, 1.3, 0]} scale={1.35}>
-          <Theme index={index} accent={room.accent} />
-        </group>
-      )}
-      <PersonHolo index={index} side={sideOf(index)} />
     </group>
   )
 }

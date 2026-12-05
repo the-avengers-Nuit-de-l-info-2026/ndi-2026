@@ -66,9 +66,10 @@ async function mount(el) {
   return r
 }
 
-const { default: Humanoid, GUIDE_LOOK } = await import('../src/world/Humanoid')
-const { Pavilion, ArchFrame, GlbColumn, Atrium, MODELS } = await import('../src/world/Models')
-const { DEFAULT_PROFILE } = await import('../src/store')
+const { default: Humanoid } = await import('../src/world/Humanoid')
+const { Pavilion, ArchFrame, GlbColumn, Atrium } = await import('../src/world/Models')
+const { MODELS } = await import('../src/world/modelUrls')
+const { DEFAULT_PROFILE, GUIDE_LOOK } = await import('../src/store')
 const { ROOMS } = await import('../src/data/rooms')
 
 const LOOKS = [

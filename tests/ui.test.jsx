@@ -25,6 +25,7 @@ const Hud = await import('../src/ui/Hud')
 const { WorldHud, GateFx } = await import('../src/ui/WorldHud')
 const { Immersion } = await import('../src/ui/Immersion')
 const Ui = await import('../src/ui/Ui')
+const { tick } = await import('../src/ui/feedback')
 
 /** Clique sur tous les boutons rendus (sans quitter la page) : vérifie qu'aucun ne plante. */
 async function clickAll(container) {
@@ -194,6 +195,6 @@ describe('composants d’interface', () => {
     fireEvent.change(container.querySelector('input[type="range"]'), { target: { value: '0.2' } })
     for (const b of container.querySelectorAll('button')) fireEvent.click(b)
     expect(onChange).toHaveBeenCalled()
-    Ui.tick()
+    tick()
   })
 })

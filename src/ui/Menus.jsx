@@ -7,7 +7,8 @@ import { PHOTOS } from '../data/photos'
 import { GUIDE_NAME } from '../data/script'
 import { openDetective, quitToTitle, resume, startGame } from '../world/actions'
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
-import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field, tick } from './Ui'
+import { tick } from './feedback'
+import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field } from './Ui'
 
 const fmt = (n) => n.toLocaleString('fr-FR')
 

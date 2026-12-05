@@ -287,14 +287,3 @@ function ProceduralHumanoid({ look, motion, variant = 'visitor' }) {
     </group>
   )
 }
-
-export const GUIDE_LOOK = {
-  skin: '#e6bf9d',
-  hairStyle: 'parted',
-  hair: '#b9b6b0',
-  outfit: '#5a0f1e',
-  pants: '#1b1618',
-  accessory: 'none',
-  body: 'male',
-  beard: true,
-}

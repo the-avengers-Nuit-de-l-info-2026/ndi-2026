@@ -10,7 +10,7 @@ import { Accessory } from './Humanoid'
 //  - habille le corps avec des « coques » découpées dans son propre maillage (haut, pantalon, chaussures),
 //  - baisse les bras et anime les os à la main (marche, gestes, regard).
 
-export const AVATAR_URLS = {
+const AVATAR_URLS = {
   male: '/models/avatar_male.glb',
   female: '/models/avatar_female.glb',
   hair: '/models/avatar_hair.glb',
@@ -105,7 +105,7 @@ let qi = 0
 const tmpQuat = () => QPOOL[qi++] ?? (QPOOL[qi - 1] = new THREE.Quaternion())
 
 /** Matériau d'hologramme : contour lumineux (Fresnel), lignes de balayage, léger scintillement. */
-export function holoMaterial(color) {
+function holoMaterial(color) {
   const m = new THREE.MeshStandardMaterial({
     color: 0x000000,
     emissive: color,

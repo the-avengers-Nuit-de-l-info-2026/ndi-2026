@@ -16,7 +16,7 @@ vi.mock('../src/audio', () => {
   const noop = () => {}
   return { audio: new Proxy({ speak: async () => 'ended', level: () => 0 }, { get: (t, k) => (k in t ? t[k] : noop) }) }
 })
-vi.mock('../src/world/Humanoid', () => ({ default: () => <group name="humanoid" />, GUIDE_LOOK: {} }))
+vi.mock('../src/world/Humanoid', () => ({ default: () => <group name="humanoid" /> }))
 vi.mock('../src/services/backend', () => ({ countJourney: vi.fn(async () => 1), countVisit: vi.fn() }))
 
 const { default: Scene } = await import('../src/Scene')

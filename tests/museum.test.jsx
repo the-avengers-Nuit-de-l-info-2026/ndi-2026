@@ -11,10 +11,10 @@ vi.mock('../src/audio', () => {
 // Les personnages chargent des modèles GLB : remplacés par un simple groupe.
 vi.mock('../src/world/Humanoid', () => ({
   default: () => <group name="humanoid" />,
-  GUIDE_LOOK: { skin: '#c99', hair: '#333', outfit: '#222', pants: '#111' },
 }))
 
-const { ThemeStage, THEMES } = await import('../src/world/Themes')
+const { ThemeStage } = await import('../src/world/ThemeStage')
+const { THEMES } = await import('../src/world/themeRegistry')
 const { RoomDecor, Pavilion, ArchFrame } = await import('../src/world/Decor')
 const { sandstoneTexture } = await import('../src/world/procedural')
 const { Gate } = await import('../src/world/Gate')

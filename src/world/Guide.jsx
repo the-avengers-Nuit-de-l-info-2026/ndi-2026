@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import Humanoid, { GUIDE_LOOK } from './Humanoid'
+import Humanoid from './Humanoid'
 import { audio } from '../audio'
-import { useGame, useSettings } from '../store'
+import { GUIDE_LOOK, useGame, useSettings } from '../store'
 
 import { callLine, farewell, greeting, narration } from '../data/script'
 import { ATRIUM, N, TITLE_GUIDE, guideStop, world } from './state'

@@ -12,7 +12,6 @@ vi.mock('../src/audio', () => {
 // Les avatars chargent des modèles GLB : remplacés par un simple groupe.
 vi.mock('../src/world/Humanoid', () => ({
   default: () => <group name="humanoid" />,
-  GUIDE_LOOK: { skin: '#c99', hair: '#333', outfit: '#222', pants: '#111' },
 }))
 vi.mock('../src/services/backend', () => ({ countJourney: vi.fn(async () => 1), countVisit: vi.fn() }))
 
