@@ -77,43 +77,56 @@ export function locate(src, needle) {
 }
 
 const isSpace = (c) => /\s/.test(c)
+const wordStart = (s, i, from) => {
+  while (i > from && !isSpace(s[i - 1])) i--
+  return i
+}
+const wordEnd = (s, i, to) => {
+  while (i < to && !isSpace(s[i])) i++
+  return i
+}
+const nextWordEnd = (s, i, to) => {
+  while (i < to && isSpace(s[i])) i++
+  return wordEnd(s, i, to)
+}
+const prevWordStart = (s, i, from) => {
+  while (i > from && isSpace(s[i - 1])) i--
+  return wordStart(s, i, from)
+}
+
+/** Élargit la fenêtre [lo, hi) mot par mot, à droite puis à gauche, sans sortir de [from, to) ni dépasser `max`. */
+function widen(s, lo, hi, from, to, max) {
+  for (let grew = true; grew; ) {
+    grew = false
+    const r = nextWordEnd(s, hi, to)
+    if (r > hi && r - lo <= max) [hi, grew] = [r, true]
+    const l = prevWordStart(s, lo, from)
+    if (l < lo && hi - l <= max) [lo, grew] = [l, true]
+  }
+  return [lo, hi]
+}
 
 /**
  * Citation d'une réponse pour le verdict : les mots qui ont déclenché l'indice (`hit`) avec un peu de contexte,
  * sinon le début de la réponse. Toujours un passage exact de la réponse (pas de « … » ajouté), coupé entre deux
- * mots, sur une seule ligne, de `max` caractères au plus quand le passage déclencheur le permet.
+ * mots, sur une seule ligne et de `max` caractères au plus, même quand le passage déclencheur est plus long.
  */
 export function quoteOf(text, hit, max = 60) {
   const s = String(text)
   const at = hit ? locate(s, hit) : null
-  let lo
-  let hi
-  if (at) [lo, hi] = at
-  else lo = hi = s.search(/\S/) // début de la réponse
-  const from = s.lastIndexOf('\n', lo - 1) + 1
-  const to = s.indexOf('\n', hi) < 0 ? s.length : s.indexOf('\n', hi)
-  // un déclencheur au milieu d'un mot : le mot se cite en entier
-  while (at && lo > from && !isSpace(s[lo - 1])) lo--
-  while (at && hi < to && !isSpace(s[hi])) hi++
-  const right = (i) => {
-    while (i < to && isSpace(s[i])) i++
-    while (i < to && !isSpace(s[i])) i++
-    return i
+  const start = at ? at[0] : Math.max(0, s.search(/\S/))
+  const from = s.lastIndexOf('\n', start - 1) + 1
+  const to = s.includes('\n', start) ? s.indexOf('\n', start) : s.length
+  // le déclencheur en mots entiers, ramené à sa ligne et à `max` caractères
+  const lo = at ? wordStart(s, start, from) : start
+  let hi = at ? wordEnd(s, Math.min(at[1], to), to) : start
+  if (hi - lo > max) {
+    let cut = lo + max
+    while (cut > lo && !isSpace(s[cut])) cut--
+    hi = cut > lo ? cut : lo + max // un mot géant se coupe net
   }
-  const left = (i) => {
-    while (i > from && isSpace(s[i - 1])) i--
-    while (i > from && !isSpace(s[i - 1])) i--
-    return i
-  }
-  for (let grew = true; grew; ) {
-    grew = false
-    const r = right(hi)
-    if (r > hi && r - lo <= max) [hi, grew] = [r, true]
-    const l = left(lo)
-    if (l < lo && hi - l <= max) [lo, grew] = [l, true]
-  }
-  const out = s.slice(lo, hi).trim().replace(/[\s,;:]+$/, '')
-  return out || s.trim().slice(0, max).trim()
+  const [a, b] = widen(s, lo, hi, from, to, max)
+  return s.slice(a, b).trim().replace(/[\s,;:]+$/, '') || s.slice(lo, Math.min(to, lo + max)).trim()
 }
 
 const seconds = (ms) => {

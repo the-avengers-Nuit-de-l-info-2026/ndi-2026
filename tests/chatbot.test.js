@@ -144,6 +144,15 @@ describe('détective : outils de texte', () => {
     expect(quoteOf('x'.repeat(80))).toBe('x'.repeat(60))
     // un morceau de mot se cite en entier
     expect(quoteOf('Les pommes sont bonnes', 'omm')).toBe('Les pommes sont bonnes')
+    // passage déclencheur long et sur plusieurs lignes : ramené à sa ligne et à 60 caractères
+    const bold = 'Voici ma réponse :\n**La pénicilline, découverte par hasard en 1928,\na sauvé des millions de vies dans le monde entier depuis**'
+    const hit = flat(bold.match(/\*\*[^*]+\*\*/)[0])
+    for (const q of [quoteOf(bold, hit), quoteOf(bold.replaceAll('\n', ' '), flat(bold.replaceAll('\n', ' ').match(/\*\*[^*]+\*\*/)[0]))]) {
+      expect(q).not.toContain('\n')
+      expect(q.length).toBeLessThanOrEqual(60)
+      expect(q).toMatch(/^\*\*La pénicilline/)
+    }
+    expect(quoteOf('**' + 'y'.repeat(90) + '**', '**' + 'y'.repeat(90) + '**')).toBe('**' + 'y'.repeat(58))
     expect(locate('Ça dépend', 'ca depend')).toEqual([0, 9])
     expect(locate('rien', 'absent')).toBeNull()
     expect(locate('rien', '')).toBeNull()
