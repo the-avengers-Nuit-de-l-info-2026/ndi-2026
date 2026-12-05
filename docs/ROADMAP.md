@@ -141,8 +141,8 @@ d'architecture absent de ce plan, ou si elle touche un chemin de « Ce qu'on ne 
 
 - [ ] Après fusion, l'API `issues/search` rend **0** problème ouvert pour `S7767`, `S9383`, `S4822`, `S2871`,
   `S7727`, `S6845` et `S2699`, et `measures/component` rend `reliability_rating = 1.0`.
-- [ ] `git diff main -- . ':!tests'` ne contient ni `NOSONAR`, ni `sonar.exclusions`, ni règle retirée de
-  `.oxlintrc.json`.
+- [ ] `git diff main` (tests compris) ne contient ni `NOSONAR`, ni `sonar.exclusions`, ni règle retirée de
+  `.oxlintrc.json` ; `git diff main -- tests | grep -E '^\+.*\.(skip|todo)\('` ne rend rien.
 - [ ] Les tests d'empreinte de rendu passent sans être modifiés.
 - [ ] Le générateur aléatoire de `RoomWorld.jsx` rend la même suite qu'avant sur 10 000 tirages (test ajouté).
 - [ ] `npm run lint` : 0 erreur et **141 avertissements au plus** (228 − 87) ; cible 129.
@@ -437,7 +437,9 @@ Ce que Claude peut faire **après** le premier scan lancé par le workflow, et s
 
 - [ ] `/defi-check` rendu pour les 5 fiches ; chaque ligne en échec est corrigée ou assignée à un humain nommé.
 - [ ] Chaque case de « Preuves à fournir » est cochée avec un lien, ou porte « à fournir par l'équipe ».
-- [ ] Aucun chiffre périmé : `grep -rn "295 tests\|93,7" README.md CLAUDE.md docs` ne rend rien.
+- [ ] Aucun chiffre périmé : `grep -rnE "295 tests|93[.,]7 ?%" README.md CLAUDE.md docs/defis/README.md docs/SUJET.md`
+  ne rend rien, ni la liste « Exigences » de `docs/defis/tps-toyota.md` (le journal Kaizen et cette feuille de
+  route gardent leurs chiffres d'époque).
 - [ ] Le journal Kaizen a une ligne par épopée fusionnée cette nuit.
 - [ ] Lint, couverture et build verts ; la PR ne touche que de la documentation.
 
