@@ -414,6 +414,10 @@ kbd {
   transform: translateX(20px);
   background: #1a0d10;
 }
+.switch--locked {
+  cursor: not-allowed;
+  opacity: 0.75;
+}
 
 .segmented {
   display: flex;

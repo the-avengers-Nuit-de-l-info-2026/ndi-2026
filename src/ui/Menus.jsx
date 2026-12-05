@@ -9,7 +9,7 @@ import { openDetective, openText, quitToTitle, resume, startGame } from '../worl
 import { NAME_MAX, WISH_MAX, addWish, listWishes, readCount, wishCooldown } from '../services/backend'
 import { tick } from './feedback'
 import { Btn, Icon, RoundButton, Segmented, Slider, Swatches, Toggle, Field } from './Ui'
-import { arrowIndex, useDialog, useReducedMotion } from './a11y'
+import { arrowIndex, useDialog, useReducedMotion, useSystemReducedMotion } from './a11y'
 
 const fmt = (n) => n.toLocaleString('fr-FR')
 
@@ -151,6 +151,7 @@ export function SettingsSheet({ onClose }) {
   const set = s.setSetting
   const pct = (v) => `${Math.round(v * 100)} %`
   const [testing, setTesting] = useState(false)
+  const systemMotion = useSystemReducedMotion() // le système impose déjà moins d'animations : l'interrupteur le montre
   const testRun = useRef(0) // seul le dernier essai efface le sous-titre (un second clic coupe le premier)
   const testVoice = () => {
     const id = ++testRun.current
@@ -285,8 +286,9 @@ export function SettingsSheet({ onClose }) {
             />
             <Toggle
               label="Réduire les animations"
-              hint="Moins de mouvements de caméra"
-              value={s.reducedMotion}
+              hint={systemMotion ? 'Imposé par votre système (préférence «\u00a0réduire les animations\u00a0»)' : 'Moins de mouvements de caméra'}
+              value={s.reducedMotion || systemMotion}
+              locked={systemMotion}
               onChange={(v) => set('reducedMotion', v)}
             />
           </>

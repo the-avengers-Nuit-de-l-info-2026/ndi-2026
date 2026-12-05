@@ -380,6 +380,42 @@ describe('animations réduites', () => {
   })
 })
 
+describe('réglage « Réduire les animations » face au système', () => {
+  const openAccess = () => {
+    render(<Menus.SettingsSheet onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Accessibilité' }))
+    return screen.getByRole('switch', { name: 'Réduire les animations' })
+  }
+
+  it('le système impose moins d’animations : interrupteur affiché actif, verrouillé, et dit pourquoi', () => {
+    globalThis.__media['(prefers-reduced-motion: reduce)'] = true
+    try {
+      useSettings.getState().setSetting('reducedMotion', false)
+      const sw = openAccess()
+      expect(sw.getAttribute('aria-checked')).toBe('true')
+      expect(sw.getAttribute('aria-disabled')).toBe('true')
+      expect(document.getElementById(sw.getAttribute('aria-describedby')).textContent).toMatch(/Imposé par votre système/)
+      fireEvent.click(sw)
+      expect(useSettings.getState().reducedMotion).toBe(false) // le clic ne fait rien : rien de trompeur à basculer
+    } finally {
+      globalThis.__media['(prefers-reduced-motion: reduce)'] = false
+    }
+  })
+
+  it('sans préférence du système : l’interrupteur bascule le réglage', () => {
+    useSettings.getState().setSetting('reducedMotion', false)
+    try {
+      const sw = openAccess()
+      expect(sw.hasAttribute('aria-disabled')).toBe(false)
+      fireEvent.click(sw)
+      expect(useSettings.getState().reducedMotion).toBe(true)
+      expect(sw.getAttribute('aria-checked')).toBe('true')
+    } finally {
+      useSettings.getState().setSetting('reducedMotion', false)
+    }
+  })
+})
+
 describe('Espace : bouton focalisé ou raccourci de pause', () => {
   it('monde d’une salle : Espace sur un bouton active le bouton, ailleurs il met le récit en pause', () => {
     useGame.getState().patch({ portal: 4, tourPaused: false, overlay: null, gateFx: null, tour: { k: 1, n: 3, beat: 0, phase: 'talk', year: 2016 } })

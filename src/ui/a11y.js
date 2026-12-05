@@ -82,10 +82,15 @@ function onSystemMotion(cb) {
   return () => mq?.removeEventListener?.('change', cb)
 }
 
+/** Préférence « réduire les animations » du système, suivie en direct. */
+export function useSystemReducedMotion() {
+  return useSyncExternalStore(onSystemMotion, systemReducedMotion, () => false)
+}
+
 /** Animations réduites : le réglage du musée **ou** la préférence du système, l'un suffit. */
 export function useReducedMotion() {
   const setting = useSettings((s) => s.reducedMotion)
-  const system = useSyncExternalStore(onSystemMotion, systemReducedMotion, () => false)
+  const system = useSystemReducedMotion()
   return setting || system
 }
 
