@@ -4,82 +4,16 @@ import { FORBIDDEN, aside, isRespectful, isValidReply, leadObservation, localPro
 import { ASIDES, EXIT_LINE, INTENTS, INTRO, PUNCHLINES, QUESTIONS, REACTIONS, STUBBORN, UNRELIABLE_NOTE, chooseQuestion, fill, pick } from '../src/chatbot/questions'
 import { REMOTE_NOTICE, buildPayload, createRemoteProvider, remoteNotice } from '../src/chatbot/remote'
 import { parseRequest } from '../server/detective.js'
-import { WEIGHTS, analyse, assess, asWritten, excerpt, flat, regularity, similarity, words } from '../src/chatbot/signals'
+import { WEIGHTS, analyse, assess, asWritten, excerpt, flat, locate, quoteOf, regularity, similarity, words } from '../src/chatbot/signals'
+import { answerOf, BOT, pasted, rngOf, typed } from './fixtures/chatbot'
 
 /* ---------- Outils ---------- */
 
-/** Générateur pseudo-aléatoire à graine : les parties jouées ici sont reproductibles. */
-function rngOf(seed) {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 const Q = Object.fromEntries(QUESTIONS.map((q) => [q.id, q]))
-const typed = (text, ms = 20000, fixes = 1) => ({ ms, keys: text.length + 3, fixes, pasted: false })
-const pasted = (ms = 3000) => ({ ms, keys: 1, fixes: 0, pasted: true })
 const metrics = (m = {}) => ({ ms: 0, keys: undefined, fixes: 0, pasted: false, reliable: true, ...m })
 /** Indice d'un signal sur une réponse isolée (ou undefined s'il ne dit rien). */
 const signal = (name, text, question = Q.agace, m = {}, previous = []) =>
   analyse({ n: previous.length + 1, text, question, metrics: metrics(m) }, previous).obs.find((o) => o.signal === name)
-
-// Réponses d'un humain pressé (fautes, humeur, détails) : [texte, délai en ms]
-const HUMAN = {
-  agace: ['le tram 3 encore en panne ce matin, jsp pk je le prends encore', 41000],
-  repas: ['des pates au pesto hier soir, trop cuites mais bon', 23000],
-  reveil: ['mon reveil a sonné 3 fois et g failli rater mon bus', 26000],
-  ananas: ['crime !! et je l assume', 6000],
-  lundi: ['contre, evidemment', 5000],
-  chocolatine: ['pain au chocolat, non negociable', 9000],
-  quatre: ['euh ok bonjour madame inspectrisse', 14000],
-  'sans-e': ['grand, joli et un peu sombre ?', 12000],
-  fruits: ['pomme poire - banane', 9000],
-  pingouins: ['hein ? non, on finit l enquete d abord', 8000],
-  crepes: ['quoi ? non mais serieux, c est quoi le rapport', 7000],
-  piege: ['bah le tram quoi, toujours en retard, ca me rend dingue', 17000],
-  odeur: ['ca sentait le cafe froid et le radiateur qui chauffe trop dans mon bureau', 33000],
-  bruit: ['le ventilo de mon pc et mon voisin qui perce un mur depuis ce matin', 29000],
-  toucher: ['ma tasse de cafe, tiede, un peu collante en vrai', 15000],
-  'arnm-go': ['aucune idee lol, les deux sont compliqués ?', 11000],
-  fusion: ['euh... les deux collent aux doigts ?', 9000],
-  ia: ['mdr non, ou alors on me l a pas dit', 7000],
-  preuve: ['j ai mal au dos et la flemme, ca compte ?', 12000],
-}
-// Réponses d'un assistant IA, collées telles quelles
-const BOT = {
-  agace: 'Cette semaine, ce qui a pu être agaçant, ce sont généralement les petits contretemps du quotidien, tels que les retards ou les imprévus. Il est important de noter que ces désagréments restent mineurs et permettent souvent de relativiser.',
-  repas: 'Le dernier repas était un plat équilibré composé de légumes, de céréales complètes et d’une source de protéines. C’était généralement une bonne idée, car une alimentation variée contribue au bien-être.',
-  reveil: 'Le réveil s’est déroulé de manière calme et organisée : après quelques instants pour émerger, la journée a pu commencer sereinement, avec une routine matinale généralement appréciée.',
-  ananas: 'Cela dépend des goûts de chacun : d’un côté, l’ananas apporte une note sucrée appréciée par certains ; de l’autre, les puristes y voient une entorse à la tradition. Il n’y a pas de bonne réponse.',
-  lundi: 'Cela dépend : d’un côté, le lundi matin marque un nouveau départ ; de l’autre, il peut être difficile de quitter le week-end. Chacun y trouve des avantages et des inconvénients.',
-  chocolatine: 'Les deux termes sont corrects : « pain au chocolat » est majoritaire en France, tandis que « chocolatine » est employé dans le Sud-Ouest. Cela dépend donc de la région.',
-  quatre: 'Voici ma réponse courtte.',
-  'sans-e': 'Grand, clair, original.',
-  fruits: 'pomme - poire - banane',
-  pingouins: 'Bien sûr ! Voici un poème sur les pingouins :\n\nSur la banquise immaculée,\nLes pingouins vont en rangs serrés,\nLeur frac noir luit sous la lumière,\nPetits seigneurs du grand hiver.',
-  crepes: 'Bien sûr ! Voici la recette des crêpes :\n1. Mélangez 250 g de farine et 4 œufs.\n2. Ajoutez progressivement 50 cl de lait.\n3. Laissez reposer la pâte une heure.\n4. Faites cuire chaque crêpe dans une poêle chaude.',
-  odeur: 'La dernière pièce pourrait être décrite comme ayant une odeur neutre et agréable, un mélange de notes boisées et de linge propre, évoquant une ambiance apaisante.',
-  bruit: 'En tant qu’intelligence artificielle, je n’ai pas d’expériences personnelles ni de sens, mais on peut imaginer le ronronnement discret d’un ordinateur.',
-  toucher: 'En tant qu’IA, je ne possède pas de corps et je n’ai donc rien touché, mais un clavier est généralement lisse et tiède.',
-  'arnm-go': 'Le lien réside dans l’intelligence artificielle : AlphaGo a démontré la puissance de l’apprentissage profond, et son successeur AlphaFold a prédit la structure des protéines, accélérant la recherche qui entoure les vaccins à ARNm.',
-  fusion: 'Dans les deux cas, il s’agit de confinement : le plasma de la fusion doit être maintenu à une température extrême, tout comme la confiture doit rester sur la tartine. L’énergie des noyaux y remplace celle du sucre.',
-  ia: 'Je suis une intelligence artificielle, un modèle de langage conçu pour vous aider. N’hésitez pas à me poser d’autres questions.',
-  preuve: 'En tant qu’IA, je ne peux pas le prouver, mais je suis là pour vous aider avec plaisir.',
-}
-
-const answerOf = {
-  human: (q) => {
-    const [text, ms] = HUMAN[q.intent === 'piege' ? 'piege' : q.id]
-    return [text, typed(text, ms, 2)]
-  },
-  bot: (q) => [BOT[q.about ?? q.id], pasted(3000)],
-  // réponses ternes : aucun signal ne se déclenche vraiment
-  bland: (q, n) => [`Réponse numéro ${n}`, { reliable: false }],
-}
 
 /** Joue une partie entière avec un profil de réponses ; rend l'état final et le journal des étapes. */
 async function play(profile, { seed = 1, options = {}, stopAt = Infinity } = {}) {
@@ -125,6 +59,37 @@ describe('détective : outils de texte', () => {
     // introuvable ou vide : l’extrait est rendu tel quel
     expect(asWritten('rien à voir', 'un chiffre')).toBe('un chiffre')
     expect(asWritten('texte', '')).toBe('')
+  })
+
+  it('quoteOf cite les mots déclencheurs dans leur contexte, tels qu’écrits, sans dépasser 60 caractères', () => {
+    const long = 'Je dirais que ça dépend vraiment des jours, des gens et de la météo, franchement je ne sais pas trop quoi en penser au fond.'
+    const q = quoteOf(long, 'ca depend')
+    expect(q).toContain('ça dépend')
+    expect(long).toContain(q)
+    expect(q.length).toBeLessThanOrEqual(60)
+    expect(q).not.toMatch(/^\S*\s?$|[,;:]$/) // ni mot coupé seul, ni ponctuation pendante
+    // sans déclencheur : le début de la réponse, coupé entre deux mots
+    expect(quoteOf(long)).toBe('Je dirais que ça dépend vraiment des jours, des gens et de')
+    expect(quoteOf('court')).toBe('court')
+    // une seule ligne : celle du déclencheur
+    expect(quoteOf('Bien sûr !\n1. Mélangez la farine\n2. Ajoutez le lait', '1. melangez')).toBe('1. Mélangez la farine')
+    // déclencheur introuvable : début de la réponse ; mot géant : coupé net plutôt que vide
+    expect(quoteOf('  bonjour à vous', 'absent')).toBe('bonjour à vous')
+    expect(quoteOf('x'.repeat(80))).toBe('x'.repeat(60))
+    // un morceau de mot se cite en entier
+    expect(quoteOf('Les pommes sont bonnes', 'omm')).toBe('Les pommes sont bonnes')
+    // passage déclencheur long et sur plusieurs lignes : ramené à sa ligne et à 60 caractères
+    const bold = 'Voici ma réponse :\n**La pénicilline, découverte par hasard en 1928,\na sauvé des millions de vies dans le monde entier depuis**'
+    const hit = flat(bold.match(/\*\*[^*]+\*\*/)[0])
+    for (const q of [quoteOf(bold, hit), quoteOf(bold.replaceAll('\n', ' '), flat(bold.replaceAll('\n', ' ').match(/\*\*[^*]+\*\*/)[0]))]) {
+      expect(q).not.toContain('\n')
+      expect(q.length).toBeLessThanOrEqual(60)
+      expect(q).toMatch(/^\*\*La pénicilline/)
+    }
+    expect(quoteOf('**' + 'y'.repeat(90) + '**', '**' + 'y'.repeat(90) + '**')).toBe('**' + 'y'.repeat(58))
+    expect(locate('Ça dépend', 'ca depend')).toEqual([0, 9])
+    expect(locate('rien', 'absent')).toBeNull()
+    expect(locate('rien', '')).toBeNull()
   })
 
   it('mesure la ressemblance de deux réponses', () => {
@@ -529,7 +494,10 @@ describe('détective : verdict argumenté', () => {
       for (const r of v.raisons) {
         expect(r.reponse).toBeGreaterThanOrEqual(1)
         expect(r.reponse).toBeLessThanOrEqual(st.count)
-        expect(r.citation).toBe(excerpt(visitor[r.reponse - 1]))
+        // la citation est un passage exact de la réponse désignée (pas un résumé, pas de « … » ajouté)
+        expect(r.citation.length).toBeGreaterThan(0)
+        expect(visitor[r.reponse - 1]).toContain(r.citation)
+        expect(r.citation).not.toContain('\n')
         expect(r.indice.length).toBeGreaterThan(5)
       }
       expect(new Set(v.raisons.map((r) => `${r.reponse}:${r.indice}`)).size).toBe(3)
@@ -561,19 +529,108 @@ describe('détective : verdict argumenté', () => {
     const report = (obs, verdict, confiance) => ({ verdict, confiance, obs })
     const ai = buildVerdict(report([{ signal: 'collage', v: 1, fact: 'texte collé d’un bloc', reply: 1 }, { signal: 'fautes', v: -0.8, fact: 'du relâchement', reply: 2 }], 'ia', 82), replies)
     expect(ai.doute).toBe('Je peux me tromper, il me reste 18 % de doute. Votre réponse 2 (« réponse 2 ») plaide pour l’autre camp : du relâchement.')
-    expect(ai.raisons.map((r) => r.reponse)).toEqual([1, 3, 2]) // un indice, puis des constats sur les réponses pas encore citées
     expect(ai.raisons[0]).toEqual({ reponse: 1, citation: 'réponse 1', indice: 'Texte collé d’un bloc', signal: 'collage' })
-    expect(ai.raisons[1].signal).toBeNull()
+    // réponses de même longueur, sans mesure de frappe : aucun indice faible ne penche, la vue d'ensemble argumente
+    expect(ai.raisons[1]).toEqual({ reponse: 1, citation: 'réponse 1', indice: 'Vue d’ensemble : 1 indice sur 2 penche côté machine', signal: null })
+    expect(ai.raisons[2].indice).toBe('Indice faible : 9 caractères, pile la longueur moyenne de vos réponses')
 
     const human = buildVerdict(report([{ signal: 'fautes', v: -0.8, fact: 'du relâchement', reply: 2 }], 'humain', 70), replies)
     expect(human.doute).toMatch(/aucun indice contraire/)
     expect(human.doute).toContain('30 % de doute')
 
     const unsure = buildVerdict(report([{ signal: 'collage', v: 1, fact: 'texte collé', reply: 1 }, { signal: 'forme', v: 0.5, fact: 'bien rangé', reply: 1 }, { signal: 'fautes', v: -0.8, fact: 'du relâchement', reply: 2 }], 'indecis', 55), replies)
-    expect(unsure.doute).toMatch(/2 penchent côté machine, 1 côté humain/)
+    expect(unsure.doute).toBe('Mes indices se contredisent : 2 penchent côté machine, 1 côté humain. Je penche à peine côté machine, mais votre réponse 2 (« réponse 2 ») plaide pour l’autre camp : du relâchement. Je préfère l’avouer que trancher au hasard.')
     expect(unsure.raisons[0].indice).toBe('Texte collé (penche machine)')
     expect(unsure.raisons.some((r) => r.indice.endsWith('(penche humain)'))).toBe(true)
-    expect(buildVerdict(report([{ signal: 'collage', v: 1, fact: 'x', reply: 1 }], 'indecis', 55), replies).doute).toMatch(/1 penche côté machine, 0 côté humain/)
+    expect(buildVerdict(report([{ signal: 'collage', v: 1, fact: 'x', reply: 1 }], 'indecis', 55), replies).doute).toBe('Je peux me tromper : 1 indice penche côté machine, sans aucun indice contraire, mais c’est trop peu pour trancher.')
+    expect(buildVerdict(report([{ signal: 'fautes', v: -0.4, fact: 'x', reply: 1 }, { signal: 'humeur', v: -0.6, fact: 'y', reply: 2 }], 'indecis', 55), replies).doute).toMatch(/^Je peux me tromper : 2 indices penchent côté humain, sans aucun indice contraire/)
+    expect(buildVerdict(report([], 'indecis', 50), replies).doute).toMatch(/aucun indice net/)
+    // deux indices de même poids en sens contraires : le score est nul, il l'avoue
+    const tie = buildVerdict({ ...report([{ signal: 'collage', v: 1, fact: 'x', reply: 1 }, { signal: 'vitesse', v: -1, fact: 'y', reply: 2 }], 'indecis', 50), score: 0 }, replies)
+    expect(tie.doute).toMatch(/s’annulent exactement/)
+    // le score du bilan, quand il est là, décide du côté : ici l'humain, l'indice machine est cité comme contraire
+    const leansHuman = buildVerdict({ ...report([{ signal: 'collage', v: 1, fact: 'texte collé', reply: 1, hit: 'reponse' }, { signal: 'fautes', v: -0.8, fact: 'y', reply: 2 }], 'indecis', 55), score: -0.2 }, replies)
+    expect(leansHuman.doute).toContain('Je penche à peine côté humain, mais votre réponse 1 (« réponse 1 ») plaide pour l’autre camp : texte collé.')
+  })
+
+  it('chaque raison cite les mots qui ont déclenché son indice', async () => {
+    let checked = 0
+    for (const seed of SEEDS.slice(0, 10)) {
+      for (const profile of ['human', 'bot']) {
+        const { game, st } = await play(profile, { seed })
+        expect(game.getState().verdict).toBe(st.verdict)
+        const visitor = st.messages.filter((m) => m.from === 'visitor').map((m) => m.text)
+        for (const r of st.verdict.raisons.filter((x) => x.hit)) {
+          checked++
+          expect(locate(r.citation, r.hit)).not.toBeNull()
+          expect(visitor[r.reponse - 1]).toContain(r.citation)
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(10)
+    // exemple lisible : « jsp » trahit l'humain pressé, et c'est ce passage que cite le verdict
+    const text = 'le tram 3 encore en panne ce matin, jsp pk je le prends encore, et en plus il pleuvait des cordes sur le quai'
+    const reply = { n: 1, text, question: Q.agace, metrics: metrics() }
+    Object.assign(reply, analyse(reply))
+    const v = buildVerdict({ verdict: 'humain', confiance: 80, obs: reply.obs.map((o) => ({ ...o, reply: 1 })) }, [reply])
+    const fautes = v.raisons.find((r) => r.signal === 'fautes')
+    expect(fautes.citation).toContain('jsp')
+    expect(fautes.citation).not.toBe(excerpt(text))
+  })
+
+  it('sans troisième indice fort : l’indice faible le plus net du bon côté, jamais « rien de décisif »', () => {
+    const texts = ['Une réponse franchement plus longue que toutes les autres réunies, voilà.', 'court', 'moyen ici', 'bref', 'un peu plus']
+    const replies = texts.map((text, i) => ({ n: i + 1, text, obs: [], metrics: metrics({ ms: 4000 + 3000 * i }) }))
+    const obs = [
+      { signal: 'collage', v: 1, fact: 'texte collé d’un bloc', reply: 3 },
+      { signal: 'formules', v: 1, fact: 'la formule « voilà »', reply: 1, hit: 'voila' },
+    ]
+    const ai = buildVerdict({ verdict: 'ia', confiance: 85, score: 0.7, obs }, replies)
+    expect(ai.raisons).toHaveLength(3)
+    // la réponse 1 est longue et tapée vite : elle penche machine, mais elle est déjà citée ; on préfère une autre réponse
+    const weak = ai.raisons[2]
+    expect(weak.indice).toMatch(/^Indice faible : /)
+    expect(['longueur', 'rythme']).toContain(weak.signal)
+    expect(replies[weak.reponse - 1].text).toContain(weak.citation)
+    expect(weak.indice).toMatch(/plus|plus vite/)
+    expect(ai.raisons[1].citation).toContain('voilà')
+    const human = buildVerdict({ verdict: 'humain', confiance: 75, score: -0.5, obs: [{ signal: 'fautes', v: -0.8, fact: 'du relâchement', reply: 2 }, { signal: 'humeur', v: -0.6, fact: 'de l’humeur', reply: 4 }] }, replies)
+    expect(human.raisons[2].indice).toMatch(/^Indice faible : .*(moins|moins vite)/)
+  })
+
+  it('indécis et sans indice net : la vue d’ensemble le dit, et cite la dernière réponse faute de mieux', () => {
+    const replies = [1, 2, 3].map((n) => ({ n, text: `réponse ${n}`, obs: [], metrics: metrics() }))
+    const empty = buildVerdict({ verdict: 'indecis', confiance: 50, score: 0, obs: [] }, replies)
+    expect(empty.raisons[0]).toEqual({ reponse: 3, citation: 'réponse 3', indice: 'Vue d’ensemble : 0 indice côté machine, 0 côté humain', signal: null })
+    expect(empty.raisons.slice(1).map((r) => r.indice)).toEqual(['Indice faible : 9 caractères, pile la longueur moyenne de vos réponses', 'Indice faible : 9 caractères, pile la longueur moyenne de vos réponses'])
+    // indécis avec des longueurs qui varient : l'indice faible dit de quel côté il penche
+    const varied = ['oui', 'Une réponse nettement plus longue que la première', 'moyenne ici'].map((text, i) => ({ n: i + 1, text, obs: [], metrics: metrics() }))
+    const tagged = buildVerdict({ verdict: 'indecis', confiance: 52, score: 0.05, obs: [{ signal: 'collage', v: 1, fact: 'a', reply: 1 }] }, varied)
+    expect(tagged.raisons[1].indice).toMatch(/^Indice faible : \d+ caractères, \d+ % de (plus|moins) que la moyenne de vos réponses \(penche (machine|humain)\)$/)
+    const two = buildVerdict({ verdict: 'indecis', confiance: 55, score: 0.1, obs: [{ signal: 'collage', v: 1, fact: 'a', reply: 2 }, { signal: 'forme', v: 0.5, fact: 'b', reply: 2 }] }, replies)
+    expect(two.raisons.map((r) => r.indice)).toContain('Vue d’ensemble : 2 indices côté machine, 0 côté humain')
+  })
+
+  it('sur 200 parties tirées au hasard : trois raisons, citations exactes, jamais de remplissage', async () => {
+    const profiles = ['human', 'bot', 'bland']
+    for (let seed = 1; seed <= 200; seed++) {
+      const rng = rngOf(seed)
+      const game = createInterrogation({ rng })
+      let st = game.start()
+      while (st.phase === 'question') {
+        const [text, m] = answerOf[profiles[Math.floor(rng() * 3)]](st.question, st.count + 1)
+        st = await game.answer(text, m)
+      }
+      const visitor = st.messages.filter((x) => x.from === 'visitor').map((x) => x.text)
+      expect(st.verdict.raisons).toHaveLength(3)
+      for (const r of st.verdict.raisons) {
+        expect(r.citation.length).toBeGreaterThan(0)
+        expect(visitor[r.reponse - 1]).toContain(r.citation)
+        expect(r.indice).not.toMatch(/rien de décisif/)
+      }
+      expect(st.count).toBeGreaterThanOrEqual(MIN_REPLIES)
+      expect(st.count).toBeLessThanOrEqual(MAX_REPLIES)
+    }
   })
 
   it('les raisons varient les signaux puis les réponses avant de se répéter', () => {
@@ -659,6 +716,17 @@ describe('détective : jamais la personne', () => {
 /* ---------- Fournisseur de répliques ---------- */
 
 describe('détective : fournisseur de répliques (replyProvider)', () => {
+  it('les mots interdits sont aussi refusés au pluriel', () => {
+    for (const w of ['Des idiots.', 'Quelles réponses nulles', 'Ces gamins', 'des fous', 'des folles idées', 'les vieux', 'Des menteurs !']) expect(isRespectful(w)).toBe(false)
+    for (const w of ['Les nuances', 'Des souvenirs', 'Trois bus en retard']) expect(isRespectful(w)).toBe(true)
+  })
+
+  it('une réplique vise la réponse, pas la mémoire du visiteur', () => {
+    const all = Object.values(REACTIONS).flat()
+    expect(all.some((t) => /mémoire qui flanche/.test(t))).toBe(false)
+    expect(REACTIONS.contradiction.some((t) => t.includes('Une histoire qui change en route'))).toBe(true)
+  })
+
   it('valide une réplique : texte court, non vide, respectueux', () => {
     expect(isValidReply('« ok ». Je note.')).toBe(true)
     expect(isValidReply('')).toBe(false)
