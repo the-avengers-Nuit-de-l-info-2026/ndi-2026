@@ -142,6 +142,22 @@ describe('fenêtre de l’interrogatoire', () => {
     expect(onClose).toHaveBeenCalledWith(null)
   })
 
+  it('fil relu au clavier : Page précédente et Page suivante, depuis le champ, sans tabindex sur le fil', async () => {
+    render(<DetectiveSheet onClose={() => {}} />)
+    begin()
+    const el = log()
+    expect(el.hasAttribute('tabindex')).toBe(false) // région vivante non interactive (S6845)
+    let top = 500
+    Object.defineProperty(el, 'clientHeight', { configurable: true, value: 200 })
+    Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => top, set: (v) => (top = v) })
+    fireEvent.keyDown(field(), { key: 'PageUp' })
+    expect(top).toBe(320)
+    fireEvent.keyDown(field(), { key: 'PageDown' })
+    expect(top).toBe(500)
+    expect(field().value).toBe('') // la touche ne s'écrit pas dans la réponse
+    expect(screen.getByText(/Page précédente et Page suivante/)).toBeTruthy()
+  })
+
   it('réponse vide non envoyée ; Entrée envoie, Maj + Entrée va à la ligne', async () => {
     render(<DetectiveSheet onClose={() => {}} />)
     begin()

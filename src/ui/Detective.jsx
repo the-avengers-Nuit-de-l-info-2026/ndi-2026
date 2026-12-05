@@ -133,11 +133,16 @@ export function DetectiveSheet({ onClose = closeDetective, replyProvider = remot
     onClose(line)
   }
 
-  // Échap quitte à tout moment ; M coupe ou remet la voix (sauf pendant la saisie, où « m » est une lettre).
+  // Échap quitte à tout moment ; M coupe ou remet la voix (sauf pendant la saisie, où « m » est une lettre) ;
+  // Page précédente et Page suivante font défiler le fil depuis n'importe où, champ de saisie compris.
   const onKey = useEffectEvent((e) => {
     if (e.key === 'Escape') {
       e.preventDefault()
       quit()
+    } else if ((e.key === 'PageUp' || e.key === 'PageDown') && log.current) {
+      e.preventDefault()
+      const page = Math.max(40, log.current.clientHeight * 0.9)
+      log.current.scrollTop += e.key === 'PageUp' ? -page : page
     } else if (e.code === 'KeyM' && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       setSetting('voice', muted ? 1 : 0)
     }
@@ -205,7 +210,7 @@ export function DetectiveSheet({ onClose = closeDetective, replyProvider = remot
           </span>
         </p>
 
-        <div className="chat__log" ref={log} role="log" aria-live="polite" aria-label="Interrogatoire" tabIndex={0}>
+        <div className="chat__log" ref={log} role="log" aria-live="polite" aria-label="Interrogatoire">
           {messages.map((m) => (
             <div key={m.id} className={`chat__msg chat__msg--${m.from} chat__msg--${m.kind}`}>
               <span className="chat__who">{m.from === 'bot' ? DETECTIVE_NAME : 'Vous'}</span>
@@ -247,7 +252,8 @@ export function DetectiveSheet({ onClose = closeDetective, replyProvider = remot
               </button>
             </div>
             <p className="chat__hint" id="chat-hint">
-              {left < 80 ? `${left} caractères restants. ` : ''}Pas de limite de temps.{' '}
+              {left < 80 ? `${left} caractères restants. ` : ''}Pas de limite de temps. Page précédente et Page suivante
+              relisent le fil.{' '}
               {view.remote
                 ? 'Vos réponses sont envoyées à un modèle de langage, qui écrit les répliques : n’y mettez rien de personnel.'
                 : 'Rien n’est enregistré ni envoyé : tout se joue dans votre navigateur.'}
