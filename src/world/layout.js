@@ -6,6 +6,17 @@ import { tourOf } from '../data/tour'
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 export const STEP = 13 // distance entre deux stations
 
+/** Générateur pseudo-aléatoire déterministe (mulberry32) : même graine, même monde. Rend un réel de [0, 1[. */
+export function rng(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0 // repli sur 32 bits, sans signe
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
 /** Calcule le plan du monde de la salle `room`. */
 export function buildLayout(room) {
   const tour = tourOf(room)

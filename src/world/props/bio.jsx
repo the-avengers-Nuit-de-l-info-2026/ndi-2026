@@ -34,7 +34,7 @@ const ONE = new THREE.Vector3(1, 1, 1)
 function storyTarget(c) {
   if (!c.active) return 0
   const bt = Math.max(0, c.bt || 0)
-  switch (c.beat | 0) {
+  switch (Math.trunc(c.beat || 0)) {
     case 0:
       return Math.min(bt, S1)
     case 1:
@@ -4636,7 +4636,7 @@ function Prosthetic({ clock, accent }) {
     // le point le plus bas touche le tapis
     R.body.position.y = -minY - PL.HIP
     // le tapis suit le pied d'appui (pas de glissement)
-    const cx = R.legs[(st.ci / 3) | 0].px[st.ci % 3]
+    const cx = R.legs[Math.trunc(st.ci / 3)].px[st.ci % 3]
     const dx = clamp(st.ci === st.lastCi ? cx - st.lastX : st.lastDx, 0, 0.03)
     st.lastCi = st.ci
     st.lastX = cx
@@ -4826,7 +4826,7 @@ function drawTouchScreen(ctx, W, H, st) {
     else if (v < 0.03) ctx.fillStyle = `rgba(70,150,150,${(0.25 + 0.35 * on).toFixed(2)})`
     else {
       heatRGB(v, _heat)
-      ctx.fillStyle = `rgb(${_heat[0] | 0},${_heat[1] | 0},${_heat[2] | 0})`
+      ctx.fillStyle = `rgb(${Math.trunc(_heat[0])},${Math.trunc(_heat[1])},${Math.trunc(_heat[2])})`
     }
     ctx.beginPath()
     ctx.arc(d[0], d[1], 4, 0, TAU)

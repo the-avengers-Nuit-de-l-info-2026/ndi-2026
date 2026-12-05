@@ -182,8 +182,8 @@ function noiseTex(seed = 3, { base = 228, amp = 26, blot = 140, size = 256 } = {
       const r = 6 + R() * 34
       const l = base + (R() - 0.55) * amp * 2
       const gr = g.createRadialGradient(x, y, 0, x, y, r)
-      gr.addColorStop(0, `rgba(${l | 0},${l | 0},${l | 0},0.35)`)
-      gr.addColorStop(1, `rgba(${l | 0},${l | 0},${l | 0},0)`)
+      gr.addColorStop(0, `rgba(${Math.trunc(l)},${Math.trunc(l)},${Math.trunc(l)},0.35)`)
+      gr.addColorStop(1, `rgba(${Math.trunc(l)},${Math.trunc(l)},${Math.trunc(l)},0)`)
       g.fillStyle = gr
       for (const ox of [-w, 0, w])
         for (const oy of [-h, 0, h]) {
@@ -240,7 +240,7 @@ function leafTex(seed = 11) {
         const x = w / 2 + Math.cos(a) * d
         const y = h / 2 + Math.sin(a) * d
         const l = 150 + R() * 105
-        g.fillStyle = `rgb(${(l * 0.92) | 0},${l | 0},${(l * 0.78) | 0})`
+        g.fillStyle = `rgb(${Math.trunc(l * 0.92)},${Math.trunc(l)},${Math.trunc(l * 0.78)})`
         g.save()
         g.translate(x, y)
         g.rotate(R() * Math.PI * 2)
@@ -264,7 +264,7 @@ function greenWallTex(seed = 5, { fruit = 0 } = {}) {
     for (let i = 0; i < 2600; i++) {
       const x = R() * w
       const y = R() * h
-      g.fillStyle = greens[(R() * greens.length) | 0]
+      g.fillStyle = greens[Math.trunc(R() * greens.length)]
       g.globalAlpha = 0.65 + R() * 0.35
       g.beginPath()
       g.ellipse(x, y, 3 + R() * 9, 2 + R() * 5, R() * Math.PI, 0, Math.PI * 2)
@@ -277,7 +277,7 @@ function greenWallTex(seed = 5, { fruit = 0 } = {}) {
     }
     g.globalAlpha = 1
     for (let i = 0; i < fruit; i++) {
-      g.fillStyle = ['#d8573a', '#e8a33d', '#c23a4a', '#f0d060', '#9a3aa0'][(R() * 5) | 0]
+      g.fillStyle = ['#d8573a', '#e8a33d', '#c23a4a', '#f0d060', '#9a3aa0'][Math.trunc(R() * 5)]
       g.beginPath()
       g.arc(R() * w, R() * h, 2 + R() * 3, 0, Math.PI * 2)
       g.fill()
@@ -294,7 +294,7 @@ function bricks(g, x, y, w, h, R, base = [150, 82, 60]) {
   for (let yy = y, row = 0; yy < y + h; yy += bh, row++) {
     for (let xx = x - (row % 2) * 9; xx < x + w; xx += 18) {
       const k = 0.85 + R() * 0.3
-      g.fillStyle = `rgb(${(base[0] * k) | 0},${(base[1] * k) | 0},${(base[2] * k) | 0})`
+      g.fillStyle = `rgb(${Math.trunc(base[0] * k)},${Math.trunc(base[1] * k)},${Math.trunc(base[2] * k)})`
       g.fillRect(xx + 1, yy + 1, 16, bh - 1.5)
     }
   }
@@ -316,7 +316,7 @@ function roomFill(g, e, x, y, w, h, R, lit, warm = '#ffd9a6', strength = 1) {
   g.fillStyle = gr
   g.fillRect(x, y, w, h)
   g.fillStyle = lit ? 'rgba(60,45,30,0.55)' : 'rgba(0,0,0,0.4)'
-  const n = 1 + ((R() * 3) | 0)
+  const n = 1 + Math.trunc(R() * 3)
   for (let i = 0; i < n; i++) g.fillRect(x + R() * w * 0.8, y + h * (0.55 + R() * 0.2), w * (0.15 + R() * 0.25), h * 0.45)
   if (lit) {
     const eg = e.createLinearGradient(x, y, x, y + h)
@@ -331,7 +331,7 @@ function roomFill(g, e, x, y, w, h, R, lit, warm = '#ffd9a6', strength = 1) {
 
 function shadeCss(hex, k) {
   const c = new THREE.Color(hex)
-  return `rgb(${(c.r * 255 * k) | 0},${(c.g * 255 * k) | 0},${(c.b * 255 * k) | 0})`
+  return `rgb(${Math.trunc(c.r * 255 * k)},${Math.trunc(c.g * 255 * k)},${Math.trunc(c.b * 255 * k)})`
 }
 
 /** Fenêtres d'une façade en pierre (grille o.cols × o.rows), éclairées au hasard. */
@@ -508,7 +508,7 @@ const FACADES = {
     g.fillRect(0, 0, W, H)
     for (let x = 0; x < W; x += 6) {
       const k = 0.85 + R() * 0.3
-      g.fillStyle = `rgba(${(60 * k) | 0},${(40 * k) | 0},${(25 * k) | 0},0.35)`
+      g.fillStyle = `rgba(${Math.trunc(60 * k)},${Math.trunc(40 * k)},${Math.trunc(25 * k)},0.35)`
       g.fillRect(x, 0, 2, H)
     }
     const cw = W / o.cols
@@ -536,7 +536,7 @@ const FACADES = {
   /** Enduit peint, petites fenêtres à volets (village, rues anciennes). */
   stucco: (g, e, W, H, R, o) => {
     const cols = o.paint ?? ['#d9c7a0', '#c9b48a', '#b7c4b0', '#d4b8a0', '#a8bcc8']
-    g.fillStyle = cols[(R() * cols.length) | 0]
+    g.fillStyle = cols[Math.trunc(R() * cols.length)]
     g.fillRect(0, 0, W, H)
     for (let i = 0; i < 90; i++) {
       g.fillStyle = `rgba(${R() < 0.5 ? '80,60,40' : '255,250,240'},${0.04 + R() * 0.06})`
@@ -553,7 +553,7 @@ const FACADES = {
         const lit = R() < o.lit
         if (lit) roomFill(g, e, x, y, w, h, R, true, o.warm ?? '#ffc98a', 0.8)
         else glassFill(g, x, y, w, h, '#4a4f52', '#1d2022')
-        g.fillStyle = o.shutter ?? ['#4a6a7a', '#6a7a4a', '#7a5a3a', '#3a5a6a'][(R() * 4) | 0]
+        g.fillStyle = o.shutter ?? ['#4a6a7a', '#6a7a4a', '#7a5a3a', '#3a5a6a'][Math.trunc(R() * 4)]
         if (R() < 0.7) {
           g.fillRect(x - w * 0.42, y, w * 0.4, h)
           g.fillRect(x + w * 1.02, y, w * 0.4, h)
@@ -645,8 +645,8 @@ function labFill(g, e, x, y, w, h, R, lit) {
   g.fillStyle = '#9aa6ae'
   for (let s = 0; s < 2; s++) g.fillRect(x + w * 0.05, y + h * (0.25 + s * 0.15), w * 0.9, 2)
   for (let k = 0; k < 10; k++) {
-    g.fillStyle = ['#5aa0c8', '#e0e4e8', '#c8a050', '#7ac0a0'][(R() * 4) | 0]
-    g.fillRect(x + w * (0.07 + R() * 0.85), y + h * (0.19 + ((R() * 2) | 0) * 0.15), 3, 6)
+    g.fillStyle = ['#5aa0c8', '#e0e4e8', '#c8a050', '#7ac0a0'][Math.trunc(R() * 4)]
+    g.fillRect(x + w * (0.07 + R() * 0.85), y + h * (0.19 + Math.trunc(R() * 2) * 0.15), 3, 6)
   }
   // paillasse
   g.fillStyle = '#4a5560'
@@ -1940,7 +1940,7 @@ function makeCtx(plan, lib, quality) {
         const fl = o.tile[1] / 4
         const h = Math.max(fl * 2, Math.round((o.hMin + Math.pow(R(), 1.6) * (o.hMax - o.hMin)) / fl) * fl)
         if (!ctx.okRect(x, z, w + 2, d + 2)) continue
-        ctx.bld({ x, z, w, d, h, key: o.key, tile: o.tile, roof: o.roof ?? '#5a5650', tint: o.tints ? o.tints[(R() * o.tints.length) | 0] : '#ffffff', parapet: 0.6, shadow: false })
+        ctx.bld({ x, z, w, d, h, key: o.key, tile: o.tile, roof: o.roof ?? '#5a5650', tint: o.tints ? o.tints[Math.trunc(R() * o.tints.length)] : '#ffffff', parapet: 0.6, shadow: false })
         if (o.onRoof) o.onRoof(x, z, w, d, h)
       }
     },
@@ -2026,8 +2026,8 @@ function crowd(ctx, R, x, z, n, rad = 2.5, o = {}) {
       ry: o.face !== undefined ? o.face + (R() - 0.5) * 0.8 : R() * Math.PI * 2,
       s: 0.92 + R() * 0.16,
       h: (o.kids && R() < 0.3 ? 0.72 : 0.9) + R() * 0.2,
-      c: (o.clothes ?? CLOTHES)[(R() * (o.clothes ?? CLOTHES).length) | 0],
-      k: SKIN[(R() * SKIN.length) | 0],
+      c: (o.clothes ?? CLOTHES)[Math.trunc(R() * (o.clothes ?? CLOTHES).length)],
+      k: SKIN[Math.trunc(R() * SKIN.length)],
       seated: o.seated,
       y: o.y,
       force: o.force,
@@ -2039,7 +2039,7 @@ function crowd(ctx, R, x, z, n, rad = 2.5, o = {}) {
  * PETITS ÉLÉMENTS PARTAGÉS PAR LES MONDES
  * ===================================================================================== */
 
-const pick = (R, arr) => arr[(R() * arr.length) | 0]
+const pick = (R, arr) => arr[Math.trunc(R() * arr.length)]
 
 /** Prisme triangulaire (toit à deux pans, tente) : faîtage selon z local, base à yb. */
 function prism(kit, key, x, yb, z, hw, rh, len, ry, color) {
@@ -2449,7 +2449,7 @@ function buildMedecine(ctx) {
     sign(kit, rects, 'sante', x + face * (w / 2 + 0.07), 3.78, z, 0.46, ry, { wall: true })
     const bx = ex + face * 2.2
     if (ctx.ok(bx, z + 5, 1)) bench(kit, bx, z + 5, ry + Math.PI)
-    crowd(ctx, R, ex + face * 2.5, z - 2.5, 2 + ((R() * 2) | 0), 1.3)
+    crowd(ctx, R, ex + face * 2.5, z - 2.5, 2 + Math.trunc(R() * 2), 1.3)
   }
   clinic(-21, -82, 12, 16, 1)
   clinic(24, -97, 12, 16, -1)
@@ -2789,11 +2789,11 @@ function buildForet(ctx) {
   ctx.bld({ x: -27, z: -11, w: 12, d: 32, h: 27, key: 'slabF', tile: T.slab, base: { h: 3.6, key: 'curtF', tile: [T.curt[0], 15.2], color: '#8a8a86' }, roof: '#8a847a' })
   ctx.bld({ x: -46, z: -13.5, w: 12, d: 29, h: 33, key: 'slabF', tile: T.slab, tint: '#e6dccc', roof: '#8a847a' })
   for (let i = 0; i < ctx.n(36); i++) {
-    const f = 1 + ((R() * 8) | 0)
+    const f = 1 + Math.trunc(R() * 8)
     kit.box('metal', -20.85, f * 3 + 0.4, 4 - R() * 30, 0.32, 0.55, 0.8, { color: '#d8d8d2' })
   }
   for (let i = 0; i < ctx.n(14); i++) {
-    const f = 1 + ((R() * 9) | 0)
+    const f = 1 + Math.trunc(R() * 9)
     kit.box('metal', -40 + 0.16, f * 3 + 0.4, 0 - R() * 27, 0.32, 0.55, 0.8, { color: '#d8d8d2' })
   }
   cross(kit, -20.85, 3.3, -4, 0.9, Math.PI / 2, '#2ab04a')
