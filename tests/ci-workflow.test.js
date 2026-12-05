@@ -38,7 +38,11 @@ describe('workflow CI', () => {
   })
 
   it('déploie le projet du musée, comme la commande manuelle', () => {
-    expect(deploy).toContain('firebase-tools@15 deploy --project nuitdinfo-fce77 --non-interactive')
+    expect(deploy).toContain('deploy --project nuitdinfo-fce77 --non-interactive')
+  })
+
+  it('épingle la version exacte de firebase-tools, qui tourne avec la clé de production', () => {
+    expect(deploy).toMatch(/npx --yes firebase-tools@\d+\.\d+\.\d+ deploy/)
   })
 
   it('les vérifications restent intactes', () => {

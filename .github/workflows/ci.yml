@@ -96,7 +96,8 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
 
       - name: Déploiement (site et règles Firestore)
-        run: npx --yes firebase-tools@15 deploy --project nuitdinfo-fce77 --non-interactive --message "${GITHUB_SHA::7}"
+        # version exacte : ce paquet tourne avec la clé de production, il ne doit pas changer sans PR
+        run: npx --yes firebase-tools@15.38.1 deploy --project nuitdinfo-fce77 --non-interactive --message "${GITHUB_SHA::7}"
 
       - name: Nettoyage des identifiants
         if: always()
