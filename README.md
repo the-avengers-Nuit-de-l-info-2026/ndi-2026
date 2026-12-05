@@ -98,6 +98,17 @@ des règles.
 
 ## Déployer
 
+**Automatique** : chaque merge sur `main` déploie le site et les règles Firestore, une fois lint, tests, audit et
+build au vert (job `deploy` de `.github/workflows/ci.yml`, environnement GitHub `production`). Deux secrets du dépôt
+sont nécessaires (Settings → Secrets and variables → Actions) ; sans eux le job échoue sans rien publier :
+
+| Secret | Valeur |
+| --- | --- |
+| `VITE_FIREBASE_API_KEY` | la même clé web que dans `.env` |
+| `FIREBASE_SERVICE_ACCOUNT` | le JSON complet d'une clé de compte de service du projet `nuitdinfo-fce77` (console Google Cloud → IAM → Comptes de service), avec le rôle « Administrateur Firebase » |
+
+**Manuel**, depuis un poste qui a la clé web dans `.env` :
+
 ```powershell
 npm run build
 npx firebase deploy --project nuitdinfo-fce77

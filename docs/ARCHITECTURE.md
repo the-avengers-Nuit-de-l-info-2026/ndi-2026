@@ -171,7 +171,7 @@ flowchart LR
   MERGE --> CI2["ci.yml sur main"]
   MERGE -. "à brancher" .-> TPS["call-tps-challenge.yml<br/>scan officiel Toyota → SonarCloud"]
   TPS -. "Quality Gate" .-> PROT["Protection de main"]
-  MERGE --> DEP["Déploiement manuel<br/>npm run build + firebase deploy"]
+  CI2 -- vert --> DEP["Job deploy<br/>npm run build + firebase deploy"]
   DEP --> HOST["Firebase Hosting + règles Firestore"]
 ```
 
@@ -180,7 +180,7 @@ flowchart LR
 | Garde-fous de l'équipe : `npm run lint`, `npm run coverage`, `npm audit --audit-level=high`, `npm run build` ; le rapport `coverage/lcov.info` est publié en artefact | `.github/workflows/ci.yml` | en place, sur chaque PR et sur `main` |
 | Scan officiel Toyota (SonarCloud) | `.github/workflows/call-tps-challenge.yml` | **absent** : à coller tel quel par l'équipe, voir [defis/tps-toyota.md](defis/tps-toyota.md) |
 | Protection de `main` | réglage GitHub | **absente** au 4 décembre 2026 |
-| Déploiement | `firebase.json`, `.firebaserc` | manuel, depuis un poste qui a la clé web dans `.env` |
+| Déploiement | job `deploy` de `ci.yml`, `firebase.json`, `.firebaserc` | automatique après chaque merge sur `main` (secrets `VITE_FIREBASE_API_KEY` et `FIREBASE_SERVICE_ACCOUNT`) ; manuel possible depuis un poste qui a la clé web dans `.env` |
 
 Le déploiement publie `dist/` et les règles Firestore. `firebase.json` renvoie toutes les routes vers
 `index.html`, met `/assets/**` en cache un an (noms hachés) et les modèles et images (GLB, JPEG, PNG) en cache une heure.
