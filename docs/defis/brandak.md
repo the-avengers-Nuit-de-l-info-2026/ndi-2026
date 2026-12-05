@@ -1,6 +1,6 @@
 # Défi « Des designs pro dans votre appli, sans designer » (Brandak)
 
-> **TODO (équipe) : lien du pack Brandak :** `[À COMPLÉTER]`
+> **À fournir par l’équipe : lien du pack Brandak et sa licence :** `[À COMPLÉTER]`
 > Tant que le pack n'est pas ouvert, les choix ci-dessous sont des **emplacements candidats**, pas des décisions.
 
 ## Exigences (checklist)
@@ -56,7 +56,7 @@ Règles d'intégration :
 | 3 | Chiffre marquant d'une étape | `SideCards` (`doc__stat`) dans `src/ui/WorldHud.jsx` | Retenir un chiffre par étape | carte d'indicateur, compteur | `[À COMPLÉTER]` |
 | 4 | Collection | `CollectionSheet` dans `src/ui/Menus.jsx` | Voir sa progression et ce qu'il reste à découvrir | grille de cartes, badges | `[À COMPLÉTER]` |
 | 5 | Version texte accessible | `src/ui/TextMuseum.jsx` | Lire tout le musée confortablement, sans 3D | mise en page éditoriale, article | `[À COMPLÉTER]` |
-| 6 | Interrogatoire du détective | futur `src/ui/Detective.jsx` ([fiche](chatbot-detective.md)) | Suivre un dialogue et lire un verdict | messagerie, carte de résultat | `[À COMPLÉTER]` |
+| 6 | Interrogatoire du détective | `Detective` dans `src/ui/Detective.jsx` ([fiche](chatbot-detective.md)) | Suivre un dialogue et lire un verdict | messagerie, carte de résultat | `[À COMPLÉTER]` |
 
 Critère de choix : si on ne peut pas écrire en une phrase le besoin du visiteur, on n'intègre pas le design.
 
@@ -89,7 +89,7 @@ Dans la note, expliquer l'usage d'origine, le nouvel usage, et ce que le détour
 
 ## Statut
 
-🔴 **À faire.** Rien du pack n'est intégré. Le lien du pack manque.
+🔴 **Bloquée (épopée E5).** Rien du pack n’est intégré, volontairement : aucun design factice en attendant. Le lien du pack et sa licence sont à fournir par l’équipe (voir « Actions réservées à l’équipe » dans [ROADMAP.md](../ROADMAP.md)).
 
 ## Reste à faire
 
@@ -103,10 +103,10 @@ Dans la note, expliquer l'usage d'origine, le nouvel usage, et ce que le détour
 
 ## Preuves à fournir
 
-- [ ] La note explicative finale (brouillon ci-dessous)
-- [ ] Une capture par design, prise sur le **site en ligne** après déploiement, avec le commit déployé
-- [ ] Pour le détournement : capture du design d'origine dans le pack et capture dans le musée
-- [ ] Lien du site et lien de la PR de chaque intégration
+- [ ] La note explicative finale (brouillon ci-dessous) · à fournir par l’équipe : il faut d’abord le lien du pack, puis les 3 ou 4 designs retenus (E5)
+- [ ] Une capture par design, prise sur le **site en ligne** après déploiement, avec le commit déployé · à fournir par l’équipe après E5 et le déploiement
+- [ ] Pour le détournement : capture du design d'origine dans le pack et capture dans le musée · à fournir par l’équipe : lien du pack pour la première, site déployé pour la seconde
+- [ ] Lien du site (https://nuitdinfo-fce77.web.app) et lien de la PR de chaque intégration · à fournir par l’équipe : aucune PR tant qu’E5 est bloquée
 
 Règle absolue : aucune capture d'une version locale ou d'une maquette. Si l'appli change après une capture,
 on refait la capture.

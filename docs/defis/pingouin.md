@@ -1,6 +1,6 @@
 # Défi « Le pingouin prend la page ! » (KPS / ESIEA)
 
-> ⚠ **Statut : à confirmer.** La page du défi indique que les soumissions sont fermées. Ne rien développer
+> ⚠ **Statut : bloqué (épopée E6), à confirmer.** La page du défi indique que les soumissions sont fermées. Ne rien développer
 > avant qu'un membre de l'équipe ait vérifié que le défi est encore ouvert pour nous.
 
 ## Exigences (checklist)
@@ -20,7 +20,7 @@
 ### Concept : « Pingu et les souvenirs gelés »
 
 Le musée a déjà une page faite de HTML pur : la **version texte accessible** (`src/ui/TextMuseum.jsx`),
-avec ses titres, ses paragraphes et ses listes chronologiques. Le mini-jeu en fait son terrain.
+avec ses titres de salle (`<h2>`), ses étapes (`<article>` titrées en `<h3>`, quatre temps en `<dl>`) et ses listes de personnes (`<ul>`). Le mini-jeu en fait son terrain.
 
 Pingu a glissé hors de la salle II, « L'Océan Vivant », et tombe dans la version texte du musée. Les souvenirs
 de 2046 gèlent un par un. Il doit traverser la page de haut en bas et récupérer les **10 souvenirs** (un par
@@ -34,7 +34,7 @@ C'est un jeu de plateformes où **le décor est le document lui-même** : le jou
 | --- | --- | --- |
 | `<h2>` (titre de salle) | Grande plateforme solide, point de sauvegarde | Un titre structure la page : il structure aussi le niveau |
 | `<p>` | Plateforme de glace fragile : elle fond ligne après ligne quand Pingu reste dessus | Un paragraphe se lit dans le temps |
-| `<ul>` / `<li>` (chronologie) | Échelle : chaque année est un barreau | Une liste est déjà une suite de marches |
+| `<ul>` / `<li>` (personnes d’une étape) | Échelle : chaque nom est un barreau | Une liste est déjà une suite de marches |
 | `<button>` | Tremplin : appuyer dessus fait rebondir | Un bouton réagit quand on appuie |
 | `<input type="checkbox">` | Souvenir à ramasser : la case se coche | L'état « récupéré » est lisible par un lecteur d'écran |
 | `<input type="range">` | Plateforme mobile, pilotée par le curseur | Un curseur déplace une valeur, ici une plateforme |
@@ -80,7 +80,7 @@ Rien n'existe encore. Fichiers envisagés : `src/pingu/physics.js`, `src/pingu/l
 
 ## Statut
 
-⚪ **À confirmer (soumissions fermées ?).** Concept seulement, aucun code.
+⚪ **Bloqué (épopée E6) : défi encore ouvert ?** Concept seulement, aucun code, volontairement.
 
 ## Reste à faire
 
@@ -91,7 +91,7 @@ Rien n'existe encore. Fichiers envisagés : `src/pingu/physics.js`, `src/pingu/l
 
 ## Preuves à fournir
 
-- [ ] Lien direct vers le mini-jeu sur le site en ligne
-- [ ] Courte vidéo ou GIF d'une partie
-- [ ] Le tableau « Chaque élément HTML a un rôle de jeu », mis à jour avec ce qui est réellement implémenté
-- [ ] Une capture de l'inspecteur du navigateur montrant que les plateformes sont de vrais éléments HTML
+- [ ] Lien direct vers le mini-jeu sur le site en ligne · à fournir par l’équipe : confirmation que le défi est ouvert (date, heure, lien de la page), l’illustration de Pingu et sa licence, puis E6
+- [ ] Courte vidéo ou GIF d'une partie · à fournir par l’équipe après E6
+- [ ] Le tableau « Chaque élément HTML a un rôle de jeu », mis à jour avec ce qui est réellement implémenté · après E6, avec le lien de la PR `feat/pingu-game`
+- [ ] Une capture de l'inspecteur du navigateur montrant que les plateformes sont de vrais éléments HTML · à fournir par l’équipe après E6
