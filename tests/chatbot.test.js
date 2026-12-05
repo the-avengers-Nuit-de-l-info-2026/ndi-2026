@@ -769,6 +769,17 @@ describe('détective : jamais la personne', () => {
 /* ---------- Fournisseur de répliques ---------- */
 
 describe('détective : fournisseur de répliques (replyProvider)', () => {
+  it('les mots interdits sont aussi refusés au pluriel', () => {
+    for (const w of ['Des idiots.', 'Quelles réponses nulles', 'Ces gamins', 'des fous', 'des folles idées', 'les vieux', 'Des menteurs !']) expect(isRespectful(w)).toBe(false)
+    for (const w of ['Les nuances', 'Des souvenirs', 'Trois bus en retard']) expect(isRespectful(w)).toBe(true)
+  })
+
+  it('une réplique vise la réponse, pas la mémoire du visiteur', () => {
+    const all = Object.values(REACTIONS).flat()
+    expect(all.some((t) => /mémoire qui flanche/.test(t))).toBe(false)
+    expect(REACTIONS.contradiction.some((t) => t.includes('Une histoire qui change en route'))).toBe(true)
+  })
+
   it('valide une réplique : texte court, non vide, respectueux', () => {
     expect(isValidReply('« ok ». Je note.')).toBe(true)
     expect(isValidReply('')).toBe(false)

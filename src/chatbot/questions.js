@@ -217,7 +217,7 @@ export const REACTIONS = {
     '« {before} », puis « {e} ». Les deux versions se tiennent sans se copier. C’est plutôt bon signe, je crois.',
   ],
   contradiction: [
-    'Tout à l’heure : « {before} ». Maintenant : « {e} ». Les deux versions ne se ressemblent guère. Une mémoire qui flanche, c’est très humain. Ou très malin.',
+    'Tout à l’heure : « {before} ». Maintenant : « {e} ». Les deux versions ne se ressemblent guère. Une histoire qui change en route, c’est très humain. Ou très malin.',
     '« {before} », disiez-vous. Et à présent « {e} ». Ces deux réponses ne se connaissent pas. Je note la contradiction, avec gourmandise.',
   ],
   'ancrage+': [

@@ -28,10 +28,12 @@ export const FORBIDDEN = [
 
 const MAX_REPLY = 600
 
-/** Vrai si le texte ne contient aucun mot visant la personne. */
+const BANNED = new Set(FORBIDDEN)
+
+/** Vrai si le texte ne contient aucun mot visant la personne, au singulier comme au pluriel (« nuls », « idiots »). */
 export function isRespectful(text) {
   const tokens = flat(text).split(/[^a-z0-9]+/)
-  return !FORBIDDEN.some((w) => tokens.includes(w))
+  return !tokens.some((t) => BANNED.has(t) || (/[sx]$/.test(t) && BANNED.has(t.slice(0, -1))))
 }
 
 /** Une réplique est acceptée si c'est un texte court, non vide et respectueux. */
