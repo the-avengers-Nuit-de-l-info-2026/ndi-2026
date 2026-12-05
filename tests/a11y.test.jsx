@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { arrowIndex, focusables, ownsSpace, returnTarget, useDialog, useMotionFlag, useReducedMotion } from '../src/ui/a11y'
+import { arrowIndex, focusInto, focusables, ownsSpace, returnTarget, trapTab, useDialog, useMotionFlag, useReducedMotion } from '../src/ui/a11y'
 import { REDUCED_MOTION_QUERY, systemReducedMotion, useSettings } from '../src/store'
 
 const CSS = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -258,6 +258,63 @@ describe('useDialog : focus d’un panneau', () => {
     tab()
     expect(document.activeElement).toBe(dialog)
     expect(focusables(null)).toEqual([])
+  })
+})
+
+describe('focusInto et trapTab : les deux gestes de useDialog', () => {
+  const panel = (html) => {
+    const node = document.createElement('div')
+    node.innerHTML = html
+    document.body.append(node)
+    return node
+  }
+  const tab = (shiftKey = false) => ({ key: 'Tab', shiftKey, preventDefault: vi.fn() })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('focusInto : data-autofocus, sinon le premier contrôle, sinon le panneau ; rien si le focus y est déjà', () => {
+    const a = panel('<button>Un</button><input data-autofocus aria-label="Champ">')
+    focusInto(a)
+    expect(document.activeElement.getAttribute('aria-label')).toBe('Champ')
+    a.querySelector('button').focus()
+    focusInto(a)
+    expect(document.activeElement.textContent).toBe('Un')
+    const b = panel('<button>Deux</button>')
+    focusInto(b)
+    expect(document.activeElement.textContent).toBe('Deux')
+    const c = panel('<p>Texte seul</p>')
+    focusInto(c)
+    expect(document.activeElement).toBe(c)
+    expect(c.tabIndex).toBe(-1)
+  })
+
+  it('trapTab : boucle aux deux bouts, laisse faire au milieu, ramène le focus égaré, ignore les autres touches', () => {
+    const node = panel('<button>A</button><button>B</button><button>C</button>')
+    const [a, b, c] = node.querySelectorAll('button')
+    c.focus()
+    let e = tab()
+    trapTab(node, e)
+    expect(document.activeElement).toBe(a)
+    expect(e.preventDefault).toHaveBeenCalled()
+    e = tab(true)
+    trapTab(node, e)
+    expect(document.activeElement).toBe(c)
+    b.focus()
+    e = tab()
+    trapTab(node, e)
+    expect(e.preventDefault).not.toHaveBeenCalled() // au milieu : le navigateur passe au suivant
+    b.blur() // focus égaré hors du panneau (sur <body>)
+    expect(node.contains(document.activeElement)).toBe(false)
+    trapTab(node, tab(true))
+    expect(document.activeElement).toBe(c)
+    e = { key: 'Enter', shiftKey: false, preventDefault: vi.fn() }
+    trapTab(node, e)
+    expect(e.preventDefault).not.toHaveBeenCalled()
+    const empty = panel('<p>Rien</p>')
+    e = tab()
+    trapTab(empty, e)
+    expect(e.preventDefault).toHaveBeenCalled()
   })
 })
 

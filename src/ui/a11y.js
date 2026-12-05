@@ -27,6 +27,35 @@ export function returnTarget(opener, doc = globalThis.document) {
   return focusables(doc.body).find((el) => el.tagName === opener.tagName && nameOf(el) === name) ?? null
 }
 
+/** Met le focus dans le panneau, sauf s'il y est déjà : élément `data-autofocus`, sinon le premier contrôle, sinon le panneau. */
+export function focusInto(node, doc = document) {
+  if (node.contains(doc.activeElement)) return
+  const first = node.querySelector('[data-autofocus]') ?? focusables(node)[0]
+  if (first) {
+    first.focus()
+    return
+  }
+  node.tabIndex = -1
+  node.focus()
+}
+
+/** Tab et Maj+Tab tournent en boucle dans le panneau (le focus revient aussi dedans s'il en était sorti). */
+export function trapTab(node, e, doc = document) {
+  if (e.key !== 'Tab') return
+  const list = focusables(node)
+  if (!list.length) {
+    e.preventDefault() // rien à focaliser : Tab ne sort pas du panneau pour autant
+    return
+  }
+  const active = doc.activeElement
+  const outside = !node.contains(active)
+  const target = e.shiftKey ? list.at(-1) : list[0] // où l'on va quand on sort d'un bout
+  const edge = e.shiftKey ? list[0] : list.at(-1) // le bout qu'on quitte
+  if (active !== edge && !outside) return
+  e.preventDefault()
+  target.focus()
+}
+
 /**
  * Panneau modal accessible : à l'ouverture le focus entre dans le panneau (élément `data-autofocus`, sinon le premier
  * contrôle), Tab et Maj+Tab tournent en boucle à l'intérieur, et à la fermeture le focus revient à l'élément qui l'a
@@ -39,32 +68,8 @@ export function useDialog() {
   useEffect(() => {
     const node = ref.current
     if (!node) return
-    if (!node.contains(document.activeElement)) {
-      const first = node.querySelector('[data-autofocus]') ?? focusables(node)[0]
-      if (first) first.focus()
-      else {
-        node.tabIndex = -1
-        node.focus()
-      }
-    }
-    const onKey = (e) => {
-      if (e.key !== 'Tab') return
-      const list = focusables(node)
-      if (!list.length) {
-        e.preventDefault()
-        return
-      }
-      const first = list[0]
-      const last = list.at(-1)
-      const active = document.activeElement
-      if (e.shiftKey && (active === first || !node.contains(active))) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && (active === last || !node.contains(active))) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
+    focusInto(node)
+    const onKey = (e) => trapTab(node, e)
     node.addEventListener('keydown', onKey)
     return () => {
       node.removeEventListener('keydown', onKey)
