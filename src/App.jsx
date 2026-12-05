@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { Component, lazy, Suspense, useEffect, useState } from 'react'
 import { useGame } from './store'
 import { ROMAN, ROOMS, INTRO } from './data/rooms'
 import { closeDetective, openDetective, resume } from './world/actions'
 import { ERA_LABEL, eraOf, eventsOf } from './data/timeline'
 import { Btn } from './ui/Ui'
+import { hasWebGL } from './webgl'
 import { Hud, Reading } from './ui/Hud'
 import { GateFx, WorldHud } from './ui/WorldHud'
 import Hotspots from './ui/Hotspots'
@@ -20,10 +21,39 @@ import {
 
 const Scene = lazy(() => import('./Scene.jsx'))
 
-function TextMuseum({ onBack }) {
+/** Message affiché quand la 3D ne peut pas servir. */
+const NO_3D = {
+  webgl: 'Votre navigateur ne peut pas afficher la 3D (WebGL indisponible) : voici la version texte du musée, complète.',
+  crash: 'La scène 3D a rencontré une erreur : voici la version texte du musée, complète.',
+}
+
+/**
+ * Barrière d'erreur autour de la scène : une erreur de rendu 3D bascule vers la version texte au lieu d'une page vide.
+ * Seule classe du projet : React n'offre pas encore de barrière d'erreur en fonction.
+ */
+export class SceneBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(error) {
+    console.error('[scène 3D]', error)
+    this.props.onError()
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+function TextMuseum({ onBack, notice }) {
   return (
     <main className="textmode">
-      <Btn onClick={onBack}>← Retour au musée 3D</Btn>
+      {notice && (
+        <p className="textmode__notice" role="alert">
+          {notice}
+        </p>
+      )}
+      {onBack && <Btn onClick={onBack}>← Retour au musée 3D</Btn>}
       <h1>Musée de l’Avenir · 2046</h1>
       <p className="textmode__lead">{INTRO.text}</p>
       <aside className="textmode__detective" aria-label="Humain ou IA ?">
@@ -68,6 +98,7 @@ export default function App() {
   const portal = useGame((s) => s.portal)
   const setOverlay = useGame((s) => s.setOverlay)
   const setScreen = useGame((s) => s.setScreen)
+  const [broken, setBroken] = useState(() => (hasWebGL() ? null : 'webgl')) // raison pour laquelle la 3D est indisponible
 
   // Échap : ferme le panneau ouvert, ou reprend la partie depuis la pause.
   useEffect(() => {
@@ -92,10 +123,10 @@ export default function App() {
     </>
   )
 
-  if (screen === 'text') {
+  if (screen === 'text' || broken) {
     return (
       <>
-        <TextMuseum onBack={() => setScreen('title')} />
+        <TextMuseum onBack={broken ? null : () => setScreen('title')} notice={broken && NO_3D[broken]} />
         {detective}
       </>
     )
@@ -106,9 +137,11 @@ export default function App() {
   return (
     <div className="app">
       <div className="stage">
-        <Suspense fallback={<div className="loading">Ouverture des portes…</div>}>
-          <Scene />
-        </Suspense>
+        <SceneBoundary onError={() => setBroken('crash')}>
+          <Suspense fallback={<div className="loading">Ouverture des portes…</div>}>
+            <Scene />
+          </Suspense>
+        </SceneBoundary>
       </div>
       <div className={`vignette ${screen === 'playing' ? 'vignette--play' : ''}`} aria-hidden="true" />
 

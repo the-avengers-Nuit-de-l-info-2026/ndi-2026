@@ -16,7 +16,14 @@ vi.mock('../src/services/backend', () => ({
   countVisit: vi.fn(),
 }))
 // La scène 3D (WebGL) a ses propres tests : ici, l'interface autour d'elle.
-vi.mock('../src/Scene.jsx', () => ({ default: () => <div data-testid="scene" /> }))
+const fake3d = vi.hoisted(() => ({ fails: false, webgl: true }))
+vi.mock('../src/Scene.jsx', () => ({
+  default: () => {
+    if (fake3d.fails) throw new Error('contexte WebGL perdu')
+    return <div data-testid="scene" />
+  },
+}))
+vi.mock('../src/webgl', () => ({ hasWebGL: () => fake3d.webgl }))
 
 const { default: App } = await import('../src/App')
 const { default: Hotspots } = await import('../src/ui/Hotspots')
@@ -25,6 +32,8 @@ const { world } = await import('../src/world/state')
 const { ROOMS } = await import('../src/data/rooms')
 
 beforeEach(() => {
+  fake3d.fails = false
+  fake3d.webgl = true
   useGame.getState().newRun()
   useGame.getState().patch({ screen: 'title', overlay: null, reading: null, portal: null, gateFx: null })
 })
@@ -68,6 +77,30 @@ describe('application', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(ROOMS.length)
     fireEvent.click(screen.getByText(/Retour au musée 3D/))
     expect(useGame.getState().screen).toBe('title')
+  })
+})
+
+describe('3D indisponible : la version texte prend le relais', () => {
+  it('sans WebGL : version texte, message, pas de retour vers la 3D', () => {
+    fake3d.webgl = false
+    render(<App />)
+    expect(screen.getByRole('alert').textContent).toMatch(/WebGL indisponible/)
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(ROOMS.length)
+    expect(screen.queryByText(/Retour au musée 3D/)).toBeNull()
+    expect(screen.queryByTestId('scene')).toBeNull()
+  })
+
+  it('la scène lève une erreur : version texte et message, au lieu d’une page vide', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      fake3d.fails = true
+      render(<App />)
+      expect((await screen.findByRole('alert')).textContent).toMatch(/erreur/)
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Musée de l’Avenir/)
+      expect(error).toHaveBeenCalled()
+    } finally {
+      error.mockRestore()
+    }
   })
 })
 

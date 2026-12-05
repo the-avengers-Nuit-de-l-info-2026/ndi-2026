@@ -1756,3 +1756,4 @@ body:has(.textmode) {
 }
 .textmode__detective { margin: 1.2rem 0; padding: 1rem 1.2rem; border: 1px solid var(--gold-soft); border-radius: 12px; }
 .textmode__detective p { margin: 0 0 0.8rem; }
+.textmode__notice { margin: 0 0 1rem; padding: 0.8rem 1rem; border: 1px solid var(--gold); border-radius: 10px; color: var(--ivory); }
