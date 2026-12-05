@@ -57,6 +57,21 @@ describe('feuille de style : règles d’accessibilité', () => {
     ])
   })
 
+  it('cibles tactiles : 44 px au moins pour chaque contrôle relevé (frise, pastilles, onglets…)', () => {
+    for (const sel of ['.btn', '.round', '.pill', '.prompt', '.tabs button', '.segmented button', '.swatches button', '.doc__beats button', '.imm__link', '.collmodal__close']) {
+      expect(prop(sel, 'min-height'), sel).toBe('44px')
+    }
+    for (const sel of ['.swatches button', '.collmodal__close']) expect(prop(sel, 'width'), sel).toBe('44px')
+    // repère de la frise : 15 px à l'œil, prolongé de 15 px de chaque côté
+    expect(parseFloat(prop('.imm__dot', 'width'))).toBe(15)
+    expect(prop('.imm__dot::after', 'inset')).toBe('-15px')
+    expect(prop('.imm__dot::after', 'position')).toBe('absolute')
+    // interrupteur : 26 px de haut, prolongé de 10 px en haut et en bas
+    expect(prop('.switch', 'height')).toBe('26px')
+    expect(prop('.switch::after', 'inset')).toBe('-10px 0')
+    expect(prop('.switch', 'position')).toBe('relative')
+  })
+
   it('les champs de saisie héritent de la couleur du texte (un vœu ne s’écrit plus en noir sur noir)', () => {
     for (const el of ['button', 'input', 'textarea', 'select']) expect(prop(el, 'color'), el).toBe('inherit')
     expect(prop('textarea', 'font')).toBe('inherit')

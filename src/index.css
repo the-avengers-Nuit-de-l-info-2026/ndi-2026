@@ -1784,3 +1784,43 @@ html[data-reduce-motion] .hotspot__thumb { animation: none; }
 .textmode__detective { margin: 1.2rem 0; padding: 1rem 1.2rem; border: 1px solid var(--gold-soft); border-radius: 12px; }
 .textmode__detective p { margin: 0 0 0.8rem; }
 .textmode__notice { margin: 0 0 1rem; padding: 0.8rem 1rem; border: 1px solid var(--gold); border-radius: 10px; color: var(--ivory); }
+
+/* ---------- Cibles tactiles : 44 px au moins (WCAG 2.5.5) ---------- */
+.btn,
+.round,
+.pill,
+.prompt,
+.tabs button,
+.segmented button,
+.swatches button,
+.doc__beats button,
+.imm__link,
+.collmodal__close {
+  min-height: 44px;
+}
+.round,
+.swatches button,
+.collmodal__close {
+  min-width: 44px;
+}
+.swatches button,
+.collmodal__close {
+  width: 44px;
+  height: 44px;
+}
+/* repères de la frise : le point reste petit à l'œil, la zone de toucher fait 45 px */
+.imm__dot::after {
+  content: '';
+  position: absolute;
+  inset: -15px;
+  border-radius: 50%;
+}
+/* interrupteurs : 46 × 26 px à l'œil, zone de toucher étendue à 46 × 46 px */
+.switch {
+  position: relative;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}
