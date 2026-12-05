@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { createRef, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import Avatar from './Avatar'
@@ -147,16 +147,13 @@ function ProceduralHumanoid({ look, motion, variant = 'visitor' }) {
   const torso = useRef()
   const head = useRef()
   const mouth = useRef()
-  const arms = [useRef(), useRef()]
-  const elbows = [useRef(), useRef()]
-  const hips = [useRef(), useRef()]
-  const knees = [useRef(), useRef()]
   const phase = useRef(0)
   const isGuide = variant === 'guide'
 
   const jacket = look.outfit
-  const refsArm = useMemo(() => [0, 1].map((i) => ({ shoulder: arms[i], elbow: elbows[i] })), [])
-  const refsLeg = useMemo(() => [0, 1].map((i) => ({ hip: hips[i], knee: knees[i] })), [])
+  // os des bras et des jambes (gauche, droite) : créés une fois, stables d'un rendu à l'autre
+  const [refsArm] = useState(() => [0, 1].map(() => ({ shoulder: createRef(), elbow: createRef() })))
+  const [refsLeg] = useState(() => [0, 1].map(() => ({ hip: createRef(), knee: createRef() })))
 
   useFrame((state, dt) => {
     const m = motion.current
@@ -167,30 +164,30 @@ function ProceduralHumanoid({ look, motion, variant = 'visitor' }) {
     const p = phase.current
     const swing = Math.sin(p) * 0.75 * amp
 
-    hips[0].current.rotation.x = swing
-    hips[1].current.rotation.x = -swing
-    knees[0].current.rotation.x = Math.max(0, -Math.sin(p + 0.7)) * 1.0 * amp
-    knees[1].current.rotation.x = Math.max(0, Math.sin(p + 0.7)) * 1.0 * amp
+    refsLeg[0].hip.current.rotation.x = swing
+    refsLeg[1].hip.current.rotation.x = -swing
+    refsLeg[0].knee.current.rotation.x = Math.max(0, -Math.sin(p + 0.7)) * 1.0 * amp
+    refsLeg[1].knee.current.rotation.x = Math.max(0, Math.sin(p + 0.7)) * 1.0 * amp
 
     // bras opposés aux jambes
-    arms[0].current.rotation.x = -swing * 0.8
-    arms[1].current.rotation.x = swing * 0.8
-    elbows[0].current.rotation.x = -0.15 - amp * 0.35
-    elbows[1].current.rotation.x = -0.15 - amp * 0.35
-    arms[0].current.rotation.z = 0.06
-    arms[1].current.rotation.z = -0.06
+    refsArm[0].shoulder.current.rotation.x = -swing * 0.8
+    refsArm[1].shoulder.current.rotation.x = swing * 0.8
+    refsArm[0].elbow.current.rotation.x = -0.15 - amp * 0.35
+    refsArm[1].elbow.current.rotation.x = -0.15 - amp * 0.35
+    refsArm[0].shoulder.current.rotation.z = 0.06
+    refsArm[1].shoulder.current.rotation.z = -0.06
 
     const talk = m.talk || 0
     if (m.gesture) {
       // le bras droit accompagne la parole
-      arms[1].current.rotation.x = -0.85 + Math.sin(t * 2.3) * 0.22
-      arms[1].current.rotation.z = -0.25
-      elbows[1].current.rotation.x = -1.0 + Math.sin(t * 3.1) * 0.2
+      refsArm[1].shoulder.current.rotation.x = -0.85 + Math.sin(t * 2.3) * 0.22
+      refsArm[1].shoulder.current.rotation.z = -0.25
+      refsArm[1].elbow.current.rotation.x = -1.0 + Math.sin(t * 3.1) * 0.2
     }
     if (isGuide && !m.gesture && amp < 0.1) {
       // main gauche dans le dos, posture de maître d'hôtel
-      arms[0].current.rotation.x = 0.35
-      elbows[0].current.rotation.x = -0.6
+      refsArm[0].shoulder.current.rotation.x = 0.35
+      refsArm[0].elbow.current.rotation.x = -0.6
     }
 
     body.current.position.y = Math.abs(Math.sin(p)) * 0.035 * amp

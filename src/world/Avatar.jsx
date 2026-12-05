@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { createPortal, useFrame } from '@react-three/fiber'
 import { useGLTF, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
@@ -150,14 +150,15 @@ fetch(ANIM_URL, { method: 'HEAD' })
   .then((r) => r.ok && !(r.headers.get('content-type') || '').includes('text/html'))
   .then(settleClips, () => settleClips(false))
 
+const subscribeClips = (cb) => {
+  clipsWaiters.add(cb)
+  return () => clipsWaiters.delete(cb)
+}
+const clipsReady = () => clipsState === true
+
+/** Vrai dès que la sonde a trouvé les clips capturés ; faux tant qu'on ne sait pas ou s'ils manquent. */
 function useClipsAvailable() {
-  const [ok, setOk] = useState(clipsState === true)
-  useEffect(() => {
-    if (clipsState !== null) return setOk(clipsState)
-    clipsWaiters.add(setOk)
-    return () => clipsWaiters.delete(setOk)
-  }, [])
-  return ok
+  return useSyncExternalStore(subscribeClips, clipsReady)
 }
 
 /** Retire le déplacement horizontal des clips (la marche est pilotée par le jeu). */

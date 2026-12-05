@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { rng } from './layout'
 import { ROOM_LEN, holoOffset, world } from './state'
 
 // Une installation animée par salle, posée sur le piédestal (≈ 1,5 m de haut, centrée sur l'axe).
@@ -16,7 +17,8 @@ const IDLE_T = 0.55
  * fixedT : dans le monde d'une salle, chaque station montre l'installation figée à son année.
  */
 function useStageFrame(index, fixedT, cb) {
-  const st = useRef({ t: fixedT ?? IDLE_T, time: Math.random() * 10 })
+  // décalage de phase propre à chaque salle (nombre d'or) : les installations ne battent pas en même temps
+  const st = useRef({ t: fixedT ?? IDLE_T, time: (index * 6.18034) % 10 })
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     if (fixedT === undefined && (world.tour.active || Math.abs(world.player.z + index * ROOM_LEN) > 34)) return
@@ -572,10 +574,11 @@ export function Etoiles({ index, accent, fixedT }) {
   const starGeo = useMemo(() => {
     const g = new THREE.BufferGeometry()
     const p = []
+    const R = rng(1046) // ciel identique à chaque visite
     for (let i = 0; i < 140; i++) {
-      const u = Math.random() * Math.PI * 2
-      const v = Math.acos(2 * Math.random() - 1)
-      const r = 1.1 + Math.random() * 0.5
+      const u = R() * Math.PI * 2
+      const v = Math.acos(2 * R() - 1)
+      const r = 1.1 + R() * 0.5
       p.push(Math.cos(u) * Math.sin(v) * r, 0.9 + Math.cos(v) * r * 0.8, Math.sin(u) * Math.sin(v) * r)
     }
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
