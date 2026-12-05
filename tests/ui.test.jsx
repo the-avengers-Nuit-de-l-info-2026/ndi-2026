@@ -148,6 +148,41 @@ describe('HUD du musée', () => {
     await clickAll(container)
     expect(handlers.onClose).toHaveBeenCalled()
   })
+
+  it('salle suivante : la frise repart du premier repère', async () => {
+    useGame.getState().openReading(1)
+    const { container } = render(<Hud.Reading />)
+    const dots = () => [...container.querySelectorAll('.imm__dot')]
+    fireEvent.click(dots().at(-1))
+    expect(dots().at(-1).getAttribute('aria-current')).toBe('true')
+    await act(async () => useGame.getState().openReading(2))
+    expect(container.textContent).toContain(ROOMS[2].title)
+    expect(dots()[0].getAttribute('aria-current')).toBe('true')
+  })
+
+  it('rouvrir une œuvre revient à la frise, pas au récit', async () => {
+    useGame.getState().openReading(1)
+    const { container } = render(<Hud.Reading />)
+    fireEvent.click(screen.getByRole('button', { name: /Lire le récit/ }))
+    expect(container.querySelector('.imm__track')).toBeNull()
+    await act(async () => useGame.getState().patch({ reading: null }))
+    await act(async () => useGame.getState().openReading(3))
+    expect(container.querySelector('.imm__track')).not.toBeNull()
+  })
+
+  it('une salle vue s’annonce dans un toast qui s’efface', async () => {
+    vi.useFakeTimers()
+    try {
+      const { container } = render(<Hud.Hud />)
+      expect(container.querySelector('.toast')).toBeNull()
+      await act(async () => useGame.getState().markSeen(4))
+      expect(container.querySelector('.toast').textContent).toContain(ROOMS[4].title)
+      await act(async () => vi.advanceTimersByTime(3300))
+      expect(container.querySelector('.toast')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('HUD des mondes', () => {

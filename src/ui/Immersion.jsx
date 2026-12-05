@@ -28,13 +28,6 @@ export function Immersion({ index, onClose, onRead, onPrev, onNext, hasPrev, has
   const era = eraOf(cur.y)
   const timer = useRef(null)
 
-  // nouvelle salle → on repart de 2006
-  useEffect(() => {
-    setEv(0)
-    setPlaying(!reduced)
-    setTick((n) => n + 1)
-  }, [index]) // eslint-disable-line react-hooks/exhaustive-deps
-
   // pilote la scène 3D
   useEffect(() => {
     const tl = world.tl
