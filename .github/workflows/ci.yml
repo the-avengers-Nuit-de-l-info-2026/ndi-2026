@@ -116,10 +116,12 @@ jobs:
           npm_config_ignore_scripts: 'true'
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          npx --yes firebase-tools@15.38.1 hosting:channel:deploy "pr-$PR_NUMBER" --project nuitdinfo-fce77 --expires 7d --non-interactive --json > "$RUNNER_TEMP/channel.json"
-          url=$(jq -r '.result | to_entries[0].value.url' "$RUNNER_TEMP/channel.json")
-          expire=$(jq -r '.result | to_entries[0].value.expireTime' "$RUNNER_TEMP/channel.json")
-          [ -n "$url" ] && [ "$url" != "null" ] || { cat "$RUNNER_TEMP/channel.json"; echo "::error::URL d'aperçu introuvable"; exit 1; }
+          # avec --json, l'erreur de firebase-tools part dans le fichier : on l'affiche avant de sortir
+          npx --yes firebase-tools@15.38.1 hosting:channel:deploy "pr-$PR_NUMBER" --project nuitdinfo-fce77 --expires 7d --non-interactive --json > "$RUNNER_TEMP/channel.json" \
+            || { cat "$RUNNER_TEMP/channel.json"; exit 1; }
+          url=$(jq -r '.result // {} | to_entries[0].value.url // empty' "$RUNNER_TEMP/channel.json")
+          expire=$(jq -r '.result // {} | to_entries[0].value.expireTime // empty' "$RUNNER_TEMP/channel.json")
+          [ -n "$url" ] || { cat "$RUNNER_TEMP/channel.json"; echo "::error::URL d'aperçu introuvable"; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "expire=${expire%%T*}" >> "$GITHUB_OUTPUT"
 

@@ -125,5 +125,10 @@ describe('aperçu Firebase par PR', () => {
     expect(preview).toContain('<!-- firebase-preview -->')
     expect(preview).toMatch(/gh api -X PATCH "repos\/\$REPO\/issues\/comments\/\$id"/)
   })
+
+  it('montre l’erreur de firebase-tools quand l’aperçu échoue, au lieu d’un simple code de sortie', () => {
+    expect(preview).toMatch(/--json > "\$RUNNER_TEMP\/channel\.json" \\\n\s+\|\| \{ cat "\$RUNNER_TEMP\/channel\.json"; exit 1; \}/)
+    expect(preview).toContain("jq -r '.result // {} | to_entries[0].value.url // empty'")
+  })
 })
 
