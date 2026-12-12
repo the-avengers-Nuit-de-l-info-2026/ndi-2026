@@ -34,6 +34,10 @@ Deploy is **automatic on every merge to `main`** (job `deploy` in `ci.yml`, afte
 The job publishes the site and Firestore indexes first, then the rules, so a rules failure never blocks the site (#31).
 firebase-tools hides a failed rules update behind a 409 « already exists »: the job then reruns the rules step with
 `--debug`, read that log to see the real API error. `tests/ci-workflow.test.js` pins this order.
+Each PR from this repo also gets a preview: job `preview` deploys the `dist/` built by `verify` (no secret, so offline:
+no counters, no wishes) to the Firebase channel `pr-<n>` (expires after 7 days) and comments the link on the PR. It builds
+nothing and runs no PR script; its key is `FIREBASE_PREVIEW_SERVICE_ACCOUNT` (environment `preview`; missing secret = notice,
+PR stays green). A same-repo PR can still rewrite its own workflow and read that key: see the limit in the README.
 Manual deploy (site + Firestore rules; needs `VITE_FIREBASE_API_KEY` in `.env` **before** the build, see `.env.example`):
 
 ```bash
@@ -66,7 +70,7 @@ Dev-only URLs: `/?gallery` (3D prop gallery), `/?sheet=laptop,phone&beat=2` (rev
 | `public/` | `models/` (GLB), `people/` (portraits), `textures/`, `voice/` (recorded guide lines + `index.json`, generated) |
 | `tests/` | Vitest suites; `setup.js` fakes canvas 2D, `drei-mock.js` fakes `useGLTF`/`useTexture` |
 | `firebase.json` · `firestore.rules` | Hosting config and cache headers · security rules (the only backend validation) |
-| `.github/workflows/ci.yml` | Lint → coverage → audit → build on every PR and on `main`; then, on `main` only, `deploy` to Firebase (site and indexes, then rules) |
+| `.github/workflows/ci.yml` | Lint → coverage → audit → build on every PR and on `main`; then, on `main` only, `deploy` to Firebase (site and indexes, then rules); on a PR, `preview` to the channel `pr-<n>` |
 | `.claude/` | `skills/greenskill-analyser/` (défi GreenSkill), `commands/` (see below), `agents/` (PR reviewers, read-only), `hooks/after-pr.mjs` (starts `/review-pr` after a PR is created), `settings.json` |
 
 ## Coding conventions (inferred from the code, follow them)

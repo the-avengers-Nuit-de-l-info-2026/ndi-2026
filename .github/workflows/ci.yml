@@ -1,5 +1,6 @@
 # Poka-yoke : garde-fous de l'équipe, exécutés sur chaque pull request avant tout merge sur main.
 # Sur main, une fois les garde-fous au vert, le site est déployé sur Firebase (job « deploy »).
+# Sur une PR de ce dépôt, le build vérifié part sur un canal d'aperçu Firebase pr-<numéro> (job « preview »).
 # (Le scan officiel Toyota tourne à part, à chaque push sur main : call-tps-challenge.yml.)
 name: CI
 
@@ -49,6 +50,103 @@ jobs:
           name: coverage
           path: coverage/lcov.info
           retention-days: 3
+
+      # le site construit ici, sans aucun secret, est celui que publie le job « preview »
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: site
+          path: dist/
+          retention-days: 1
+
+  preview:
+    name: Aperçu Firebase de la PR
+    needs: verify
+    # PR de ce dépôt seulement : une PR venue d'un fork n'a pas accès aux secrets
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    environment:
+      name: preview
+      url: ${{ steps.channel.outputs.url }}
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      # le code de la PR ne s'exécute jamais ici : on prend firebase.json sur la branche cible, et le site déjà
+      # construit par « verify » (fichiers statiques)
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: site
+          path: dist/
+
+      - name: Secret présent
+        id: secret
+        env:
+          FIREBASE_PREVIEW_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_PREVIEW_SERVICE_ACCOUNT }}
+        run: |
+          # sans le secret (environnement « preview » pas encore créé), la PR reste verte : pas d'aperçu, c'est tout
+          if [ -z "$FIREBASE_PREVIEW_SERVICE_ACCOUNT" ]; then
+            echo "::notice::Secret FIREBASE_PREVIEW_SERVICE_ACCOUNT absent : pas d'aperçu (voir README, « Aperçu par PR »)"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            umask 077
+            printf '%s' "$FIREBASE_PREVIEW_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+            echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Déploiement sur le canal d'aperçu
+        id: channel
+        if: steps.secret.outputs.ok == 'true'
+        # canal pr-<numéro>, effacé par Firebase 7 jours après le dernier envoi ; le site en ligne n'est pas touché
+        env:
+          npm_config_ignore_scripts: 'true'
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # avec --json, l'erreur de firebase-tools part dans le fichier : on l'affiche avant de sortir
+          npx --yes firebase-tools@15.38.1 hosting:channel:deploy "pr-$PR_NUMBER" --project nuitdinfo-fce77 --expires 7d --non-interactive --json > "$RUNNER_TEMP/channel.json" \
+            || { cat "$RUNNER_TEMP/channel.json"; exit 1; }
+          url=$(jq -r '.result // {} | to_entries[0].value.url // empty' "$RUNNER_TEMP/channel.json")
+          expire=$(jq -r '.result // {} | to_entries[0].value.expireTime // empty' "$RUNNER_TEMP/channel.json")
+          [ -n "$url" ] || { cat "$RUNNER_TEMP/channel.json"; echo "::error::URL d'aperçu introuvable"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "expire=${expire%%T*}" >> "$GITHUB_OUTPUT"
+
+      - name: Lien d'aperçu dans la PR
+        if: steps.secret.outputs.ok == 'true'
+        # un seul commentaire par PR, mis à jour à chaque envoi ; seulement celui du bot, jamais un commentaire imité
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ steps.channel.outputs.url }}
+          EXPIRE: ${{ steps.channel.outputs.expire }}
+        run: |
+          body=$(printf '<!-- firebase-preview -->\n**Aperçu de cette PR** : %s\n\nCommit `%s` · expire le %s · version hors ligne : sans compteurs ni vœux (aucune écriture dans la base du site en ligne).' "$URL" "${HEAD_SHA::7}" "$EXPIRE")
+          id=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- firebase-preview -->")))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api "repos/$REPO/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
+          fi
+
+      - name: Nettoyage des identifiants
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
 
   deploy:
     name: Déploiement Firebase

@@ -71,3 +71,66 @@ describe('workflow CI', () => {
     expect(verify).not.toContain('secrets.')
   })
 })
+
+describe('aperçu Firebase par PR', () => {
+  const preview = job('preview')
+  const verify = job('verify')
+
+  it('ne tourne que sur une PR de ce dépôt, après les vérifications', () => {
+    expect(preview).toMatch(/needs: verify\n/)
+    expect(preview).toContain("if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository")
+  })
+
+  it('n’exécute jamais le code de la PR à côté du secret : branche cible, site déjà construit, aucun npm ci', () => {
+    expect(preview).toContain('ref: ${{ github.event.pull_request.base.sha }}')
+    expect(preview).toContain('persist-credentials: false')
+    expect(preview).toMatch(/uses: actions\/download-artifact@v\d+\n\s+with:\n\s+name: site\n\s+path: dist\//)
+    expect(preview).not.toMatch(/npm (ci|install|run)/)
+    expect(preview).not.toContain('cache: npm')
+    // « verify » construit le site sans aucun secret, et ne le transmet que sur une PR
+    expect(verify).toMatch(/if: github\.event_name == 'pull_request'\n\s+with:\n\s+name: site\n\s+path: dist\//)
+    expect(verify).not.toContain('secrets.')
+  })
+
+  it('a son propre compte de service, jamais celui de la production ni la clé web', () => {
+    expect(preview).toContain('${{ secrets.FIREBASE_PREVIEW_SERVICE_ACCOUNT }}')
+    expect(preview).not.toContain('secrets.FIREBASE_SERVICE_ACCOUNT')
+    expect(preview).not.toContain('VITE_FIREBASE_API_KEY')
+    expect(preview).toMatch(/name: preview\n/)
+    expect(preview).toMatch(/if: always\(\)\n\s+run: rm -f "\$RUNNER_TEMP\/firebase-sa\.json"/)
+  })
+
+  it('sans le secret, laisse la PR verte avec une simple note', () => {
+    expect(preview).toContain('::notice::Secret FIREBASE_PREVIEW_SERVICE_ACCOUNT absent')
+    expect(preview.match(/if: steps\.secret\.outputs\.ok == 'true'/g)).toHaveLength(2)
+  })
+
+  it('publie sur un canal pr-<numéro> qui expire, jamais sur le site en ligne ni les règles', () => {
+    expect(preview).toMatch(/npx --yes firebase-tools@\d+\.\d+\.\d+ hosting:channel:deploy "pr-\$PR_NUMBER" --project nuitdinfo-fce77 --expires 7d/)
+    expect(preview).toMatch(/npm_config_ignore_scripts: 'true'\n/)
+    expect(preview).not.toMatch(/firebase-tools@\S+ deploy/)
+    expect(preview).not.toContain('firestore')
+  })
+
+  it('n’injecte aucune donnée de la PR dans le script : tout passe par des variables d’environnement', () => {
+    const uses = preview.split('\n').filter((l) => l.includes('${{ github.event'))
+    expect(uses.length).toBeGreaterThan(3)
+    // seulement dans une condition, une clé d'action ou une variable d'environnement, jamais dans un `run`
+    for (const line of uses) expect(line, line).toMatch(/^\s+(if|ref|group|[A-Z_]+): /)
+  })
+
+  it('met à jour un seul commentaire par PR, avec le droit d’écrire limité à ce job', () => {
+    expect(preview).toMatch(/permissions:\n\s+contents: read\n\s+pull-requests: write/)
+    expect(ci).toMatch(/^permissions:\n {2}contents: read\n/m)
+    expect(preview).toContain('<!-- firebase-preview -->')
+    expect(preview).toMatch(/gh api -X PATCH "repos\/\$REPO\/issues\/comments\/\$id"/)
+    // seul le commentaire du bot est repris : un commentaire qui imite le marqueur est ignoré
+    expect(preview).toContain('select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- firebase-preview -->")))')
+  })
+
+  it('montre l’erreur de firebase-tools quand l’aperçu échoue, au lieu d’un simple code de sortie', () => {
+    expect(preview).toMatch(/--json > "\$RUNNER_TEMP\/channel\.json" \\\n\s+\|\| \{ cat "\$RUNNER_TEMP\/channel\.json"; exit 1; \}/)
+    expect(preview).toContain("jq -r '.result // {} | to_entries[0].value.url // empty'")
+  })
+})
+
