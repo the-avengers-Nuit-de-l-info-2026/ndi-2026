@@ -314,9 +314,9 @@ Modifiés : `src/store.js`, `src/App.jsx`, `src/Scene.jsx`, `src/world/actions.j
 
 🟠 **Partiel.** Le défi est jouable hors ligne, sans serveur ni clé : moteur, fenêtre de dialogue, points
 d'entrée, version texte et tests sont en place. Le modèle de langage (facultatif) est branché pour un usage
-local, mais pas encore essayé contre l'API réelle. Restent cet essai, les essais avec de vraies personnes et la
-vérification sur le site en ligne. Le site en ligne date du 4 décembre 2026 et ne contient pas encore le détective :
-`/?detective` n’y ouvre rien tant qu’il n’est pas redéployé.
+local, mais pas encore essayé contre l'API réelle. Restent cet essai et les essais avec de vraies personnes.
+Le site en ligne se met à jour à chaque fusion dans `main` depuis le 12/12 (déploiement réparé par
+[#31](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/31)) : `/?detective` y ouvre l'interrogatoire, vérifié le 12/12 dans Chromium après le déploiement de `b6c7f70`.
 
 ## Reste à faire
 
@@ -328,7 +328,7 @@ vérification sur le site en ligne. Le site en ligne date du 4 décembre 2026 et
    générées par `tests/chatbot-transcripts.test.js`
 5. [x] Route `/api/detective` et repli automatique ; [ ] essai avec un vrai modèle (délai de 6 secondes, ton)
 6. [ ] Essai humain et essai IA (plan ci-dessous), puis réglage des poids
-7. [ ] Déploiement et vérification sur le site en ligne
+7. [x] Déploiement et vérification sur le site en ligne (12/12, déploiement automatique depuis [#31](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/31))
 
 ## Plan de test
 
@@ -349,7 +349,7 @@ vérification sur le site en ligne. Le site en ligne date du 4 décembre 2026 et
   du serveur ;
 - un extrait de réponse contenant du HTML est affiché comme du texte.
 
-**Essai humain** (3 personnes, sur le site en ligne une fois redéployé)
+**Essai humain** (3 personnes, sur le site en ligne)
 
 | Profil | Attendu |
 | --- | --- |
@@ -475,7 +475,7 @@ Pour les régénérer après un changement voulu : `TRANSCRIPTS=write npx vitest
 
 ## Preuves à fournir
 
-- [ ] Lien direct vers le chatbot sur le site en ligne : `/?detective` (absent du déploiement du 4 décembre) · à fournir par l’équipe : redéployer, puis vérifier le lien
+- [x] Lien direct vers le chatbot sur le site en ligne : <https://nuitdinfo-fce77.web.app/?detective> (vérifié le 12/12 : la fenêtre « Humain ou IA ? » s’ouvre sur l’accueil de l’inspectrice Kessler)
 - [x] Trois transcriptions complètes : un humain, une IA (avec le verdict), une sortie en cours de route (voir « Transcriptions »)
 - [ ] Capture du bouton Quitter et de la ligne de sortie · à fournir par l’équipe (sur le site en ligne, ordinateur et téléphone)
 - [x] Tests du détective (5/12) : `npx vitest run tests/chatbot.test.js tests/chatbot-ui.test.jsx tests/chatbot-transcripts.test.js tests/detective-server.test.js` → 4 fichiers, 188 tests réussis ; `npm run coverage` : 644 tests, 94,5 % des lignes
