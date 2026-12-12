@@ -41,7 +41,7 @@ amélioration continue. Classement : https://haingue.github.io/nuitdelinfo2026/
 
 | Fichier | Rôle |
 | --- | --- |
-| `.github/workflows/ci.yml` | Garde-fous de l'équipe, sur chaque PR et sur `main` |
+| `.github/workflows/ci.yml` | Garde-fous de l'équipe, sur chaque PR et sur `main` ; puis, sur `main` seulement, déploiement Firebase (site et index d'abord, règles ensuite : [#31](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/31)) |
 | `.github/workflows/call-tps-challenge.yml` | Fichier d'appel Toyota. **Absent.** Nom repris du commentaire de `ci.yml`, à confirmer avec le modèle officiel |
 | `vite.config.js` | Configuration Vitest : couverture V8, rapports `text-summary` et `lcov`, périmètre analysé |
 | `tests/` | Les 28 fichiers de tests |
