@@ -53,6 +53,7 @@ ils sont corrigés par E8.
 | E6 | Mini-jeu Pingu en HTML | `feat/pingu-game` | 🔴 bloquée : défi encore ouvert ? | 8 | 4 h |
 | E7 | Fichier d'appel TPS | `ci/tps-call-file` | 🔴 bloquée : inscription ; **fait à la main** | 0 pour Claude | 30 min humain |
 | E8 | Passe finale : `/defi-check`, preuves, README, journal Kaizen | `docs/final-proofs` | ✅ fusionnée : [#27](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/27) | 7 | 1 h 35 |
+| D | Hors plan : déploiement continu sur Firebase à chaque fusion dans `main` | `ci/firebase-deploy`, puis #31 | ✅ fusionnée : [#23](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/23) ; réparée : [#31](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/31) | 2 PR | – |
 
 ### Chemin critique
 
@@ -65,7 +66,7 @@ flowchart LR
   E1 -. "même fichier : Detective.jsx" .-> E2
   E1b["E1b ci.yml (fusion humaine)"] -.-> E8
   E7["E7 fichier d'appel (humain)"] -. "sans lui, le défi TPS vaut zéro" .-> E8
-  E8 --> D["Déploiement (humain)"]
+  E8 --> D["Déploiement (CI, à chaque fusion)"]
 ```
 
 **E0 → E1 → E2 → E3 → E8 → déploiement.** E1b avance en parallèle et n'attend qu'une fusion humaine.
@@ -463,6 +464,28 @@ Ce que Claude peut faire **après** le premier scan lancé par le workflow, et s
 
 ---
 
+## Hors plan · Déploiement continu (`ci/firebase-deploy`, [#23](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/23) et [#31](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/31))
+
+**But.** Mettre le site en ligne sans geste humain : le job « Déploiement Firebase » de `ci.yml` publie le site et
+les règles Firestore après chaque fusion dans `main`, une fois la vérification verte.
+
+**Historique, lu dans les journaux des jobs.**
+
+| Date | Fait | Preuve |
+| --- | --- | --- |
+| 5/12 | [#23](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/23) fusionnée par l'équipe : job de déploiement ajouté | `28f59a1` |
+| 5/12 | Échec sur chaque fusion : secret `FIREBASE_SERVICE_ACCOUNT` absent | jobs de `35ae265`, `2311cf9` |
+| 12/12 | Secret posé par l'équipe ; à la relance, firebase-tools republie les règles Firestore inchangées, l'API répond 409 « already exists » et la commande s'arrête avant de publier le site | job relancé de `d55945f` |
+| 12/12 | [#31](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/31) fusionnée : site et index publiés d'abord (`--only hosting,firestore:indexes`), règles ensuite, relancées en `--debug` si elles échouent ; ordre vérifié par `tests/ci-workflow.test.js` | `ff92b7a`, fusion `f58c24d` |
+| 12/12 | Déploiement réussi sur `f58c24d` et `cc0ff58` ; le paquet en ligne contient le texte ajouté par #28 | job « Déploiement Firebase », site en ligne |
+
+**Mesuré.** Déploiements réussis sur `main` : 0/4 → 2/2 ; 650 → 652 tests. Journal Kaizen : [#33](https://github.com/the-avengers-Nuit-de-l-info-2026/ndi-2026/pull/33).
+
+**Reste à surveiller.** Sur `f58c24d`, l'étape des règles a aussi réussi (« released rules ») ; `firestore.rules` n'a
+pas changé. Si le 409 revient, il ne bloque plus le site, et la relance en `--debug` dira ce que l'API refuse.
+
+---
+
 ## Actions réservées à l'équipe
 
 Aucune de ces lignes n'est faite par Claude.
@@ -477,7 +500,8 @@ Aucune de ces lignes n'est faite par Claude.
 | [ ] | Essai humain (3 personnes) et essai IA sur le site en ligne | Chatbot | preuves |
 | [ ] | Fournir le lien du pack Brandak et sa licence | Brandak | E5 |
 | [ ] | Vérifier si le défi Pingouin accepte encore les soumissions | Pingouin | E6 |
-| [ ] | Déployer avec `VITE_FIREBASE_API_KEY` dans `.env`, puis faire les captures sur le site en ligne | Sujet, Brandak | preuves |
+| [x] | Poser les secrets `VITE_FIREBASE_API_KEY` et `FIREBASE_SERVICE_ACCOUNT` dans GitHub : le site se déploie seul à chaque fusion (#23, #31) | Sujet | site à jour |
+| [ ] | Faire les captures sur le site en ligne | Sujet, Brandak | preuves |
 
 ## Après la nuit, si le temps le permet
 
