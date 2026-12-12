@@ -96,11 +96,21 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
 
-      - name: Déploiement (site et règles Firestore)
+      # le site part d'abord : un échec des règles ne doit plus bloquer la mise en ligne du site
+      - name: Déploiement (site et index Firestore)
         # version exacte et sans scripts d'installation : ce paquet tourne avec la clé de production
         env:
           npm_config_ignore_scripts: 'true'
-        run: npx --yes firebase-tools@15.38.1 deploy --project nuitdinfo-fce77 --non-interactive --message "${GITHUB_SHA::7}"
+        run: npx --yes firebase-tools@15.38.1 deploy --project nuitdinfo-fce77 --non-interactive --only hosting,firestore:indexes --message "${GITHUB_SHA::7}"
+
+      - name: Déploiement (règles Firestore)
+        # firebase-tools masque l'échec de la mise à jour des règles derrière un 409 « already exists » :
+        # en cas d'échec, on relance en --debug (règles seules, journal court) pour lire la vraie réponse de l'API
+        env:
+          npm_config_ignore_scripts: 'true'
+        run: >-
+          npx --yes firebase-tools@15.38.1 deploy --project nuitdinfo-fce77 --non-interactive --only firestore:rules
+          || npx --yes firebase-tools@15.38.1 deploy --project nuitdinfo-fce77 --non-interactive --only firestore:rules --debug
 
       - name: Nettoyage des identifiants
         if: always()

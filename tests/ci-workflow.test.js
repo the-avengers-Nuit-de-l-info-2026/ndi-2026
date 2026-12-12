@@ -48,7 +48,21 @@ describe('workflow CI', () => {
   })
 
   it('épingle la version exacte de firebase-tools, qui tourne avec la clé de production', () => {
-    expect(deploy).toMatch(/npx --yes firebase-tools@\d+\.\d+\.\d+ deploy/)
+    const calls = deploy.match(/firebase-tools@\S+/g)
+    expect(calls.length).toBeGreaterThan(0)
+    for (const call of calls) expect(call).toMatch(/^firebase-tools@\d+\.\d+\.\d+$/)
+    expect(deploy.match(/npm_config_ignore_scripts: 'true'/g)).toHaveLength(deploy.match(/- name: Déploiement/g).length)
+  })
+
+  it('met le site en ligne avant les règles, pour qu’un échec des règles ne bloque pas le site', () => {
+    const site = deploy.indexOf('--only hosting,firestore:indexes')
+    const rules = deploy.indexOf('--only firestore:rules')
+    expect(site).toBeGreaterThan(-1)
+    expect(rules).toBeGreaterThan(site)
+  })
+
+  it('relance les règles en --debug en cas d’échec, pour montrer la vraie erreur derrière le 409', () => {
+    expect(deploy).toMatch(/--only firestore:rules\n\s+\|\| npx --yes firebase-tools@\S+ deploy .*--only firestore:rules --debug/)
   })
 
   it('les vérifications restent intactes', () => {
