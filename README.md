@@ -120,6 +120,20 @@ compte **dédié au déploiement**, avec seulement les rôles « Administrateur 
 données (vœux, compteurs) sans passer par `firestore.rules`. Si le déploiement échoue sur une permission, le journal
 du job nomme celle qui manque. En cas de fuite : supprimer la clé dans la console, en créer une autre.
 
+**Aperçu par PR** : sur chaque PR de ce dépôt, le job `preview` publie le site construit par `verify` sur un canal
+d'aperçu Firebase `pr-<numéro>` (adresse `https://nuitdinfo-fce77--pr-<numéro>-….web.app`, effacé 7 jours après le
+dernier envoi) et met le lien dans un commentaire de la PR. Le site en ligne et les règles ne sont jamais touchés.
+L'aperçu est construit **sans** la clé web : il tourne hors ligne, sans compteurs ni vœux, et n'écrit rien dans la
+base du site en ligne. Le code de la PR ne s'exécute jamais dans le job qui détient la clé. Mise en place, une fois :
+
+1. Un second compte de service, **dédié aux aperçus**, avec seulement « Administrateur Firebase Hosting »
+   (`roles/firebasehosting.admin`) et « Consommateur Service Usage » (`roles/serviceusage.serviceUsageConsumer`).
+2. Settings → Environments → `preview` (créé au premier passage du job) → Environment secrets → Add secret :
+   `FIREBASE_PREVIEW_SERVICE_ACCOUNT` = le JSON complet d'une clé de ce compte.
+
+Sans ce secret, le job laisse une note (« pas d'aperçu ») et la PR reste verte. Les PR venues d'un fork n'ont jamais
+d'aperçu.
+
 **Manuel**, depuis un poste qui a la clé web dans `.env` :
 
 ```powershell
