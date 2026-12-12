@@ -124,7 +124,11 @@ du job nomme celle qui manque. En cas de fuite : supprimer la clé dans la conso
 d'aperçu Firebase `pr-<numéro>` (adresse `https://nuitdinfo-fce77--pr-<numéro>-….web.app`, effacé 7 jours après le
 dernier envoi) et met le lien dans un commentaire de la PR. Le site en ligne et les règles ne sont jamais touchés.
 L'aperçu est construit **sans** la clé web : il tourne hors ligne, sans compteurs ni vœux, et n'écrit rien dans la
-base du site en ligne. Le code de la PR ne s'exécute jamais dans le job qui détient la clé. Mise en place, une fois :
+base du site en ligne. Le job ne construit rien et ne lance aucun script de la PR : il prend `firebase.json` sur la
+branche cible et publie les fichiers déjà construits. **Limite** : le workflow d'une PR est celui de sa branche ; une PR
+du dépôt peut donc réécrire ce job et lire la clé d'aperçu, et le rôle Hosting permet aussi de publier le site en
+ligne. Cette clé est confiée à toute personne qui peut pousser une branche sur le dépôt. Pour la verrouiller, ajouter
+des « Required reviewers » à l'environnement `preview` (chaque aperçu attend alors un clic). Mise en place, une fois :
 
 1. Un second compte de service, **dédié aux aperçus**, avec seulement « Administrateur Firebase Hosting »
    (`roles/firebasehosting.admin`) et « Consommateur Service Usage » (`roles/serviceusage.serviceUsageConsumer`).
