@@ -127,7 +127,7 @@ jobs:
 
       - name: Lien d'aperçu dans la PR
         if: steps.secret.outputs.ok == 'true'
-        # un seul commentaire par PR, mis à jour à chaque envoi
+        # un seul commentaire par PR, mis à jour à chaque envoi ; seulement celui du bot, jamais un commentaire imité
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -137,7 +137,7 @@ jobs:
           EXPIRE: ${{ steps.channel.outputs.expire }}
         run: |
           body=$(printf '<!-- firebase-preview -->\n**Aperçu de cette PR** : %s\n\nCommit `%s` · expire le %s · version hors ligne : sans compteurs ni vœux (aucune écriture dans la base du site en ligne).' "$URL" "${HEAD_SHA::7}" "$EXPIRE")
-          id=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- firebase-preview -->"))][0].id // empty')
+          id=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- firebase-preview -->")))][0].id // empty')
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
           else

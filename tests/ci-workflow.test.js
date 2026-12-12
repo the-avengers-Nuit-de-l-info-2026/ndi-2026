@@ -124,6 +124,8 @@ describe('aperçu Firebase par PR', () => {
     expect(ci).toMatch(/^permissions:\n {2}contents: read\n/m)
     expect(preview).toContain('<!-- firebase-preview -->')
     expect(preview).toMatch(/gh api -X PATCH "repos\/\$REPO\/issues\/comments\/\$id"/)
+    // seul le commentaire du bot est repris : un commentaire qui imite le marqueur est ignoré
+    expect(preview).toContain('select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- firebase-preview -->")))')
   })
 
   it('montre l’erreur de firebase-tools quand l’aperçu échoue, au lieu d’un simple code de sortie', () => {
